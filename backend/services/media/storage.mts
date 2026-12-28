@@ -1,4 +1,9 @@
-import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3'
 
 export const maxImageBytes = 5 * 1024 * 1024
 
@@ -7,9 +12,14 @@ export function imageStorage(bucket: string | undefined, client = new S3Client({
   const location = (id: string) => ({ Bucket: bucket, Key: `post-images/${id}.webp` })
   return {
     async put(id: string, image: Buffer) {
-      await client.send(new PutObjectCommand({
-        ...location(id), Body: image, ContentType: 'image/webp', IfNoneMatch: '*',
-      }))
+      await client.send(
+        new PutObjectCommand({
+          ...location(id),
+          Body: image,
+          ContentType: 'image/webp',
+          IfNoneMatch: '*',
+        }),
+      )
     },
     async get(id: string) {
       const object = await client.send(new GetObjectCommand(location(id)))

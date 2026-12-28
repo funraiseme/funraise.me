@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import sql from 'sql-template-strings'
-import { psql } from '../../data-stores/psql/index.mts'
-import { ledgerIndex, petitionAccounting, previewAccounting, publicAccounting } from './accounting.mts'
+import { beginTransaction, write } from '../../data-stores/psql/index.mts'
+import {
+  ledgerIndex,
+  petitionAccounting,
+  previewAccounting,
+  publicAccounting,
+} from './accounting.mts'
 import { approveCompletion, requestCollection, setCompletionPermission } from './completion.mts'
 import { createPetition } from './create.mts'
 import { pledgeConfirmation } from './confirmation.mts'
@@ -26,46 +31,71 @@ if (!new URL(process.env.DATABASE_URL ?? '').pathname.startsWith('/voucha-tmp-')
 }
 
 beforeEach(async () => {
-  await using tx = await psql.beginTransaction()
+  await using tx = await beginTransaction()
   await tx(sql`/* seedUsers */ INSERT INTO users (id, role)
     VALUES (${admin}, 'admin'), (${member}, 'member'), (${staff}, 'staff'), (${moderator}, 'moderator')`)
-  await tx(sql`/* seedCard */ INSERT INTO saved_cards (owner_id, card_id) VALUES (${member}, ${card})`)
+  await tx(
+    sql`/* seedCard */ INSERT INTO saved_cards (owner_user_id, id) VALUES (${member}, ${card})`,
+  )
   await tx(sql`/* seedTopics */ INSERT INTO topics (id, type, name) VALUES
     (${parks}, 'charity', 'Parks'), (${forests}, 'charity', 'Forests'),
     (${extra}, 'charity', 'Other'), (${brand}, 'brand', 'Company')`)
   await tx(sql`/* seedVerifiedCharities */ INSERT INTO verified_charities (charity_id, verified_by_id)
     VALUES (${parks}, ${admin}), (${forests}, ${admin})`)
-  await createPetition(tx, { id: petition, authorId: member, title: 'Plant trees', charityIds: [parks, forests] })
+  await createPetition(tx, {
+    id: petition,
+    authorId: member,
+    title: 'Plant trees',
+    charityIds: [parks, forests],
+  })
   await tx(sql`/* seedDiscussion */ INSERT INTO posts (id, type, author_user_id, title)
     VALUES (${discussion}, 'discussion', ${member}, 'A question')`)
   await tx.commit()
 })
 
 afterEach(async () => {
-  await using tx = await psql.beginTransaction()
-  await tx(sql`/* cleanTestReviews */ DELETE FROM fulfillment_submissions WHERE petition_id = ${petition}`)
-  await tx(sql`/* cleanTestRevocations */ DELETE FROM revoked_pledges WHERE petition_id = ${petition}`)
-  await tx(sql`/* cleanOutbox */ DELETE FROM collection_outbox WHERE petition_id = ${petition}`)
-  await tx(sql`/* cleanApprovals */ DELETE FROM completions WHERE petition_id = ${petition}`)
+  await using tx = await beginTransaction()
+  await tx(
+    sql`/* cleanTestReviews */ DELETE FROM fulfillment_submissions WHERE petition_id = ${petition}`,
+  )
+  await tx(
+    sql`/* cleanTestRevocations */ DELETE FROM revoked_pledges WHERE petition_id = ${petition}`,
+  )
+  await tx(sql`/* cleanOutbox */ DELETE FROM collection_requests WHERE petition_id = ${petition}`)
+  await tx(
+    sql`/* cleanApprovals */ DELETE FROM petition_completions WHERE petition_id = ${petition}`,
+  )
   await tx(sql`/* cleanPledges */ DELETE FROM card_pledges WHERE petition_id = ${petition}`)
   await tx(sql`/* cleanPosts */ DELETE FROM posts WHERE id IN (${petition}, ${discussion})`)
-  await tx(sql`/* cleanVerifiedCharities */ DELETE FROM verified_charities WHERE verified_by_id = ${admin}`)
-  await tx(sql`/* cleanTopics */ DELETE FROM topics WHERE id IN (${parks}, ${forests}, ${extra}, ${brand})`)
-  await tx(sql`/* cleanCards */ DELETE FROM saved_cards WHERE owner_id = ${member}`)
+  await tx(
+    sql`/* cleanVerifiedCharities */ DELETE FROM verified_charities WHERE verified_by_id = ${admin}`,
+  )
+  await tx(
+    sql`/* cleanTopics */ DELETE FROM topics WHERE id IN (${parks}, ${forests}, ${extra}, ${brand})`,
+  )
+  await tx(sql`/* cleanCards */ DELETE FROM saved_cards WHERE owner_user_id = ${member}`)
   await tx(sql`/* cleanPermissions */ UPDATE completion_permissions
     SET is_enabled = FALSE, updated_by_id = NULL WHERE updated_by_id = ${admin}`)
-  await tx(sql`/* cleanUsers */ DELETE FROM users WHERE id IN (${admin}, ${member}, ${staff}, ${moderator})`)
+  await tx(
+    sql`/* cleanUsers */ DELETE FROM users WHERE id IN (${admin}, ${member}, ${staff}, ${moderator})`,
+  )
   await tx.commit()
 })
 
 test('beneficiaries are required, must be charity topics and only belong to petitions', async () => {
-  await expect(psql.write(sql`/* orphanPetition */
+  await expect(
+    write(sql`/* orphanPetition */
     INSERT INTO posts (type, author_user_id, title, first_charity_id)
-    VALUES ('petition', ${member}, 'Missing beneficiaries', ${parks})`)).rejects.toMatchObject({ code: '23503' })
-  await expect(psql.write(sql`/* brandBeneficiary */ INSERT INTO petition_charities (petition_id, charity_id)
-    VALUES (${petition}, ${brand})`)).rejects.toMatchObject({ code: '23503' })
-  await expect(psql.write(sql`/* discussionBeneficiary */ INSERT INTO petition_charities (petition_id, charity_id)
-    VALUES (${discussion}, ${parks})`)).rejects.toMatchObject({ code: '23503' })
+    VALUES ('petition', ${member}, 'Missing beneficiaries', ${parks})`),
+  ).rejects.toMatchObject({ code: '23503' })
+  await expect(
+    write(sql`/* brandBeneficiary */ INSERT INTO petition_charities (petition_id, charity_id)
+    VALUES (${petition}, ${brand})`),
+  ).rejects.toMatchObject({ code: '23503' })
+  await expect(
+    write(sql`/* discussionBeneficiary */ INSERT INTO petition_charities (petition_id, charity_id)
+    VALUES (${discussion}, ${parks})`),
+  ).rejects.toMatchObject({ code: '23503' })
 })
 
 test('pledges bind to one eligible beneficiary and public totals do not reveal owner amounts', async () => {
@@ -74,28 +104,43 @@ test('pledges bind to one eligible beneficiary and public totals do not reveal o
   expect(index.petitions[0].id).toBe(petition)
   await pledgeCard(member, card, petition, parks, 1200)
   expect(await petitionAccounting(petition)).toEqual({
-    currency: 'USD', pledgedCents: '1200',
+    currency: 'USD',
+    pledgedCents: '1200',
     charities: [
       { charityId: parks, charityName: 'Parks', pledgedCents: '1200' },
       { charityId: forests, charityName: 'Forests', pledgedCents: '0' },
     ],
   })
   await pledgeCard(member, card, petition, forests, 1775)
-  await expect(pledgeCard(member, card, petition, parks, 500)).rejects.toBeInstanceOf(PledgeUnavailableError)
+  await expect(pledgeCard(member, card, petition, parks, 500)).rejects.toBeInstanceOf(
+    PledgeUnavailableError,
+  )
   expect((await petitionAccounting(petition))?.pledgedCents).toBe('2975')
   expect(BigInt((await publicAccounting()).pledgedCents)).toBe(BigInt(initial.pledgedCents) + 2975n)
-  expect((await previewAccounting(petition, member))?.charities.map(row => row.ownCents)).toEqual(['1200', '1775'])
-  expect((await previewAccounting(petition, staff))?.charities.map(row => row.ownCents)).toEqual([null, null])
+  expect((await previewAccounting(petition, member))?.charities.map(row => row.ownCents)).toEqual([
+    '1200',
+    '1775',
+  ])
+  expect((await previewAccounting(petition, staff))?.charities.map(row => row.ownCents)).toEqual([
+    null,
+    null,
+  ])
   expect(await petitionAccounting(discussion)).toBeNull()
   expect(await previewAccounting(discussion, null)).toBeNull()
 })
 
 test('the server rejects wrong cards, invalid amounts and charities outside the petition', async () => {
-  await Promise.all([0, -1, 0.25, Number.MAX_SAFE_INTEGER + 1].map(cents =>
-    expect(pledgeCard(member, card, petition, parks, cents)).rejects.toThrow(),
-  ))
-  await expect(pledgeCard(staff, card, petition, parks, 500)).rejects.toBeInstanceOf(PledgeUnavailableError)
-  await expect(pledgeCard(member, card, petition, extra, 500)).rejects.toBeInstanceOf(PledgeUnavailableError)
+  await Promise.all(
+    [0, -1, 0.25, Number.MAX_SAFE_INTEGER + 1].map(cents =>
+      expect(pledgeCard(member, card, petition, parks, cents)).rejects.toThrow(),
+    ),
+  )
+  await expect(pledgeCard(staff, card, petition, parks, 500)).rejects.toBeInstanceOf(
+    PledgeUnavailableError,
+  )
+  await expect(pledgeCard(member, card, petition, extra, 500)).rejects.toBeInstanceOf(
+    PledgeUnavailableError,
+  )
   await expect(pledgeCard(member, card, discussion, parks, 500)).rejects.toThrow()
   expect((await petitionAccounting(petition))?.pledgedCents).toBe('0')
 })
@@ -127,26 +172,36 @@ test('completion applies to all charities and only an admin may request collecti
   await setCompletionPermission(admin, 'moderator', true)
   await approveCompletion(moderator, petition, 'proof')
   await expect(approveCompletion(admin, petition, 'proof')).rejects.toThrow()
-  await expect(pledgeCard(member, card, petition, parks, 500)).rejects.toBeInstanceOf(PledgeUnavailableError)
-  await expect(pledgeCard(member, card, petition, forests, 500)).rejects.toBeInstanceOf(PledgeUnavailableError)
+  await expect(pledgeCard(member, card, petition, parks, 500)).rejects.toBeInstanceOf(
+    PledgeUnavailableError,
+  )
+  await expect(pledgeCard(member, card, petition, forests, 500)).rejects.toBeInstanceOf(
+    PledgeUnavailableError,
+  )
   await expect(requestCollection(moderator, petition)).rejects.toThrow()
   await requestCollection(admin, petition)
   await expect(requestCollection(admin, petition)).rejects.toThrow()
 })
 
 test('approval in flight cannot miss a late pledge', async () => {
-  await using tx = await psql.beginTransaction()
+  await using tx = await beginTransaction()
   await tx(sql`/* holdPetition */ SELECT id FROM posts WHERE id = ${petition} FOR NO KEY UPDATE`)
-  await tx(sql`/* pendingCompletion */ INSERT INTO completions (petition_id, approved_by_id, evidence)
+  await tx(sql`/* pendingCompletion */ INSERT INTO petition_completions (petition_id, approved_by_id, evidence)
     VALUES (${petition}, ${admin}, 'proof')`)
-  await expect(pledgeCard(member, card, petition, parks, 500)).rejects.toMatchObject({ code: '55P03' })
+  await expect(pledgeCard(member, card, petition, parks, 500)).rejects.toMatchObject({
+    code: '55P03',
+  })
   await tx.commit()
   expect((await petitionAccounting(petition))?.pledgedCents).toBe('0')
 })
 
 test('create rejects empty and repeated beneficiary lists before inserting the post', async () => {
-  await using tx = await psql.beginTransaction()
-  const post = { id: '019d0000-0000-7000-8000-000000000012', authorId: member, title: 'Plant trees' }
+  await using tx = await beginTransaction()
+  const post = {
+    id: '019d0000-0000-7000-8000-000000000012',
+    authorId: member,
+    title: 'Plant trees',
+  }
   await expect(createPetition(tx, { ...post, charityIds: [] })).rejects.toThrow()
   await expect(createPetition(tx, { ...post, charityIds: [parks, parks] })).rejects.toThrow()
   await createPetition(tx, { ...post, charityIds: [parks, forests, extra] })
@@ -158,34 +213,50 @@ test('create rejects empty and repeated beneficiary lists before inserting the p
 
 test('expired petitions reject new pledges, evidence and approval while retaining cancellation rights', async () => {
   await pledgeCard(member, card, petition, parks, 500)
-  await psql.write(sql`/* expirePetition */ INSERT INTO petition_deadlines (petition_id, expires_at)
+  await write(sql`/* expirePetition */ INSERT INTO petition_deadlines (petition_id, expires_at)
     VALUES (${petition}, statement_timestamp())`)
-  await expect(pledgeCard(member, card, petition, forests, 500)).rejects.toBeInstanceOf(PledgeUnavailableError)
+  await expect(pledgeCard(member, card, petition, forests, 500)).rejects.toBeInstanceOf(
+    PledgeUnavailableError,
+  )
   await expect(approveCompletion(admin, petition, 'Too late')).rejects.toThrow()
   await expect(requestCollection(admin, petition)).rejects.toThrow()
   expect(await submitFulfillment(member, petition, 'evidence', 'Too late')).toBeNull()
   const { pledges } = await pledgeHistory(member)
-  expect(pledges[0]).toMatchObject({ expired: true, status: 'pledged', receiptReference: null, settledAt: null })
+  expect(pledges[0]).toMatchObject({
+    expired: true,
+    status: 'pledged',
+    receiptReference: null,
+    settledAt: null,
+  })
   expect(pledges[0].expiresAt).toBeInstanceOf(Date)
   await revokePledge(member, petition, parks)
   expect((await pledgeHistory(member)).pledges).toEqual([])
 })
 
 test('an approval made before the deadline remains collectible after it passes', async () => {
-  await psql.write(sql`/* setFutureDeadline */ INSERT INTO petition_deadlines (petition_id, expires_at)
+  await write(sql`/* setFutureDeadline */ INSERT INTO petition_deadlines (petition_id, expires_at)
     VALUES (${petition}, statement_timestamp() + INTERVAL '1 day')`)
   await pledgeCard(member, card, petition, parks, 500)
   await approveCompletion(admin, petition, 'Done')
-  await psql.write(sql`/* simulateEarlierApproval */ UPDATE completions
+  await write(sql`/* simulateEarlierApproval */ UPDATE petition_completions
     SET approved_at = statement_timestamp() - INTERVAL '2 days' WHERE petition_id = ${petition}`)
-  await psql.write(sql`/* passDeadline */ UPDATE petition_deadlines
+  await write(sql`/* passDeadline */ UPDATE petition_deadlines
     SET expires_at = statement_timestamp() - INTERVAL '1 day' WHERE petition_id = ${petition}`)
-  expect((await pledgeHistory(member)).pledges[0]).toMatchObject({ expired: false, status: 'approved' })
+  expect((await pledgeHistory(member)).pledges[0]).toMatchObject({
+    expired: false,
+    status: 'approved',
+  })
   await expect(revokePledge(member, petition, parks)).rejects.toBeInstanceOf(PledgeUnavailableError)
   const dispute = await submitFulfillment(member, petition, 'challenge', 'Please verify the date')
-  if (!dispute) throw new Error('Approved petitions must remain open to challenges until collection')
+  if (!dispute)
+    throw new Error('Approved petitions must remain open to challenges until collection')
   await expect(requestCollection(admin, petition)).rejects.toThrow()
-  expect(await resolveFulfillment(admin, petition, dispute.id, 'dismiss', 'Checked date')).toBe(true)
+  expect(await resolveFulfillment(admin, petition, dispute.id, 'dismiss', 'Checked date')).toBe(
+    true,
+  )
   await requestCollection(admin, petition)
-  expect((await pledgeHistory(member)).pledges[0]).toMatchObject({ expired: false, status: 'ready' })
+  expect((await pledgeHistory(member)).pledges[0]).toMatchObject({
+    expired: false,
+    status: 'ready',
+  })
 })

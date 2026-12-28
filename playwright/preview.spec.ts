@@ -1,17 +1,19 @@
-import { expect, test } from '@playwright/test'
+import { navigateTo, reloadPage } from './helpers/hydration'
+import { test } from './helpers/test'
+import { expect } from '@playwright/test'
 
-test('read the fulfillment terms and switch languages while discussing petitions', async ({ page }) => {
-  const errors: string[] = []
-  page.on('pageerror', error => errors.push(error.message))
-  page.on('console', message => {
-    if (message.type() === 'error') errors.push(message.text())
-  })
+test('read the fulfillment terms and switch languages while discussing petitions', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 840 })
-  await page.goto('/')
+  await navigateTo(page, '/')
   await expect(page.getByRole('main')).toHaveCount(1)
   await expect(page).toHaveTitle('Petitions · funraise.me')
   await expect(page.getByTestId('petitions')).toHaveAttribute('aria-current', 'page')
-  await page.getByRole('article', { name: /Pine & Peak/ }).getByTestId('proof-details').click()
+  await page
+    .getByRole('article', { name: /Pine & Peak/ })
+    .getByTestId('proof-details')
+    .click()
   await expect(page.getByText(/must hold a free repair day/)).toBeVisible()
   await page.getByRole('link', { name: 'Discussions' }).click()
   await expect(page).toHaveURL('/?view=discussions')
@@ -23,14 +25,24 @@ test('read the fulfillment terms and switch languages while discussing petitions
   await expect(page.getByTestId('language')).toHaveAttribute('href', '/?view=discussions')
   await page.getByRole('link', { name: 'Peticiones' }).click()
   await expect(page).toHaveURL('/es')
-  await page.getByRole('article', { name: /Bayline Ferries/ }).getByTestId('proof-details').click()
+  await page
+    .getByRole('article', { name: /Bayline Ferries/ })
+    .getByTestId('proof-details')
+    .click()
   await expect(page.getByText(/Cada ferry/)).toBeVisible()
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-  expect(errors).toEqual([])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  )
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es')
+  expect((await page.consoleMessages()).filter(message => message.type() === 'error')).toHaveLength(
+    0,
+  )
 })
 
-test('pledges to different charities on the same petition stay separate across languages', async ({ page }) => {
-  await page.goto('/')
+test('pledges to different charities on the same petition stay separate across languages', async ({
+  page,
+}) => {
+  await navigateTo(page, '/')
   const repair = page.getByRole('article', { name: /Pine & Peak/ })
   await expect(repair.getByTestId('beneficiary')).toHaveCount(2)
   await repair.getByRole('radio', { name: /Repair Together/ }).check()
@@ -39,7 +51,7 @@ test('pledges to different charities on the same petition stay separate across l
   await repair.getByTestId('pledge-confirm').click()
   const request = await submitted
   expect(request.method()).toBe('POST')
-  expect(request.postDataJSON()).toEqual({
+  expect(request.postDataJSON()).toStrictEqual({
     charityId: await repair.getByRole('radio', { name: /Repair Together/ }).inputValue(),
     usdCents: 1753,
   })
@@ -55,7 +67,7 @@ test('pledges to different charities on the same petition stay separate across l
   await repair.getByTestId('pledge-confirm').click()
   await expect(repair.getByRole('status')).toContainText('Compromiso guardado')
   await expect(repair.getByTestId('pledge-confirm')).toHaveCount(0)
-  await page.reload()
+  await reloadPage(page)
   await expect(repair.getByText(/Tu compromiso de prueba/)).toHaveCount(2)
   await expect(repair.getByText(/Tu compromiso de prueba · 9,25/)).toBeVisible()
   await expect(repair.getByText(/Tu compromiso de prueba · 17,53/)).toBeVisible()
@@ -65,7 +77,7 @@ test('pledges to different charities on the same petition stay separate across l
 })
 
 test('a zero-dollar pledge leaves the single charity available', async ({ page }) => {
-  await page.goto('/')
+  await navigateTo(page, '/')
   const coast = page.getByRole('article', { name: /Bayline Ferries/ })
   await coast.getByTestId('pledge-amount').fill('0.00')
   await coast.getByTestId('pledge-confirm').click()

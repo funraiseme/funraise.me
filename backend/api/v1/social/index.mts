@@ -19,25 +19,33 @@ export function registerSocialRoutes(app: Application) {
   })
   app.route('/api/v1/notifications/:id/read').post(async ctx => {
     const user = await requireUser(ctx)
-    if (!await markRead(user.id, uuid(ctx, ctx.params.id))) return ctx.throw(404, 'Notification unavailable')
+    if (!(await markRead(user.id, uuid(ctx, ctx.params.id))))
+      return ctx.throw(404, 'Notification unavailable')
     return ctx.json({ read: true })
   })
-  app.route('/api/v1/posts').get(async ctx => {
-    const following = ctx.query.following === 'true'
-    const viewerId = following ? (await requireUser(ctx)).id : await optionalViewerId(ctx)
-    const type = postType(ctx, ctx.query.type)
-    return ctx.json(await listPosts(viewerId, {
-      type, following, cursor: cursor(ctx),
-      topicId: ctx.query.topicId === undefined ? undefined : uuid(ctx, ctx.query.topicId),
-    }))
-  }).post(async ctx => {
-    const user = await requireUser(ctx)
-    const input = parsePost(ctx, await json(ctx))
-    const result = await publishPost(user.id, input)
-    if (!result) return ctx.throw(422, 'Post unavailable')
-    ctx.setStatus(201)
-    return ctx.json(result)
-  })
+  app
+    .route('/api/v1/posts')
+    .get(async ctx => {
+      const following = ctx.query.following === 'true'
+      const viewerId = following ? (await requireUser(ctx)).id : await optionalViewerId(ctx)
+      const type = postType(ctx, ctx.query.type)
+      return ctx.json(
+        await listPosts(viewerId, {
+          type,
+          following,
+          cursor: cursor(ctx),
+          topicId: ctx.query.topicId === undefined ? undefined : uuid(ctx, ctx.query.topicId),
+        }),
+      )
+    })
+    .post(async ctx => {
+      const user = await requireUser(ctx)
+      const input = parsePost(ctx, await json(ctx))
+      const result = await publishPost(user.id, input)
+      if (!result) return ctx.throw(422, 'Post unavailable')
+      ctx.setStatus(201)
+      return ctx.json(result)
+    })
   app.route('/api/v1/posts/:id').get(async ctx => {
     const viewerId = await optionalViewerId(ctx)
     const result = await postThread(viewerId, uuid(ctx, ctx.params.id), cursor(ctx))

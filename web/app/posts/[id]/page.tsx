@@ -14,22 +14,64 @@ export default async function Page({ params, searchParams }: EntityPage) {
   const locale = language(query)
   const text = words[locale]
   return (
-    <div className="stack narrow" lang={locale}>
-      <PostCard post={post} viewer={viewer} locale={locale} detail />
-      {viewer.user && post.type === 'petition' && <Fulfillment id={post.id} expired={post.expired} es={locale === 'es'} cursor={query.history} />}
+    <div
+      className='stack narrow'
+      lang={locale}
+    >
+      <PostCard
+        post={post}
+        viewer={viewer}
+        locale={locale}
+        detail
+      />
+      {viewer.user && post.type === 'petition' && (
+        <Fulfillment
+          id={post.id}
+          expired={post.expired}
+          es={locale === 'es'}
+          cursor={query.history}
+        />
+      )}
       <h2>{text.replies}</h2>
-      {viewer.user ? <ReplyForm locale={locale} postId={id} /> : <SignIn locale={locale} />}
+      {viewer.user ? (
+        <ReplyForm
+          locale={locale}
+          postId={id}
+        />
+      ) : (
+        <SignIn locale={locale} />
+      )}
       {replies.map(reply => (
-        <article key={reply.id} className="panel">
-          <div className="row">
+        <article
+          key={reply.id}
+          className='panel'
+        >
+          <div className='row'>
             <b>{reply.authorName}</b>
-            {viewer.user && viewer.user.id !== reply.authorId && <Follow locale={locale} id={reply.authorId} following={reply.following} />}
+            {viewer.user && viewer.user.id !== reply.authorId && (
+              <Follow
+                locale={locale}
+                id={reply.authorId}
+                following={reply.following}
+              />
+            )}
           </div>
-          <p className="prose">{reply.body}</p>
-          {viewer.user && <Report locale={locale} postId={id} replyId={reply.id} />}
+          <p className='prose'>{reply.body}</p>
+          {viewer.user && (
+            <Report
+              locale={locale}
+              postId={id}
+              replyId={reply.id}
+            />
+          )}
         </article>
       ))}
-      <More path={`/posts/${id}`} locale={locale} query={query} cursor={nextCursor} />
+      <More
+        path={`/posts/${id}`}
+        locale={locale}
+        query={query}
+        cursor={nextCursor}
+      />
     </div>
   )
 }

@@ -1,4 +1,5 @@
 - rule: github-actions-pinned-hash
+  options: { images: true }
   scope: repository
   severity: error
 - rule: github-actions-consistent-action-pins
@@ -29,3 +30,106 @@
 - rule: github-actions-job-timeouts
   scope: repository
   options: { maxMinutes: 10, rejectStepExceedingJob: true, rejectJobAtOrAboveStepSum: true }
+- rule: github-actions-checkout-credentials
+  scope: repository
+  severity: error
+  options: { defaultBranch: main, unanalyzable: report }
+- rule: github-actions-secret-allowlist
+  scope: repository
+  severity: error
+  options: { unlistedWorkflows: deny }
+- rule: github-actions-runner-policy
+  scope: repository
+  severity: error
+  options:
+    allowedLabels: [ubuntu-latest, ubuntu-slim]
+    unanalyzable: report
+- rule: dependabot-cooldown-policy
+  scope: repository
+  severity: error
+  options:
+    minimumDays: 7
+    requireOpenPullRequestsLimit: true
+    allowedCooldownExcludes:
+      - '@jongleberry/api-server'
+      - '@vouchington/api-client'
+      - '@vouchington/aws'
+      - '@vouchington/email'
+      - '@vouchington/image-resize'
+      - '@vouchington/localization'
+      - '@vouchington/playwright'
+      - '@vouchington/postgres'
+      - '@vouchington/rate-limit'
+      - 'eslint-plugin-no-mistakes'
+      - 'no-mistakes'
+      - 'no-mistakes-darwin-arm64'
+      - 'no-mistakes-linux-arm64-gnu'
+      - 'no-mistakes-linux-x64-gnu'
+      - 'no-mistakes-win32-x64-msvc'
+      - 'valkyries'
+      - 'vouchington-tooling'
+- rule: package-json-registry-only
+  scope: repository
+  severity: error
+  options: { lockfile: bun.lock }
+- rule: github-actions-docker-host-ports
+  scope: repository
+- rule: github-actions-job-permissions
+  scope: repository
+- rule: github-actions-max-inline-script-lines
+  scope: repository
+  options: { maxLines: 3 }
+- rule: github-actions-env-policy
+  scope: repository
+  options:
+    required:
+      BASH_ENV: /dev/null
+- rule: github-actions-no-poll-wait-job
+  scope: repository
+  options:
+    pollCommands: [gh api, gh run view, gh run list, gh pr checks]
+- rule: github-actions-pr-diff-range
+  scope: repository
+- rule: github-actions-reusable-workflow-permissions
+  scope: repository
+- rule: github-actions-workflow-script-paths
+  scope: repository
+  options:
+    scriptDirs: [dev]
+- rule: shellcheck-runner
+  scope: repository
+  options:
+    shellFiles: [.githooks/commit-msg, .githooks/pre-push]
+    shellcheck: { severity: info }
+    unanalyzable: report
+- rule: no-git-identity-mutation
+  scope: repository
+- rule: gh-api-argument-safety
+  scope: repository
+  options: { unanalyzable: report }
+- rule: workflow-topology-policy
+  scope: repository
+  options:
+    forbiddenEvents: [pull_request_target]
+    forbidSecretsInherit: true
+    forbiddenActivityTypes:
+      - types: [ready_for_review, converted_to_draft]
+    jobInventory:
+      .github/workflows/ci.yml:
+        [verify, containers, links, workflow-policy, gitleaks, infrastructure]
+- rule: github-actions-action-input-policy
+  scope: repository
+  options:
+    actions:
+      - uses: actions/setup-node
+        ban: [cache, node-version]
+        require:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun
+        require:
+          no-cache: true
+- rule: github-actions-test-timeout-literals
+  scope: repository
+  options:
+    allow: []

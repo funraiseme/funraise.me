@@ -1,3 +1,4 @@
+import { postCopy } from './post-copy'
 import Link from 'next/link'
 import { PostImage } from './components/post-image'
 import type { Post } from '../lib/api/server/social'
@@ -11,54 +12,97 @@ import { href, words, type Locale } from './words'
 type Viewer = Awaited<ReturnType<typeof accountState>>
 type Props = { post: Post; viewer: Viewer; locale: Locale; detail?: boolean }
 
-export function postCopy(post: Pick<Post, 'id' | 'title' | 'body'>, locale: Locale, preview: boolean) {
-  const text = copy[locale]
-  if (preview) {
-    switch (post.id) {
-      case '019d1100-0000-7000-8000-000000000005':
-        return { title: text.repair, body: text.proofRepair, scene: 'repair' }
-      case '019d1100-0000-7000-8000-000000000006':
-        return { title: text.coast, body: text.proofCoast, scene: 'coast' }
-      case '019d1100-0000-7000-8000-000000000007':
-        return { title: text.question, body: text.reply, scene: null }
-    }
-  }
-  return { title: post.title, body: post.body, scene: null }
-}
-
 export function PostCard({ post, viewer, locale, detail = false }: Props) {
   const text = words[locale]
   const { user, preview } = viewer
   const { title, body, scene } = postCopy(post, locale, preview)
   return (
-    <article className="post" aria-label={title}>
-      {(detail || post.hasImage) && <PostImage postId={post.id} hasImage={post.hasImage}
-        canEdit={detail && (user?.role === 'admin' || user?.id === post.authorId)} locale={locale} />}
+    <article
+      className='post'
+      aria-label={title}
+    >
+      {(detail || post.hasImage) && (
+        <PostImage
+          postId={post.id}
+          hasImage={post.hasImage}
+          canEdit={detail && (user?.role === 'admin' || user?.id === post.authorId)}
+          locale={locale}
+        />
+      )}
       {!post.hasImage && scene && <Landscape coast={scene === 'coast'} />}
-      <div className="content">
-        <div className="row byline">
-          <Link data-pw="post-topic" className="eyebrow" href={href(`/topics/${post.topicId}`, locale)}>{post.topicName}</Link>
+      <div className='content'>
+        <div className='row byline'>
+          <Link
+            data-pw='post-topic'
+            className='eyebrow'
+            href={href(`/topics/${post.topicId}`, locale)}
+          >
+            {post.topicName}
+          </Link>
           <span>{post.authorName}</span>
-          {user && user.id !== post.authorId && <Follow id={post.authorId} following={post.following} locale={locale} />}
+          {user && user.id !== post.authorId && (
+            <Follow
+              id={post.authorId}
+              following={post.following}
+              locale={locale}
+            />
+          )}
         </div>
-        {detail ? <h1 className="post-title">{title}</h1> : (
-          <h2><Link data-pw="post-title" href={href(`/posts/${post.id}`, locale)}>{title}</Link></h2>
+        {detail ? (
+          <h1 className='post-title'>{title}</h1>
+        ) : (
+          <h2>
+            <Link
+              data-pw='post-title'
+              href={href(`/posts/${post.id}`, locale)}
+            >
+              {title}
+            </Link>
+          </h2>
         )}
-        {post.rating !== null && <b className="rating">{post.rating} / 5</b>}
+        {post.rating !== null && <b className='rating'>{post.rating} / 5</b>}
         {post.type === 'petition' ? (
           <>
-            <PledgeForm id={post.id} locale={locale} petition={post} preview={preview} guest={!user}
-              needsCard={user ? !user.cardId : !preview} />
+            <PledgeForm
+              id={post.id}
+              locale={locale}
+              petition={post}
+              preview={preview}
+              guest={!user}
+              needsCard={user ? !user.cardId : !preview}
+            />
             <details open={detail}>
-              <summary data-pw="proof-details">{copy[locale].details}</summary>
-              <p className="prose">{body}</p>
+              <summary data-pw='proof-details'>{copy[locale].details}</summary>
+              <p className='prose'>{body}</p>
             </details>
           </>
-        ) : <p className="prose">{body}</p>}
-        {post.type === 'petition' && <Link data-pw="post-ledger" className="more"
-          href={href('/accounting', locale, { id: post.id })}>{text.ledger} →</Link>}
-        {!detail && <Link className="more" data-pw="read-post" href={href(`/posts/${post.id}`, locale)}>{text.view} →</Link>}
-        {detail && user && <Report locale={locale} postId={post.id} />}
+        ) : (
+          <p className='prose'>{body}</p>
+        )}
+        {post.type === 'petition' && (
+          <Link
+            data-pw='post-ledger'
+            className='more'
+            href={href('/accounting', locale, { id: post.id })}
+          >
+            {text.ledger} →
+          </Link>
+        )}
+        {!detail && (
+          <Link
+            className='more'
+            data-pw='read-post'
+            href={href(`/posts/${post.id}`, locale)}
+          >
+            {text.view} →
+          </Link>
+        )}
+        {detail && user && (
+          <Report
+            locale={locale}
+            postId={post.id}
+          />
+        )}
       </div>
     </article>
   )

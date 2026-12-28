@@ -2,5 +2,5 @@
   "name": "funraise-edge",
   "main": "cloudflare-worker/index.ts",
   "compatibility_date": "2026-12-01",
-  "workers_dev": false
+  "workers_dev": false,
 }

@@ -18,31 +18,49 @@ process.once('SIGTERM', shutdown)
 let dispatch: Promise<void> | undefined
 function sweep() {
   dispatch ??= dispatchCollections(queue)
-    .then(() => undefined, () => console.error('Payment dispatch failed'))
-    .finally(() => { dispatch = undefined })
+    .then(() => undefined)
+    .catch(() => console.error('Payment dispatch failed'))
+    .finally(() => {
+      dispatch = undefined
+    })
 }
 
 let notifying: Promise<void> | undefined
 function notify() {
   notifying ??= sendPaymentNotices()
-    .then(() => undefined, () => console.error('Payment notification sweep failed'))
-    .finally(() => { notifying = undefined })
+    .then(() => undefined)
+    .catch(() => console.error('Payment notification sweep failed'))
+    .finally(() => {
+      notifying = undefined
+    })
 }
 
 let refundCursor: string | null = null
 let checkingRefunds: Promise<void> | undefined
 function refunds() {
   checkingRefunds ??= reconcileRefunds(refundCursor)
-    .then(next => { refundCursor = next; return undefined }, () => console.error('Refund sweep failed'))
-    .finally(() => { checkingRefunds = undefined })
+    .then(next => {
+      refundCursor = next
+      return undefined
+    })
+    .catch(() => console.error('Refund sweep failed'))
+    .finally(() => {
+      checkingRefunds = undefined
+    })
 }
 
 let cursor: string | null = null
 let pending: Promise<void> | undefined
 function reconcile() {
   pending ??= reconcileSubmitted(cursor)
-    .then(next => { cursor = next; return undefined }, () => console.error('Settlement sweep failed'))
-    .finally(() => { pending = undefined })
+    .then(next => {
+      cursor = next
+      return undefined
+    })
+    .catch(() => console.error('Settlement sweep failed'))
+    .finally(() => {
+      pending = undefined
+    })
 }
 
 try {

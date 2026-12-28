@@ -6,28 +6,33 @@ import { sendConfirmation } from '../../../services/accounts/email.mts'
 import type { Application } from '@jongleberry/api-server'
 import { previewAccounting } from '../../../services/petitions/accounting.mts'
 import { pledgeCard, revokePledge } from '../../../services/petitions/pledge.mts'
-import { createPreviewSession, readPreviewSession } from '../../../services/preview-session/index.mts'
+import {
+  createPreviewSession,
+  readPreviewSession,
+} from '../../../services/preview-session/index.mts'
 import { createPreviewSupporter, previewPetitionId } from '../../../services/preview/fixtures.mts'
 
 function resolvePetition(id: string | undefined, preview: boolean) {
-  if (id && /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(id)) return id
+  if (id && /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(id))
+    return id
   return preview ? previewPetitionId(id) : null
 }
 
 export function registerPetitionRoutes(app: Application, preview: boolean) {
   registerFulfillment(app)
-  if (preview) app.route('/api/v1/preview-sessions').post(async ctx => {
-    ctx.set('Cache-Control', 'private, no-store')
-    if (!ctx.request.is('application/json')) return ctx.throw(415, 'JSON required')
-    const session = await readPreviewSession(ctx.cookies.get('preview-session'))
-    if (!session) {
-      const actor = await createPreviewSupporter()
-      const token = await createPreviewSession(actor.ownerId, actor.cardId)
-      ctx.cookies.set('preview-session', token, { httpOnly: true, sameSite: 'lax', path: '/' })
-      ctx.setStatus(201)
-    }
-    return ctx.json({ ready: true })
-  })
+  if (preview)
+    app.route('/api/v1/preview-sessions').post(async ctx => {
+      ctx.set('Cache-Control', 'private, no-store')
+      if (!ctx.request.is('application/json')) return ctx.throw(415, 'JSON required')
+      const session = await readPreviewSession(ctx.cookies.get('preview-session'))
+      if (!session) {
+        const actor = await createPreviewSupporter()
+        const token = await createPreviewSession(actor.ownerId, actor.cardId)
+        ctx.cookies.set('preview-session', token, { httpOnly: true, sameSite: 'lax', path: '/' })
+        ctx.setStatus(201)
+      }
+      return ctx.json({ ready: true })
+    })
 
   app.route('/api/v1/petitions/:id').get(async ctx => {
     ctx.set('Cache-Control', 'private, no-store')
@@ -45,8 +50,8 @@ export function registerPetitionRoutes(app: Application, preview: boolean) {
     const charityId = uuid(ctx, (await json(ctx)).charityId)
     try {
       await revokePledge(user.id, id, charityId)
-    } catch (error) {
-      return petitionError(ctx, error, 409)
+    } catch (err) {
+      return petitionError(ctx, err, 409)
     }
     return ctx.json({ ok: true })
   })
@@ -58,20 +63,26 @@ export function registerPetitionRoutes(app: Application, preview: boolean) {
     if (!ctx.request.is('application/json')) return ctx.throw(415, 'JSON required')
     const body = await ctx.request.json<{ charityId?: unknown; usdCents?: unknown }>()
     const { charityId, usdCents } = body ?? {}
-    if (typeof charityId !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/iu.test(charityId)
-      || typeof usdCents !== 'number' || !Number.isSafeInteger(usdCents) || usdCents <= 0) {
+    if (
+      typeof charityId !== 'string' ||
+      !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/iu.test(charityId) ||
+      typeof usdCents !== 'number' ||
+      !Number.isSafeInteger(usdCents) ||
+      usdCents <= 0
+    ) {
       return ctx.throw(422, 'Invalid pledge')
     }
     const user = await optionalUser(ctx)
-    const guest = !user && preview ? await readPreviewSession(ctx.cookies.get('preview-session')) : null
+    const guest =
+      !user && preview ? await readPreviewSession(ctx.cookies.get('preview-session')) : null
     const ownerId = user?.id ?? guest?.ownerId
     const cardId = user?.cardId ?? guest?.cardId
     if (!ownerId) return ctx.throw(401, 'Unauthorized')
     if (!cardId) return ctx.throw(422, 'Add a card before pledging')
     try {
       await pledgeCard(ownerId, cardId, id, charityId, usdCents)
-    } catch (error) {
-      return petitionError(ctx, error, 422)
+    } catch (err) {
+      return petitionError(ctx, err, 422)
     }
     if (!preview) {
       try {

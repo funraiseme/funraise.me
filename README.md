@@ -162,31 +162,7 @@ Conflicting evidence appears under **Staff → Payments → Refund review**. Oth
 disputes and payouts require verified reports through the operator import. There is no automated
 charity disbursement or live gateway. Do not use these totals as evidence of real transfers.
 
-### Sandbox infrastructure
-
-See [Fargate infrastructure](infra/README.md) for prerequisites. Outside preview, configure
-`WEB_ORIGIN` on the API and `API_ORIGIN` when building and running Next.js. The Cloudflare
-Worker uses HTTPS upstreams named `WEB_ORIGIN` and `API_ORIGIN` for routing. Keep those
-upstreams separate from the public Worker hostname. Use a verified SES `EMAIL_FROM`,
-`FUNRAISE_IMAGE_BUCKET` and AWS task roles. Sign-in sends a one-time email code.
-The first administrator must be provisioned by an operator after account verification.
-No preview administrator is created outside the disposable environment.
-
-The API and worker use Braintree sandbox credentials from `BRAINTREE_MERCHANT_ID`,
-`BRAINTREE_PUBLIC_KEY` and `BRAINTREE_PRIVATE_KEY`. Hosted Fields collects test card details
-directly in the browser. Never commit credentials or pass secret keys to the web build.
-Confirm processor approval, funds flow, settlement reporting, refunds and grant operations
-before enabling real donations. Crypto is outside the current scope.
-
-### Verification
-
-Run `bun run check` for TypeScript, no-mistakes, type-aware Oxlint, AST examples and scans,
-dependency-cruiser, jscpd and Knip. Run `bun run coverage` for the backend and Worker
-and `bun run links` for local Markdown links. CI uses Vouchington's Lychee workflow
-for both internal links and external link warnings.
-
-Build the API, worker and web preview. Stop all three processes before testing, then run `bunx --no-install playwright install chromium`
-and `bun run e2e`. Playwright starts all three processes. Leave ports 3100 and 3200 available.
+See [build and verification](VERIFICATION.md) for the sandbox setup and test commands.
 
 ## License
 

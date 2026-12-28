@@ -1,0 +1,160 @@
+- rule: ast-grep-ignore-freshness
+  scope: repository
+- rule: config-path-references
+  scope: repository
+  options:
+    presets: [no-mistakes, oxlintrc, knip, dependabot, sgconfig]
+- rule: package-json-required-fields
+  scope: repository
+  options: { private: true, type: module, license: SEE LICENSE IN LICENSE }
+- rule: package-json-export-target-prefix
+  scope: repository
+  include: [package.json, '**/package.json']
+- rule: structured-config-policy
+  scope: repository
+  options:
+    policies:
+      - files: [package.json]
+        requiredKeys:
+          [packageManager, devDependencies.typescript, devDependencies.no-mistakes, scripts.check]
+      - files: [tsconfig.json, web/tsconfig.json]
+        valueAssertions:
+          - { key: compilerOptions.strict, kind: equals, value: true }
+- rule: tsconfig-file-coverage
+  scope: repository
+- rule: no-empty-or-comments-only-files
+  scope: repository
+  options:
+    extensions: [.ts, .mts, .tsx, .js, .jsx, .mjs, .cjs, .sql, .css]
+- rule: file-extension-policy
+  scope: repository
+  options:
+    scopes:
+      - path: backend
+        bannedExtensions: [.js, .mjs, .cjs, .cts, .ts]
+      - path: web
+        bannedExtensions: [.js, .mjs, .cjs, .cts, .mts]
+      - path: dev
+        bannedExtensions: [.js, .mjs, .cjs, .cts, .ts]
+- rule: banned-paths
+  scope: repository
+  options:
+    bannedPaths:
+      - glob: '**/schema.sql'
+        message: Use versioned PostgreSQL migrations and refresh the catalog.
+- rule: forbidden-dependencies
+  scope: repository
+  options:
+    roots: [backend, web, cloudflare-worker]
+    forbiddenModules: ['bun:sqlite', 'node:sqlite', better-sqlite3, sqlite3, ioredis, redis]
+- rule: forbidden-dependencies
+  scope: repository
+  options:
+    roots: [playwright]
+    forbiddenFiles: ['backend/entrypoints/**']
+- rule: unique-exports
+  projects: [web]
+- name: Next.js middleware files are renamed to proxy
+  rule: banned-renamed-files
+  scope: repository
+  options:
+    scope: web
+    bannedBasenames:
+      - name: middleware
+        message: rename middleware.{ts,mts,js} to proxy.ts (Next.js 16+)
+    extensions:
+      - .ts
+      - .mts
+      - .js
+
+- name: no webpack config files
+  rule: banned-renamed-files
+  scope: repository
+  options:
+    bannedBasenames:
+      - name: webpack.config
+        message: >-
+          webpack config files are not allowed; this project uses Turbopack for Next.js
+    extensions:
+      - .js
+      - .cjs
+      - .mjs
+      - .ts
+      - .mts
+      - .cts
+- rule: finite-set-consistency
+  scope: repository
+  options:
+    sets:
+      - {
+          name: apiTopics,
+          file: backend/api/v1/social/validation.mts,
+          kind: ts-array-literal,
+          target: topicTypes,
+        }
+      - {
+          name: webTopics,
+          file: web/lib/api/server/social.ts,
+          kind: ts-array-literal,
+          target: topicTypes,
+        }
+      - {
+          name: sqlTopics,
+          file: backend/data-stores/psql/migrations/0060-00-00-topics.sql,
+          kind: sql-enum,
+          target: topic_types,
+        }
+      - {
+          name: apiPosts,
+          file: backend/api/v1/social/validation.mts,
+          kind: ts-array-literal,
+          target: postTypes,
+        }
+      - {
+          name: webPosts,
+          file: web/lib/api/server/social.ts,
+          kind: ts-array-literal,
+          target: postTypes,
+        }
+      - {
+          name: sqlPosts,
+          file: backend/data-stores/psql/migrations/0070-00-00-posts.sql,
+          kind: sql-enum,
+          target: post_types,
+        }
+    comparisons:
+      - { left: apiTopics, right: sqlTopics }
+      - { left: apiTopics, right: webTopics }
+      - { left: apiPosts, right: sqlPosts }
+      - { left: apiPosts, right: webPosts }
+- rule: required-entrypoint-reachability
+  scope: repository
+  options:
+    sourceGlobs: ['backend/api/v1/*/index.mts', backend/api/guard.mts]
+    entrypoints: [backend/entrypoints/api/index.mts]
+    maxDepth: 2
+- rule: required-entrypoint-reachability
+  scope: repository
+  options:
+    sourceGlobs: ['backend/workers/*/index.mts', 'backend/queues/*/enqueues.mts']
+    entrypoints: [backend/entrypoints/worker/index.mts]
+    maxDepth: 2
+- rule: production-exports-only-used-by-tests
+  scope: repository
+  options:
+    ignoreExportsUsedInFile: true
+    productionRoots: [backend, web, cloudflare-worker]
+    # Wrangler imports the default fetch handler at runtime.
+    platformConsumedExports:
+      - file: cloudflare-worker/index.ts
+        exports: [default]
+    testGlobs:
+      [
+        '**/*.test.*',
+        '**/*.spec.*',
+        '**/*-fixture.mts',
+        'backend/api/v1/petitions/listener.mts',
+        'playwright/**',
+      ]
+- rule: tsconfig-gate-coverage
+  scope: repository

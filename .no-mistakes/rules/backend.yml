@@ -17,3 +17,16 @@
       - { module: glide-mq, export: Worker.RateLimitError, instanceDelayProperty: delayMs }
       - { module: glide-mq, export: BroadcastWorker.RateLimitError, instanceDelayProperty: delayMs }
       - { module: glide-mq, export: GroupRateLimitError, delayArgument: 0 }
+- name: application identifiers use UUIDv7
+  rule: forbidden-calls
+  scope: repository
+  exclude: ['**/*.test.*', '**/*-fixture.mts']
+  options:
+    roots:
+      - glob: ['backend/**/*.mts']
+    traversal: file
+    unknownCalls: ignore
+    targets:
+      - exact: crypto.randomUUID
+      - moduleExport: { module: node:crypto, export: randomUUID }
+      - moduleExport: { module: crypto, export: randomUUID }

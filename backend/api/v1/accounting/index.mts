@@ -1,6 +1,10 @@
 import { cursor } from '../../response-helpers.mts'
 import type { Application } from '@jongleberry/api-server'
-import { ledgerIndex, publicAccounting, petitionAccounting } from '../../../services/petitions/accounting.mts'
+import {
+  ledgerIndex,
+  publicAccounting,
+  petitionAccounting,
+} from '../../../services/petitions/accounting.mts'
 
 export function registerAccountingRoutes(app: Application) {
   app.route('/api/v1/accounting').get(async ctx => {

@@ -27,7 +27,10 @@ app.route('/health').get(ctx => ctx.json({ ok: true }))
 registerAccountingRoutes(app)
 const port = Number(process.env.PORT ?? 3200)
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid PORT')
-const server = createServer(guard(app.callback(), preview)).listen(port, preview ? '127.0.0.1' : '0.0.0.0')
+const server = createServer(guard(app.callback(), preview)).listen(
+  port,
+  preview ? '127.0.0.1' : '0.0.0.0',
+)
 function shutdown() {
   server.close(async () => {
     await Promise.all([psql.close(), closeValkeyClients({ throwOnError: true })])

@@ -13,14 +13,33 @@ export default async function Page({ searchParams }: SearchPage) {
   const text = words[locale]
   if (!user) return <SignIn locale={locale} />
   const [subjects, charities, selected] = await Promise.all([
-    topics(), topics('charity', undefined, true), query.topic ? readTopic(query.topic) : null,
+    topics(),
+    topics('charity', undefined, true),
+    query.topic ? readTopic(query.topic) : null,
   ])
   const type = query.type === 'review' || query.type === 'discussion' ? query.type : 'petition'
   return (
-    <div className="stack narrow" lang={locale}>
-      <h1 className="page-title">{text.create}</h1>
-      <p className="muted">{text.topicHelp} <Link data-pw="suggest-link" href={href('/topics', locale)}>{text.newTopic} →</Link></p>
-      <Composer locale={locale} initialType={type} selected={selected} subjects={subjects} charities={charities} />
+    <div
+      className='stack narrow'
+      lang={locale}
+    >
+      <h1 className='page-title'>{text.create}</h1>
+      <p className='muted'>
+        {text.topicHelp}{' '}
+        <Link
+          data-pw='suggest-link'
+          href={href('/topics', locale)}
+        >
+          {text.newTopic} →
+        </Link>
+      </p>
+      <Composer
+        locale={locale}
+        initialType={type}
+        selected={selected}
+        subjects={subjects}
+        charities={charities}
+      />
     </div>
   )
 }

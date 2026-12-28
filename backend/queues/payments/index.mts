@@ -12,10 +12,12 @@ export function paymentQueueOptions() {
   const connection: ConnectionOptions = {
     addresses: [{ host: url.hostname, port: Number(url.port || 6379) }],
     useTLS: url.protocol === 'rediss:' || url.protocol === 'valkeys:',
-    credentials: url.password ? {
-      username: decodeURIComponent(url.username) || 'default',
-      password: decodeURIComponent(url.password),
-    } : undefined,
+    credentials: url.password
+      ? {
+          username: decodeURIComponent(url.username) || 'default',
+          password: decodeURIComponent(url.password),
+        }
+      : undefined,
   }
   const db = new URL(process.env.DATABASE_URL ?? '')
   const namespace = createHash('sha256').update(db.pathname).digest('hex').slice(0, 16)

@@ -6,7 +6,11 @@ import { recordDeduction } from '../../services/payments/import.mts'
 try {
   const { values } = parseArgs({
     args: Bun.argv.slice(2),
-    options: { 'admin-id': { type: 'string' }, file: { type: 'string' }, verified: { type: 'boolean' } },
+    options: {
+      'admin-id': { type: 'string' },
+      file: { type: 'string' },
+      verified: { type: 'boolean' },
+    },
   })
   if (!values.verified || !values.file || !values['admin-id']) {
     throw new Error('Missing verification')
@@ -16,7 +20,9 @@ try {
   const result = await recordDeduction(values['admin-id'], await readFile(values.file))
   console.info(JSON.stringify(result))
 } catch {
-  console.error('Import failed. Check --admin-id, --file, --verified and the adjustment file against the ledger.')
+  console.error(
+    'Import failed. Check --admin-id, --file, --verified and the adjustment file against the ledger.',
+  )
   process.exitCode = 1
 } finally {
   await psql.close()

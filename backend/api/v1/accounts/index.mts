@@ -4,7 +4,11 @@ import { normalizeLocale } from '@vouchington/localization'
 import { optionalUser, requireUser } from '../../auth.mts'
 import { uuid } from '../../response-helpers.mts'
 import { pledgeHistory } from '../../../services/accounts/pledges.mts'
-import { revokeSession, startChallenge, verifyChallenge } from '../../../services/accounts/index.mts'
+import {
+  revokeSession,
+  startChallenge,
+  verifyChallenge,
+} from '../../../services/accounts/index.mts'
 import { sendMessage, signInMessage } from '../../../services/accounts/email.mts'
 
 export function registerAccounts(app: Application, preview: boolean) {
@@ -26,16 +30,23 @@ export function registerAccounts(app: Application, preview: boolean) {
     const body = await ctx.request.json<{ email?: unknown; name?: unknown; locale?: unknown }>()
     const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : ''
     const name = typeof body?.name === 'string' ? body.name.trim() : ''
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/u.test(email) || email.length > 254 || !name || name.length > 80) {
+    if (
+      email.length > 254 ||
+      !/^[^@\s]+@[^@.\s]+(?:\.[^@.\s]+)+$/u.test(email) ||
+      !name ||
+      name.length > 80
+    ) {
       return ctx.throw(422, 'Invalid account details')
     }
-    if (preview && !email.endsWith('@example.test')) return ctx.throw(422, 'Use an @example.test address')
+    if (preview && !email.endsWith('@example.test'))
+      return ctx.throw(422, 'Use an @example.test address')
     const limit = await limitEmail(email)
     if (limit.limited) {
       ctx.set('Retry-After', String(limit.retryAfterSeconds))
       return ctx.throw(429, 'Try again later')
     }
-    const locale = typeof body.locale === 'string' && normalizeLocale(body.locale) === 'es' ? 'es' : 'en'
+    const locale =
+      typeof body.locale === 'string' && normalizeLocale(body.locale) === 'es' ? 'es' : 'en'
     const { code, challengeId } = await startChallenge(email, name, locale)
     if (!preview) await sendMessage(email, signInMessage(code, locale))
     return ctx.json({ challengeId, ...(preview && { previewCode: code }) })
@@ -43,18 +54,34 @@ export function registerAccounts(app: Application, preview: boolean) {
   app.route('/api/v1/auth/sessions').post(async ctx => {
     ctx.set('Cache-Control', 'private, no-store')
     const body = await ctx.request.json<{ challengeId?: unknown; code?: unknown }>()
-    if (typeof body?.challengeId !== 'string' || !/^[a-f0-9]{48}$/u.test(body.challengeId)
-      || typeof body.code !== 'string' || !/^\d{8}$/u.test(body.code)) return ctx.throw(422, 'Invalid code')
+    if (
+      typeof body?.challengeId !== 'string' ||
+      !/^[a-f0-9]{48}$/u.test(body.challengeId) ||
+      typeof body.code !== 'string' ||
+      !/^\d{8}$/u.test(body.code)
+    )
+      return ctx.throw(422, 'Invalid code')
     const verified = await verifyChallenge(body.challengeId, body.code)
     if (!verified) return ctx.throw(401, 'Unauthorized')
     await revokeSession(ctx.cookies.get('funraise-session'))
-    ctx.cookies.set('funraise-session', verified.session, { httpOnly: true, secure: !preview, sameSite: 'lax', path: '/' })
+    ctx.cookies.set('funraise-session', verified.session, {
+      httpOnly: true,
+      secure: !preview,
+      sameSite: 'lax',
+      path: '/',
+    })
     return ctx.json({ user: verified.account })
   })
   app.route('/api/v1/auth/logout').post(async ctx => {
     await revokeSession(ctx.cookies.get('funraise-session'))
     for (const cookie of ['funraise-session', 'preview-session']) {
-      ctx.cookies.set(cookie, '', { expires: new Date(0), httpOnly: true, secure: !preview, sameSite: 'lax', path: '/' })
+      ctx.cookies.set(cookie, '', {
+        expires: new Date(0),
+        httpOnly: true,
+        secure: !preview,
+        sameSite: 'lax',
+        path: '/',
+      })
     }
     ctx.json({ ok: true })
   })

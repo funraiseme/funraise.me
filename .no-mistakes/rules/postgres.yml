@@ -10,8 +10,8 @@
       - object: column:post_images.storage_key
         reason: UUIDv7 identifies a private image object in S3 outside PostgreSQL.
     compositePrimaryKeys:
-      - object: column:saved_cards.card_id
-        reason: The card owns this UUIDv7. Its key includes owner_id to prevent cross-account pledges.
+      - object: column:saved_cards.id
+        reason: The card owns this UUIDv7. Its key includes owner_user_id to prevent cross-account pledges.
 - rule: postgres-polymorphic-target
   scope: repository
   severity: error

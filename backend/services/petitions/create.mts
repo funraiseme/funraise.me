@@ -1,4 +1,4 @@
-import type { TransactionQuery } from '@vouchington/postgres'
+import type { TransactionQuery } from '../../data-stores/psql/index.mts'
 import sql from 'sql-template-strings'
 
 type NewPetition = {

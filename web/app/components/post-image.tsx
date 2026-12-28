@@ -1,5 +1,6 @@
 'use client'
 
+import { TextButton } from '../../components/text-button'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { useState, type SubmitEvent } from 'react'
@@ -9,13 +10,21 @@ import type { Locale } from '../words'
 type Props = { postId: string; canEdit: boolean; hasImage: boolean; locale: Locale }
 const labels = {
   en: {
-    alt: 'Post cover', add: 'Add a cover image', edit: 'Replace cover image', save: 'Upload',
-    hint: 'JPEG, PNG or WebP · 5 MB maximum', error: 'Unable to upload. Check the image and try again.',
+    alt: 'Post cover',
+    add: 'Add a cover image',
+    edit: 'Replace cover image',
+    save: 'Upload',
+    hint: 'JPEG, PNG or WebP · 5 MB maximum',
+    error: 'Unable to upload. Check the image and try again.',
     saved: 'Cover image saved.',
   },
   es: {
-    alt: 'Portada de la publicación', add: 'Añadir portada', edit: 'Cambiar portada', save: 'Subir',
-    hint: 'JPEG, PNG o WebP · máximo 5 MB', error: 'No se pudo subir. Revisa la imagen e inténtalo de nuevo.',
+    alt: 'Portada de la publicación',
+    add: 'Añadir portada',
+    edit: 'Cambiar portada',
+    save: 'Subir',
+    hint: 'JPEG, PNG o WebP · máximo 5 MB',
+    error: 'No se pudo subir. Revisa la imagen e inténtalo de nuevo.',
     saved: 'Portada guardada.',
   },
 }
@@ -52,20 +61,53 @@ export function PostImage({ postId, canEdit, hasImage, locale }: Props) {
 
   return (
     <>
-      {(hasImage || version > 0) && <Image data-pw="post-image" unoptimized
-        src={`/api/v1/posts/${encodeURIComponent(postId)}/image?v=${version}`} alt={text.alt}
-        width={1440} height={960} style={{ width: '100%', height: 'auto', display: 'block' }} />}
-      {canEdit && <details className="content">
-        <summary data-pw="image-open">{hasImage ? text.edit : text.add}</summary>
-        <form className="stack" onSubmit={submit}>
-          <label>{text.hint}<input required data-pw="image-upload" type="file" name="image"
-            accept="image/png,image/jpeg,image/webp" disabled={percent !== null} /></label>
-          <button data-pw="image-submit" type="submit" disabled={percent !== null}>{text.save}</button>
-          {percent !== null && <progress max={100} value={percent} aria-label={text.save} />}
-          {failed && <p role="alert">{text.error}</p>}
-          {!failed && percent === null && version > 0 && <output>{text.saved}</output>}
-        </form>
-      </details>}
+      {(hasImage || version > 0) && (
+        <Image
+          data-pw='post-image'
+          unoptimized
+          src={`/api/v1/posts/${encodeURIComponent(postId)}/image?v=${version}`}
+          alt={text.alt}
+          width={1440}
+          height={960}
+          style={{ width: '100%', height: 'auto', display: 'block' }}
+        />
+      )}
+      {canEdit && (
+        <details className='content'>
+          <summary data-pw='image-open'>{hasImage ? text.edit : text.add}</summary>
+          <form
+            className='stack'
+            onSubmit={submit}
+          >
+            <label>
+              {text.hint}
+              <input
+                required
+                data-pw='image-upload'
+                type='file'
+                name='image'
+                accept='image/png,image/jpeg,image/webp'
+                disabled={percent !== null}
+              />
+            </label>
+            <TextButton
+              data-pw='image-submit'
+              type='submit'
+              disabled={percent !== null}
+              label={text.save}
+            />
+            {percent !== null && (
+              <progress
+                max={100}
+                value={percent}
+                aria-label={text.save}
+              />
+            )}
+            {failed && <p role='alert'>{text.error}</p>}
+            {!failed && percent === null && version > 0 && <output>{text.saved}</output>}
+          </form>
+        </details>
+      )}
     </>
   )
 }

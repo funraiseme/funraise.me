@@ -5,8 +5,11 @@ export type Provider = 'preview' | 'braintree_sandbox'
 export function paymentProvider(): Provider {
   if (process.env.FUNRAISE_PREVIEW === '1') {
     const database = new URL(process.env.DATABASE_URL ?? '')
-    if (!['localhost', '127.0.0.1', '[::1]'].includes(database.hostname)
-      || !/^\/voucha-tmp-[a-z0-9_-]+$/iu.test(database.pathname) || database.search) {
+    if (
+      !['localhost', '127.0.0.1', '[::1]'].includes(database.hostname) ||
+      !/^\/voucha-tmp-[a-z0-9_-]+$/iu.test(database.pathname) ||
+      database.search
+    ) {
       throw new Error('Preview payments require a local scratch database')
     }
     return 'preview'
@@ -20,7 +23,10 @@ export function sandbox() {
   const privateKey = process.env.BRAINTREE_PRIVATE_KEY
   if (!merchantId || !publicKey || !privateKey) throw new Error('Sandbox unavailable')
   return new braintree.BraintreeGateway({
-    environment: braintree.Environment.Sandbox, merchantId, publicKey, privateKey,
+    environment: braintree.Environment.Sandbox,
+    merchantId,
+    publicKey,
+    privateKey,
   })
 }
 
@@ -52,11 +58,13 @@ export async function vaultCard(nonce: string) {
 type Attempt = {
   id: string
   vault_token: string
-  usd_cents: string
+  usd_minor_units: string
   provider: Provider
 }
 
-type Outcome = { state: 'settled' | 'submitted'; reference: string } | { state: 'declined' | 'uncertain' }
+type Outcome =
+  | { state: 'settled' | 'submitted'; reference: string }
+  | { state: 'declined' | 'uncertain' }
 
 export async function chargeCard(attempt: Attempt): Promise<Outcome> {
   if (paymentProvider() !== attempt.provider) throw new Error('Payment provider mismatch')
@@ -65,7 +73,7 @@ export async function chargeCard(attempt: Attempt): Promise<Outcome> {
     if (attempt.vault_token !== 'approved') return { state: 'uncertain' }
     return { state: 'settled', reference: `preview-${attempt.id}` }
   }
-  const cents = BigInt(attempt.usd_cents)
+  const cents = BigInt(attempt.usd_minor_units)
   const result = await sandbox().transaction.sale({
     paymentMethodToken: attempt.vault_token,
     amount: `${cents / 100n}.${String(cents % 100n).padStart(2, '0')}`,
@@ -73,25 +81,49 @@ export async function chargeCard(attempt: Attempt): Promise<Outcome> {
     transactionSource: 'unscheduled',
     options: { submitForSettlement: true },
   })
-  if (result.success && result.transaction.id) return { state: 'submitted', reference: result.transaction.id }
-  if (['processor_declined', 'gateway_rejected'].includes(result.transaction?.status ?? '')) return { state: 'declined' }
+  if (result.success && result.transaction.id)
+    return { state: 'submitted', reference: result.transaction.id }
+  if (['processor_declined', 'gateway_rejected'].includes(result.transaction?.status ?? ''))
+    return { state: 'declined' }
   return { state: 'uncertain' }
 }
 
-export function matchesSale(sale: braintree.Transaction, id: string, reference: string, usdCents: string) {
+export function matchesSale(
+  sale: braintree.Transaction,
+  id: string,
+  reference: string,
+  usdCents: string,
+) {
   const cents = BigInt(usdCents)
   const amount = `${cents / 100n}.${String(cents % 100n).padStart(2, '0')}`
-  return sale.id === reference && sale.orderId === id && sale.type === 'sale'
-    && sale.currencyIsoCode === 'USD' && sale.amount === amount
+  return (
+    sale.id === reference &&
+    sale.orderId === id &&
+    sale.type === 'sale' &&
+    sale.currencyIsoCode === 'USD' &&
+    sale.amount === amount
+  )
 }
 
 export async function settlementStatus(id: string, reference: string, usdCents: string) {
   const sale = await sandbox().transaction.find(reference)
   if (!matchesSale(sale, id, reference, usdCents)) return 'uncertain'
   if (sale.status === 'settled') return 'settled'
-  if (['processor_declined', 'settlement_declined', 'gateway_rejected', 'voided', 'authorization_expired']
-    .includes(sale.status)) return 'declined'
-  if (['submitted_for_settlement', 'settling', 'settlement_pending', 'authorized'].includes(sale.status)) {
+  if (
+    [
+      'processor_declined',
+      'settlement_declined',
+      'gateway_rejected',
+      'voided',
+      'authorization_expired',
+    ].includes(sale.status)
+  )
+    return 'declined'
+  if (
+    ['submitted_for_settlement', 'settling', 'settlement_pending', 'authorized'].includes(
+      sale.status,
+    )
+  ) {
     return 'submitted'
   }
   return 'uncertain'

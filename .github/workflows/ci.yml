@@ -5,6 +5,9 @@ on:
   pull_request:
   merge_group:
 
+env:
+  BASH_ENV: /dev/null
+
 permissions:
   contents: read
 
@@ -23,15 +26,13 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: voucha-tmp-funraise-ci
-        ports: ['5432:5432']
+        ports: ['5432']
         options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
       valkey:
         image: valkey/valkey:9.2.0@sha256:1c2b25b09f354c66fe994733acdf12fcfd4bdf6f3bd92b88a93a70378d884056
-        ports: ['6379:6379']
+        ports: ['6379']
         options: --health-cmd "valkey-cli ping" --health-interval 5s --health-timeout 5s --health-retries 20
     env:
-      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/voucha-tmp-funraise-ci
-      VALKEY_URL: redis://127.0.0.1:6379
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,15 +42,30 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         timeout-minutes: 2
         with:
-          node-version: '24'
+          node-version-file: .nvmrc
           package-manager-cache: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         timeout-minutes: 2
         with:
           bun-version: '1.5.0'
+          no-cache: true
       - run: bun install --frozen-lockfile
         timeout-minutes: 5
-      - run: bun run check
+      - run: bun --bun next typegen web
+        timeout-minutes: 1
+      - run: ./node_modules/.bin/tsc --noEmit --project tsconfig.json
+        timeout-minutes: 2
+      - run: ./node_modules/.bin/tsc --noEmit --project web/tsconfig.json
+        timeout-minutes: 2
+      - name: Configure allocated service ports
+        env:
+          PG_PORT: ${{ job.services.postgres.ports['5432'] }}
+          VALKEY_PORT: ${{ job.services.valkey.ports['6379'] }}
+        run: |
+          echo "DATABASE_URL=postgres://postgres:postgres@127.0.0.1:$PG_PORT/voucha-tmp-funraise-ci" >> "$GITHUB_ENV"
+          echo "VALKEY_URL=redis://127.0.0.1:$VALKEY_PORT" >> "$GITHUB_ENV"
+        timeout-minutes: 1
+      - run: bun run quality
         timeout-minutes: 5
       - run: bun run db:migrate
         timeout-minutes: 2
@@ -102,3 +118,58 @@ jobs:
     uses: vouchington/vouchington-tooling/.github/workflows/lint-links.yml@b4f631f6bf14143805de37f544da077faf9a0935 # v9.0.0
     with:
       lychee-version: '0.24.2'
+
+  workflow-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        timeout-minutes: 3
+        with:
+          cache: false
+          install: false
+      - name: Check workflow syntax and shell commands
+        run: mise exec actionlint@1.7.12 shellcheck@0.11.0 -- actionlint
+        timeout-minutes: 3
+      - name: Check workflow security
+        run: mise exec zizmor@1.26.1 -- zizmor --offline --min-severity high --min-confidence high .
+        timeout-minutes: 3
+
+  gitleaks:
+    # The shared scanner compares pull request and merge queue ranges.
+    if: github.event_name != 'push'
+    uses: vouchington/vouchington-tooling/.github/workflows/gitleaks.yml@b4f631f6bf14143805de37f544da077faf9a0935 # v9.0.0
+    with:
+      version: '8.30.1'
+      config: .github/gitleaks.toml
+
+  infrastructure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
+        with:
+          persist-credentials: false
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2
+        timeout-minutes: 3
+        with:
+          tofu_version: '1.11.6'
+          tofu_wrapper: false
+      - name: Verify the Linux x64 OpenTofu binary against the Vouchington Infra pin
+        timeout-minutes: 1
+        env:
+          TOFU_SHA256: 866def654873882203d50deac4a38901b4c94818b9201b3090b5c49210cf9509
+        run: printf '%s  %s\n' "$TOFU_SHA256" "$(command -v tofu)" | sha256sum --check
+      - run: tofu -chdir=infra fmt -recursive -check
+        timeout-minutes: 1
+      - run: tofu -chdir=infra init -backend=false -input=false -lockfile=readonly
+        timeout-minutes: 4
+      - run: tofu -chdir=infra validate -no-color
+        timeout-minutes: 1
+      - run: tofu -chdir=infra test -no-color
+        timeout-minutes: 2

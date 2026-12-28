@@ -1,13 +1,19 @@
 import sql from 'sql-template-strings'
-import { psql } from '../../data-stores/psql/index.mts'
+import { write } from '../../data-stores/psql/index.mts'
 import { page, pageSize } from './pagination.mts'
 
 export const charityLimits = { legalName: 180, website: 2048, evidence: 2000, reason: 500 }
 type Details = { legalName: string; ein: string; website: string; evidence: string }
-type Application = Details & { own: boolean; id: string; charityId: string; name: string; createdAt: Date }
+type Application = Details & {
+  own: boolean
+  id: string
+  charityId: string
+  name: string
+  createdAt: Date
+}
 
 export async function submitApplication(actorId: string, charityId: string, details: Details) {
-  const { rows } = await psql.write<{ id: string }>(sql`/* submitCharityApplication */
+  const { rows } = await write<{ id: string }>(sql`/* submitCharityApplication */
     INSERT INTO charity_applications (charity_id, submitted_by_id, legal_name, ein, website, evidence)
     SELECT id, ${actorId}, ${details.legalName}, ${details.ein}, ${details.website}, ${details.evidence}
     FROM topics WHERE id = ${charityId} AND type = 'charity'
@@ -23,7 +29,7 @@ export async function submitApplication(actorId: string, charityId: string, deta
 }
 
 export async function applicationStatus(charityId: string, actorId: string | null) {
-  const { rows } = await psql.write<{
+  const { rows } = await write<{
     pending: boolean
     rejectionReason: string | null
     profile: Omit<Details, 'evidence'> | null
@@ -40,7 +46,7 @@ export async function applicationStatus(charityId: string, actorId: string | nul
 }
 
 export async function pendingApplications(actorId: string, cursor?: string) {
-  const { rows } = await psql.write<Application>(sql`/* pendingCharityApplications */
+  const { rows } = await write<Application>(sql`/* pendingCharityApplications */
     SELECT a.id, a.submitted_by_id = ${actorId} AS own, a.charity_id AS "charityId", t.name, a.legal_name AS "legalName", a.ein,
       a.website, a.evidence, a.created_at AS "createdAt"
     FROM charity_applications a JOIN topics t ON t.id = a.charity_id
@@ -52,9 +58,13 @@ export async function pendingApplications(actorId: string, cursor?: string) {
   return { applications: items, nextCursor, reasonLimit: charityLimits.reason }
 }
 
-export async function reviewApplication(actorId: string, id: string, rejectionReason: string | null) {
+export async function reviewApplication(
+  actorId: string,
+  id: string,
+  rejectionReason: string | null,
+) {
   try {
-    const result = await psql.write(sql`/* reviewCharityApplication */
+    const result = await write(sql`/* reviewCharityApplication */
       WITH decision AS (
         UPDATE charity_applications SET reviewed_by_id = ${actorId}, rejection_reason = ${rejectionReason},
           approved_at = CASE WHEN ${rejectionReason === null} THEN now() END,
@@ -70,21 +80,26 @@ export async function reviewApplication(actorId: string, id: string, rejectionRe
       SELECT charity_id FROM decision
     `)
     return result.rowCount === 1
-  } catch (error) {
-    if (error instanceof Error && 'constraint' in error && error.constraint === 'uq_charity_applications__approved_ein') return false
-    throw error
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      'constraint' in err &&
+      err.constraint === 'uq_charity_applications__approved_ein'
+    )
+      return false
+    throw err
   }
 }
 
 export async function revokeCharity(actorId: string, charityId: string) {
-  const result = await psql.write(sql`/* revokeCharityVerification */
+  const result = await write(sql`/* revokeCharityVerification */
     WITH removed AS (
       DELETE FROM verified_charities WHERE charity_id = ${charityId}
         AND EXISTS (SELECT 1 FROM users WHERE id = ${actorId} AND role = 'admin')
       RETURNING charity_id
     ), revoked AS (
       UPDATE charity_applications SET revoked_at = now(), revoked_by_id = ${actorId}
-      WHERE charity_id IN (SELECT charity_id FROM removed) AND approved_at IS NOT NULL AND revoked_at IS NULL
+      WHERE charity_id = ${charityId} AND EXISTS (SELECT 1 FROM removed) AND approved_at IS NOT NULL AND revoked_at IS NULL
     )
     SELECT charity_id FROM removed
   `)

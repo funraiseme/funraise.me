@@ -1,0 +1,85 @@
+- name: PostgreSQL service SQL stays within the reviewed statement counts
+  rule: postgres-catalog-counts
+  scope: repository
+  severity: error
+  include:
+    - backend/services/**/*.{ts,mts,js,sql}
+  exclude:
+    - '**/*.test.*'
+    - '**/*-fixture.mts'
+  options:
+    unanalyzable: advise
+    importSpecifier: ../../data-stores/psql/index.mts
+    executorFactoryNames:
+      - beginTransaction
+    executorTypeNames:
+      - TransactionQuery
+      - QueryExecutor
+      - PoolClient
+      - QueryOptions
+    sqlInclude:
+      - backend/services/**/*.sql
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    baselineFile: static-code-analysis/postgres-service-sql.json
+    shapes:
+      - name: materialized
+        select:
+          kind: sql-shape
+          shape: materialized
+      - name: lateral
+        select:
+          kind: sql-shape
+          shape: lateral
+- name: PostgreSQL schema machinery stays within the reviewed catalog baseline
+  rule: postgres-catalog-counts
+  scope: repository
+  severity: error
+  options:
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    baselineFile: static-code-analysis/postgres-catalog-counts.json
+    shapes:
+      - name: leaseTables
+        select:
+          kind: table-columns
+          columns:
+            - lease_token
+            - lease_expires_at
+      - name: cursorTables
+        select:
+          kind: table-name
+          pattern: _cursors$
+      - name: attemptTables
+        select:
+          kind: table-name
+          pattern: _attempts$
+      - name: attemptResultTables
+        select:
+          kind: table-name
+          pattern: _attempt_results$
+      - name: generationColumns
+        select:
+          kind: column-name
+          pattern: (^|_)generation$
+      - name: fenceColumns
+        select:
+          kind: column-name
+          pattern: (^|_)fence(_|$)
+      - name: latestPointerColumns
+        select:
+          kind: column-name
+          pattern: ^latest_.+_id$
+      - name: crossTableTriggerFunctions
+        select:
+          kind: trigger-cross-table-write
+      - name: rowLockTriggerFunctions
+        select:
+          kind: trigger-row-lock
+      - name: tables
+        select:
+          kind: tables
+      - name: triggers
+        select:
+          kind: triggers
+      - name: indexes
+        select:
+          kind: indexes

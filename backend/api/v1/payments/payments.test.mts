@@ -4,7 +4,12 @@ import { once } from 'node:events'
 import { createApp } from '@jongleberry/api-server'
 import sql from 'sql-template-strings'
 import { psql } from '../../../data-stores/psql/index.mts'
-import { readAccount, revokeSession, startChallenge, verifyChallenge } from '../../../services/accounts/index.mts'
+import {
+  readAccount,
+  revokeSession,
+  startChallenge,
+  verifyChallenge,
+} from '../../../services/accounts/index.mts'
 import { paymentProvider } from '../../../services/payments/gateway.mts'
 import { registerPaymentRoutes } from './index.mts'
 
@@ -12,7 +17,11 @@ test('card routes require a session, store only supported nonces and keep creden
   const previous = process.env.FUNRAISE_PREVIEW
   process.env.FUNRAISE_PREVIEW = '1'
   if (paymentProvider() !== 'preview') throw new Error('Payment tests require a preview database')
-  const challenge = await startChallenge(`${Bun.randomUUIDv7()}@example.test`, 'Test supporter', 'en')
+  const challenge = await startChallenge(
+    `${Bun.randomUUIDv7()}@example.test`,
+    'Test supporter',
+    'en',
+  )
   const supporter = await verifyChallenge(challenge.challengeId, challenge.code)
   if (!supporter) throw new Error('Test account unavailable')
   const app = createApp()
@@ -25,10 +34,13 @@ test('card routes require a session, store only supported nonces and keep creden
     if (!address || typeof address === 'string') throw new Error('No listener')
     const base = `http://127.0.0.1:${address.port}/api/v1/payments`
     const cookie = `funraise-session=${supporter.session}`
-    const post = (path: string, body: object, type = 'application/json') => fetch(base + path, {
-      method: 'POST', headers: { cookie, 'content-type': type }, body: JSON.stringify(body),
-    })
-    expect((await fetch(base + '/cards', { method: 'POST' })).status).toBe(401)
+    const post = (path: string, body: object, type = 'application/json') =>
+      fetch(base + path, {
+        method: 'POST',
+        headers: { cookie, 'content-type': type },
+        body: JSON.stringify(body),
+      })
+    expect((await fetch(`${base}/cards`, { method: 'POST' })).status).toBe(401)
     expect((await post('/client-token', {}, 'text/plain')).status).toBe(415)
     expect((await post('/cards', {}, 'text/plain')).status).toBe(415)
     expect((await post('/cards', {})).status).toBe(422)
@@ -40,13 +52,17 @@ test('card routes require a session, store only supported nonces and keep creden
     const account = await readAccount(supporter.account.id)
     expect(account?.cardId).toBeTruthy()
     expect(await saved.json()).toEqual({ cardId: account?.cardId })
-    expect((await fetch(base + '/accounting/missing')).status).toBe(404)
-    expect((await fetch(base + '/accounting/' + supporter.account.id)).status).toBe(404)
+    expect((await fetch(`${base}/accounting/missing`)).status).toBe(404)
+    expect((await fetch(`${base}/accounting/${supporter.account.id}`)).status).toBe(404)
   } finally {
     if (previous === undefined) Reflect.deleteProperty(process.env, 'FUNRAISE_PREVIEW')
     else process.env.FUNRAISE_PREVIEW = previous
     await revokeSession(supporter.session)
-    await psql.write(sql`/* removeTestCards */ DELETE FROM saved_cards WHERE owner_id = ${supporter.account.id}`)
-    await psql.write(sql`/* removeCardTester */ DELETE FROM users WHERE id = ${supporter.account.id}`)
+    await psql.write(
+      sql`/* removeTestCards */ DELETE FROM saved_cards WHERE owner_user_id = ${supporter.account.id}`,
+    )
+    await psql.write(
+      sql`/* removeCardTester */ DELETE FROM users WHERE id = ${supporter.account.id}`,
+    )
   }
 })

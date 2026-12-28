@@ -4,18 +4,26 @@ import { openReports, reportContent, resolveReport } from '../../../services/soc
 import { cursor, json, requireStaff, text, uuid } from '../../response-helpers.mts'
 
 export function registerReportRoutes(app: Application) {
-  app.route('/api/v1/reports').get(async ctx => {
-    const user = await requireStaff(ctx)
-    return ctx.json(await openReports(user.id, cursor(ctx)))
-  }).post(async ctx => {
-    const user = await requireUser(ctx)
-    const body = await json(ctx)
-    const replyId = body.replyId == null ? null : uuid(ctx, body.replyId)
-    const report = await reportContent(user.id, uuid(ctx, body.postId), replyId, text(ctx, body.reason, 500))
-    if (!report) return ctx.throw(404, 'Reported content not found')
-    ctx.setStatus(201)
-    return ctx.json(report)
-  })
+  app
+    .route('/api/v1/reports')
+    .get(async ctx => {
+      const user = await requireStaff(ctx)
+      return ctx.json(await openReports(user.id, cursor(ctx)))
+    })
+    .post(async ctx => {
+      const user = await requireUser(ctx)
+      const body = await json(ctx)
+      const replyId = body.replyId == null ? null : uuid(ctx, body.replyId)
+      const report = await reportContent(
+        user.id,
+        uuid(ctx, body.postId),
+        replyId,
+        text(ctx, body.reason, 500),
+      )
+      if (!report) return ctx.throw(404, 'Reported content not found')
+      ctx.setStatus(201)
+      return ctx.json(report)
+    })
   app.route('/api/v1/reports/:id').post(async ctx => {
     const user = await requireStaff(ctx)
     const { action } = await json(ctx)

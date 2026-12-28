@@ -29,5 +29,12 @@
 - rule: playwright-no-serial
   scope: repository
   options:
-    fixtures: [{module: '@playwright/test', export: test}]
+    fixtures:
+      - { module: '@playwright/test', export: test }
+      - { module: playwright/helpers/test.ts, export: test }
     allowlist: []
+- rule: playwright-prefer-test-id-locators
+  projects: [web]
+  tests:
+    playwright: [chromium]
+  severity: error

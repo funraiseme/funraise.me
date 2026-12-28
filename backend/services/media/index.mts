@@ -1,10 +1,10 @@
 import sql from 'sql-template-strings'
-import { psql } from '../../data-stores/psql/index.mts'
+import { write } from '../../data-stores/psql/index.mts'
 import { prepareCover } from './process.mts'
 import type { ImageStorage } from './storage.mts'
 
 async function editablePost(postId: string, actorId: string) {
-  const { rows } = await psql.write<{ storage_key: string | null }>(sql`/* editablePostCover */
+  const { rows } = await write<{ storage_key: string | null }>(sql`/* editablePostCover */
     SELECT i.storage_key FROM posts p
     JOIN post_details d ON d.post_id = p.id
     LEFT JOIN post_images i ON i.post_id = p.id
@@ -30,7 +30,7 @@ export async function saveCover(
   const key = Bun.randomUUIDv7()
   if (storage) await storage.put(key, image)
   // Guard the replacement against concurrent edits and permission changes during processing.
-  const result = await psql.write(sql`/* savePostCover */
+  const result = await write(sql`/* savePostCover */
     INSERT INTO post_images (post_id, storage_key, uploaded_by_id, size_bytes, preview_bytes)
     SELECT p.id, ${key}, u.id, ${image.length}, ${storage ? null : image}
     FROM posts p JOIN users u ON u.id = ${actorId}
@@ -52,7 +52,10 @@ export async function saveCover(
 
 export async function readCover(storage: ImageStorage, postId: string) {
   // Read moderation status and the active object together on the primary.
-  const { rows } = await psql.write<{ storage_key: string; preview_bytes: Buffer | null }>(sql`/* readPostCover */
+  const { rows } = await write<{
+    storage_key: string
+    preview_bytes: Buffer | null
+  }>(sql`/* readPostCover */
     SELECT i.storage_key, i.preview_bytes FROM post_images i
     JOIN posts p ON p.id = i.post_id JOIN post_details d ON d.post_id = i.post_id
     JOIN topics t ON t.id = d.topic_id JOIN topic_review_settings s ON s.type = t.type

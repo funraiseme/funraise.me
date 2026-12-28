@@ -3,7 +3,7 @@ CREATE OR REPLACE VIEW view_petition_charities AS
     beneficiaries.petition_id,
     beneficiaries.charity_id,
     topics.name AS charity_name,
-    COALESCE(SUM(pledges.usd_cents), 0)::bigint AS pledged_cents
+    COALESCE(SUM(pledges.usd_minor_units), 0)::bigint AS pledged_cents
   FROM petition_charities AS beneficiaries
   JOIN topics ON topics.id = beneficiaries.charity_id
   LEFT JOIN card_pledges AS pledges

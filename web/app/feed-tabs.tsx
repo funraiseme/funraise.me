@@ -1,0 +1,96 @@
+import Link from 'next/link'
+import type { PostType, Topic } from '../lib/api/server/social'
+import { copy } from './copy'
+import { href, words, type Query, type Locale } from './words'
+
+type TabProps = {
+  query: Query
+  locale: Locale
+  topic?: Topic
+  path: string
+  following: boolean
+  activity: boolean
+  type: PostType
+  signedIn: boolean
+}
+
+export function Tabs({
+  locale,
+  query,
+  topic,
+  path,
+  following,
+  activity,
+  type,
+  signedIn,
+}: TabProps) {
+  const labels = words[locale]
+  const text = copy[locale]
+  const filters = { following: following ? 'true' : undefined }
+  return (
+    <>
+      <nav className='tabs'>
+        <Link
+          href={href(path, locale, filters)}
+          data-pw='petitions'
+          aria-current={!activity && type === 'petition' ? 'page' : undefined}
+        >
+          {text.petitions}
+        </Link>
+        <Link
+          href={href(path, locale, { view: 'discussions', ...filters })}
+          data-pw='discussions'
+          aria-current={type === 'discussion' ? 'page' : undefined}
+        >
+          {text.discussions}
+        </Link>
+        {topic?.reviewable && (
+          <Link
+            href={href(path, locale, { view: 'reviews' })}
+            data-pw='reviews'
+            aria-current={type === 'review' ? 'page' : undefined}
+          >
+            {labels.reviews}
+          </Link>
+        )}
+        {!topic && signedIn && (
+          <Link
+            href={href('/', locale, { view: 'pledges' })}
+            data-pw='pledges'
+            aria-current={activity ? 'page' : undefined}
+          >
+            {labels.pledges}
+          </Link>
+        )}
+      </nav>
+      {!topic && signedIn && (
+        <div className='row filter'>
+          {!activity && (
+            <>
+              <Link
+                className={following ? 'quiet compact' : 'button compact'}
+                data-pw='everyone'
+                href={href('/', locale, { view: query.view })}
+              >
+                {labels.all}
+              </Link>
+              <Link
+                className={following ? 'button compact' : 'quiet compact'}
+                data-pw='following'
+                href={href('/', locale, { view: query.view, following: 'true' })}
+              >
+                {labels.following}
+              </Link>
+            </>
+          )}
+          <Link
+            data-pw='discover'
+            href={href('/people', locale)}
+          >
+            {labels.discover} →
+          </Link>
+        </div>
+      )}
+    </>
+  )
+}

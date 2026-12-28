@@ -1,7 +1,9 @@
-import { expect, test, type Page } from '@playwright/test'
+import { navigateTo, reloadPage } from './helpers/hydration'
+import { test } from './helpers/test'
+import { expect, type Page } from '@playwright/test'
 
 async function login(page: Page, email: string) {
-  await page.goto('/account')
+  await navigateTo(page, '/account')
   await page.getByTestId('login-name').fill('Sam')
   await page.getByTestId('login-email').fill(email)
   await page.getByTestId('login-submit').click()
@@ -11,32 +13,48 @@ async function login(page: Page, email: string) {
   await expect(page.getByTestId('sign-out')).toBeVisible()
 }
 
-test('only authorized staff approve evidence and an admin collects each beneficiary separately', async ({ page: donor, browser }) => {
-  const supporter = crypto.randomUUID() + '@example.test'
+test('only authorized staff approve evidence and an admin collects each beneficiary separately', async ({
+  page: donor,
+  staffPage: page,
+}) => {
+  const supporter = `${crypto.randomUUID()}@example.test`
   await login(donor, supporter)
   await expect(donor.getByTestId('save-card')).toHaveCount(0)
   await donor.getByTestId('test-card').click()
   await expect(donor.getByTestId('card-saved')).toBeVisible()
-  const title = 'Keep parks open ' + crypto.randomUUID()
-  const charityIds = ['019d1100-0000-7000-8000-000000000002', '019d1100-0000-7000-8000-000000000003']
-  const publish = await donor.request.post('/api/v1/posts', { data: {
-    title, type: 'petition', body: 'Publish the extended park hours.',
-    topicId: '019d1100-0000-7000-8000-000000000008', charityIds,
-  } })
+  const title = `Keep parks open ${crypto.randomUUID()}`
+  const charityIds = [
+    '019d1100-0000-7000-8000-000000000002',
+    '019d1100-0000-7000-8000-000000000003',
+  ]
+  const publish = await donor.request.post('/api/v1/posts', {
+    data: {
+      title,
+      type: 'petition',
+      body: 'Publish the extended park hours.',
+      topicId: '019d1100-0000-7000-8000-000000000008',
+      charityIds,
+    },
+  })
   expect(publish.status()).toBe(201)
   const { id } = await publish.json()
   async function pledgeTo(index: number) {
     const charityId = charityIds[index]
-    const pledge = await donor.request.post('/api/v1/petitions/' + id + '/pledges', { data: { charityId, usdCents: 1000 + index } })
+    const pledge = await donor.request.post(`/api/v1/petitions/${id}/pledges`, {
+      data: { charityId, usdCents: 1000 + index },
+    })
     expect(pledge.status()).toBe(201)
   }
   await pledgeTo(0)
   await pledgeTo(1)
-  const report = await donor.request.post('/api/v1/reports', { data: { postId: id, reason: 'Please remove private information' } })
+  const report = await donor.request.post('/api/v1/reports', {
+    data: { postId: id, reason: 'Please remove private information' },
+  })
   expect(report.status()).toBe(201)
-  const forbidden = await donor.request.post('/api/v1/admin/petitions/' + id + '/completion', { data: { evidence: 'hours' } })
+  const forbidden = await donor.request.post(`/api/v1/admin/petitions/${id}/completion`, {
+    data: { evidence: 'hours' },
+  })
   expect(forbidden.status()).toBe(403)
-  const page = await browser.newPage()
   await login(page, 'admin@example.test')
   await page.getByTestId('staff').click()
   await expect(page).toHaveURL('/admin')
@@ -46,21 +64,31 @@ test('only authorized staff approve evidence and an admin collects each benefici
   await petition.getByTestId('confirm-collection').check()
   await petition.getByTestId('apply-change').click()
   await expect(petition).toContainText('Collection requested')
-  await expect.poll(async () => {
-    const response = await page.request.get('/api/v1/payments/accounting/' + id)
-    const { accounting } = await response.json()
-    return accounting.charities.map((row: { settledCents: string }) => row.settledCents).sort()
-  }).toEqual(['1000', '1001'])
+  await expect
+    .poll(async () => {
+      const response = await page.request.get(`/api/v1/payments/accounting/${id}`)
+      const { accounting }: { accounting: { charities: { settledCents: string }[] } } =
+        await response.json()
+      return accounting.charities
+        .map(row => row.settledCents)
+        .toSorted((a, b) => a.localeCompare(b))
+    })
+    .toStrictEqual(['1000', '1001'])
   await page.getByTestId('admin-tab').filter({ hasText: 'Payments' }).click()
   await page.getByTestId('payment-filter').filter({ hasText: 'Settled' }).click()
-  await expect(page.getByTestId('payment-filter').filter({ hasText: 'Settled' })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByTestId('payment-filter').filter({ hasText: 'Settled' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
   await expect(page.getByTestId('payment-public').first()).toBeVisible()
   await expect(page.getByTestId('payment-next')).toHaveCount(0)
   await page.getByTestId('admin-tab').filter({ hasText: 'Reports' }).click()
   const reported = page.getByRole('article').filter({ hasText: title })
   await reported.getByTestId('apply-change').filter({ hasText: 'Hide content' }).click()
   await expect(reported).toHaveCount(0)
-  const listing = await (await page.request.get('/api/v1/accounting')).json()
+  const listing: { petitions: unknown[]; accounting: { settledCents: string } } = await (
+    await page.request.get('/api/v1/accounting')
+  ).json()
   expect(listing.petitions).toContainEqual({ id, title: null, pledgedCents: '2001' })
   expect(BigInt(listing.accounting.settledCents)).toBeGreaterThanOrEqual(2001n)
   await page.getByTestId('admin-tab').filter({ hasText: 'Accounts' }).click()
@@ -72,9 +100,10 @@ test('only authorized staff approve evidence and an admin collects each benefici
   await expect(page.getByTestId('payment-receipt')).toHaveCount(0)
   await page.getByTestId('sign-out').click()
   await expect(page.getByTestId('login-name')).toBeVisible()
-  await page.close()
-  await donor.reload()
+  await reloadPage(donor)
   await expect(donor.getByTestId('payment-receipt')).toHaveCount(2)
   await donor.getByTestId('payment-receipt').first().click()
-  await expect(donor.getByText('Sandbox payment. This is not a tax receipt.').filter({ visible: true })).toHaveCount(1)
+  await expect(
+    donor.getByText('Sandbox payment. This is not a tax receipt.').filter({ visible: true }),
+  ).toHaveCount(1)
 })

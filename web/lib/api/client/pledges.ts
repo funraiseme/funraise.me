@@ -6,9 +6,15 @@ async function ensurePreviewSession() {
   await clientApi.post('/api/v1/preview-sessions', {})
 }
 
-export async function submitPledge(id: string, charityId: string, usdCents: number, guest: boolean) {
+export async function submitPledge(
+  id: string,
+  charityId: string,
+  usdCents: number,
+  guest: boolean,
+) {
   if (guest) {
-    if (navigator.locks) await navigator.locks.request('funraise-preview-session', ensurePreviewSession)
+    if (navigator.locks)
+      await navigator.locks.request('funraise-preview-session', ensurePreviewSession)
     else await ensurePreviewSession()
   }
   return clientApi.post<{ pledge: { charityId: string; usdCents: number } }>(

@@ -16,6 +16,20 @@ for (const pack of packs) {
     rules.push(stringify(rule))
   }
 }
-const scan = spawnSync('ast-grep', ['scan', '--globs', '!node_modules/**', '--globs', '!web/.next/**', '--globs', '!dist/**', '--inline-rules', rules.join('---\n')], { stdio: 'inherit' })
+const scan = spawnSync(
+  'ast-grep',
+  [
+    'scan',
+    '--globs',
+    '!node_modules/**',
+    '--globs',
+    '!web/.next/**',
+    '--globs',
+    '!dist/**',
+    '--inline-rules',
+    rules.join('---\n'),
+  ],
+  { stdio: 'inherit' },
+)
 if (scan.error) throw scan.error
 process.exitCode = scan.status ?? 1

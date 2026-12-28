@@ -13,16 +13,49 @@ export default async function Page({ params, searchParams }: EntityPage) {
   const locale = language(query)
   const text = words[locale]
   return (
-    <div className="topic" lang={locale}>
-      <p className="eyebrow">{text[topic.type]} {topic.publicFigure && text.publicFigure}</p>
-      <h1 className="page-title">{topic.name}</h1>
-      {topic.application && <Charity id={id} locale={locale} signedIn={!!user} verified={topic.verified} application={topic.application} />}
+    <div
+      className='topic'
+      lang={locale}
+    >
+      <p className='eyebrow'>
+        {text[topic.type]} {topic.publicFigure && text.publicFigure}
+      </p>
+      <h1 className='page-title'>{topic.name}</h1>
+      {topic.application && (
+        <Charity
+          id={id}
+          locale={locale}
+          signedIn={!!user}
+          verified={topic.verified}
+          application={topic.application}
+        />
+      )}
       {!topic.reviewable && <p>{text.disabled}</p>}
-      {user && <div className="row">
-        <Link className="button" href={href('/create', locale, { topic: id })} data-pw="create-on-topic">{text.create}</Link>
-        {topic.reviewable && <Link className="quiet" href={href('/create', locale, { topic: id, type: 'review' })} data-pw="review-on-topic">{text.rate}</Link>}
-      </div>}
-      <Feed locale={locale} query={query} topic={topic} />
+      {user && (
+        <div className='row'>
+          <Link
+            className='button'
+            href={href('/create', locale, { topic: id })}
+            data-pw='create-on-topic'
+          >
+            {text.create}
+          </Link>
+          {topic.reviewable && (
+            <Link
+              className='quiet'
+              href={href('/create', locale, { topic: id, type: 'review' })}
+              data-pw='review-on-topic'
+            >
+              {text.rate}
+            </Link>
+          )}
+        </div>
+      )}
+      <Feed
+        locale={locale}
+        query={query}
+        topic={topic}
+      />
     </div>
   )
 }

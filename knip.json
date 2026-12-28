@@ -11,7 +11,5 @@
   "project": [
     "{web/app,web/components,web/lib,cloudflare-worker,backend,playwright,dev}/**/*.{ts,tsx,mts}"
   ],
-  "ignoreBinaries": [
-    "lychee"
-  ]
+  "ignoreBinaries": ["lychee"]
 }

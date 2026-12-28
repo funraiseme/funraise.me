@@ -1,0 +1,4 @@
+{
+  "materialized": ["backend/services/social/feed.mts:39#1"],
+  "lateral": ["backend/services/social/feed.mts:39#1"]
+}

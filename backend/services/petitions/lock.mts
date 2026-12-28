@@ -1,10 +1,10 @@
-import type { TransactionQuery } from '@vouchington/postgres'
+import type { TransactionQuery } from '../../data-stores/psql/index.mts'
 import sql from 'sql-template-strings'
 
 export class PetitionNotFound extends Error {}
 
 export async function lockPetition(query: TransactionQuery, petitionId: string) {
-  // lock-reason: Pledges, approvals, challenges and collection write different tables.
+  // lock-reason: prevents: a pledge or challenge racing collection; writer: petition approval or collection.
   // Lock their shared petition before each decision, then check its current state.
   const result = await query(sql`/* lockPetition */
     SELECT id FROM posts WHERE id = ${petitionId} AND type = 'petition'

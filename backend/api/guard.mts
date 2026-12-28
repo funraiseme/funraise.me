@@ -3,7 +3,11 @@ import { createRouteRateLimiter } from '@vouchington/rate-limit'
 import { RateLimiter } from 'valkyries/rate-limiter'
 import { sessionValkeyClient } from '../data-stores/valkey/clients.mts'
 
-const limiter = new RateLimiter({ prefix: 'funraise:requests', client: sessionValkeyClient, ttlSeconds: 60 })
+const limiter = new RateLimiter({
+  prefix: 'funraise:requests',
+  client: sessionValkeyClient,
+  ttlSeconds: 60,
+})
 const check = createRouteRateLimiter({
   getBackend: () => limiter,
   hashedDimensions: new Set(['ip', 'email']),
@@ -19,7 +23,9 @@ export function limitEmail(email: string) {
 }
 
 export function guard(handler: RequestListener, preview: boolean): RequestListener {
-  const allowed = preview ? ['http://127.0.0.1:3100', 'http://localhost:3100'] : [process.env.WEB_ORIGIN]
+  const allowed = preview
+    ? ['http://127.0.0.1:3100', 'http://localhost:3100']
+    : [process.env.WEB_ORIGIN]
   return async (req, res) => {
     if (req.url === '/health') return handler(req, res)
     if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -28,7 +34,9 @@ export function guard(handler: RequestListener, preview: boolean): RequestListen
         return
       }
       const contentType = req.headers['content-type']?.split(';')[0].trim().toLowerCase()
-      const image = /^\/api\/v1\/posts\/[a-f0-9-]+\/image$/iu.test(req.url ?? '') && req.headers.origin &&
+      const image =
+        /^\/api\/v1\/posts\/[a-f0-9-]+\/image$/iu.test(req.url ?? '') &&
+        req.headers.origin &&
         ['image/png', 'image/jpeg', 'image/webp'].includes(contentType ?? '')
       if (!image && contentType !== 'application/json') {
         res.writeHead(415).end()

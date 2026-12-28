@@ -1,6 +1,14 @@
 commands:
+  - name: typegen
+    command: [bun, --bun, next, typegen, web]
+    fileArgs: none
+    always: true
   - name: typecheck
-    command: [bun, run, typecheck]
+    command: [tsc, --noEmit]
+    fileArgs: none
+    always: true
+  - name: typecheck-web
+    command: [tsc, --noEmit, -p, web]
     fileArgs: none
     always: true
   - name: lint
@@ -29,5 +37,17 @@ commands:
     always: true
   - name: links
     command: [bun, run, links]
+    fileArgs: none
+    always: true
+  - name: formatting
+    command: [bun, run, format]
+    fileArgs: none
+    always: true
+  - name: licenses
+    command: [bun, run, licenses]
+    fileArgs: none
+    always: true
+  - name: supply-chain
+    command: [bun, dev/verify-supply-chain.mts]
     fileArgs: none
     always: true

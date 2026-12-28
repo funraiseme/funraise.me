@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomInt } from 'node:crypto'
 import { TimeUnit } from '@valkey/valkey-glide'
 import sql from 'sql-template-strings'
-import { psql } from '../../data-stores/psql/index.mts'
+import { beginTransaction, write } from '../../data-stores/psql/index.mts'
 import { sessionValkeyClient } from '../../data-stores/valkey/clients.mts'
 
 export type Account = {
@@ -12,7 +12,7 @@ export type Account = {
 }
 
 function sessionKey(value: string) {
-  return 'funraise:account:' + createHash('sha256').update(value).digest('hex')
+  return `funraise:account:${createHash('sha256').update(value).digest('hex')}`
 }
 
 export async function startChallenge(email: string, name: string, locale: 'en' | 'es') {
@@ -26,7 +26,7 @@ export async function startChallenge(email: string, name: string, locale: 'en' |
 }
 
 async function verifiedAccount(email: string, name: string, locale: string) {
-  await using tx = await psql.beginTransaction()
+  await using tx = await beginTransaction()
   const existing = await tx<{ user_id: string }>(sql`/* verifyExistingAddress */
     UPDATE user_emails SET verified_at = now(), locale = ${locale}
     WHERE address = ${email} RETURNING user_id
@@ -48,7 +48,18 @@ async function verifiedAccount(email: string, name: string, locale: string) {
 export async function verifyChallenge(challengeId: string, code: string) {
   const payload = await sessionValkeyClient.getdel(sessionKey(`challenge:${challengeId}:${code}`))
   if (!payload) return null
-  const { email, name, locale } = JSON.parse(payload.toString())
+  const challenge: unknown = JSON.parse(payload.toString())
+  if (
+    !challenge ||
+    typeof challenge !== 'object' ||
+    !('email' in challenge) ||
+    !('name' in challenge) ||
+    !('locale' in challenge)
+  )
+    return null
+  const { email, name, locale } = challenge
+  if (typeof email !== 'string' || typeof name !== 'string' || (locale !== 'en' && locale !== 'es'))
+    return null
   const id = await verifiedAccount(email, name, locale)
   const account = await readAccount(id)
   if (!account) return null
@@ -61,7 +72,7 @@ export async function verifyChallenge(challengeId: string, code: string) {
 
 export async function readAccount(id: string) {
   // A suspension or staff role change must affect the next request.
-  const result = await psql.write<Account>(sql`/* readAccount */
+  const result = await write<Account>(sql`/* readAccount */
     SELECT u.id, u.role, p.name, c.card_id AS "cardId"
     FROM users u JOIN user_profiles p ON p.user_id = u.id
     LEFT JOIN user_active_cards c ON c.user_id = u.id

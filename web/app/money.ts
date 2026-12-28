@@ -6,8 +6,9 @@ export function formatUSD(locale: Locale) {
     const value = BigInt(cents)
     const whole = value < 0n && value > -100n ? -0 : value / 100n
     const fraction = (value < 0n ? -value : value) % 100n
-    return dollars.formatToParts(whole)
-      .map(part => part.type === 'fraction' ? String(fraction).padStart(2, '0') : part.value)
+    return dollars
+      .formatToParts(whole)
+      .map(part => (part.type === 'fraction' ? String(fraction).padStart(2, '0') : part.value))
       .join('')
   }
 }

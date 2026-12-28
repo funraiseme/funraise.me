@@ -10,20 +10,20 @@
     testFiles: ['**/*.test.*', '**/*.spec.*']
 - rule: query-reached-per-item
   scope: repository
-  exclude: ['**/*.test.*', '**/*.spec.*']
+  exclude: ['**/*.test.*', '**/*.spec.*', '**/*-fixture.mts']
   options:
     exemptCappedCursorPageReads: true
     effects: [postgres, valkey]
     allow:
       # Each of four SES responses must persist immediately. A different email's
       # timeout must not lose a successful acknowledgement or cause a resend.
-      - { file: backend/services/payments/notifications.mts, callee: deliver, line: 91 }
+      - { file: backend/services/payments/notifications.mts, callee: deliver, line: 97 }
       # Four independent sales per sweep. Persist each gateway result even when
       # a different order times out or conflicts with an earlier settlement.
       - { file: backend/services/payments/reconcile.mts, callee: reconcile, line: 37 }
       # Each of two sales takes its own ledger lock and transaction. A conflict
       # must quarantine that sale without rolling back the other sale's refund.
-      - { file: backend/services/payments/refunds.mts, callee: reconcileRefund, line: 98 }
+      - { file: backend/services/payments/refunds.mts, callee: reconcileRefund, line: 106 }
 - rule: postgres-sql-statement-policy
   scope: repository
   options:
@@ -33,7 +33,8 @@
   scope: repository
   options:
     schemaCatalogPath: &catalog backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
-    allowedTypes: [uuid, bigint, boolean, bytea, integer, 'numeric(5,4)', smallint, 'timestamp with time zone']
+    allowedTypes:
+      [uuid, bigint, boolean, bytea, integer, 'numeric(5,4)', smallint, 'timestamp with time zone']
     allowEnumTypes: true
     allow:
       - object: constraint:migrations.migrations_pkey

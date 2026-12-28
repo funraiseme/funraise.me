@@ -9,7 +9,11 @@ export default {
   },
 }
 
-export async function forward(request: Request, env: Origins, send: (request: Request) => Promise<Response>): Promise<Response> {
+export async function forward(
+  request: Request,
+  env: Origins,
+  send: (request: Request) => Promise<Response>,
+): Promise<Response> {
   const url = new URL(request.url)
   const api = url.pathname === '/api' || url.pathname.startsWith('/api/')
   const origin = new URL(api ? env.API_ORIGIN : env.WEB_ORIGIN)

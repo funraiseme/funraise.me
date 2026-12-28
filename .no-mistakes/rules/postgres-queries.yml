@@ -1,0 +1,457 @@
+- name: helpers must not reacquire a held pool or await external work
+  rule: postgres-held-client-imported-calls
+  scope: repository
+  severity: error
+  include:
+    - backend/**/*.{mts,ts}
+  exclude:
+    - '**/*.test.*'
+  options:
+    transactionFactories:
+      - module: ../../data-stores/psql/index.mts
+        export: beginTransaction
+    transactionHelpers:
+      - module: ../../data-stores/psql/index.mts
+        export: withTransactionOptions
+        callbackArgument: 1
+- name: EXPLAIN ANALYZE of a write always rolls back
+  rule: postgres-explain-write-rollback
+  scope: repository
+  severity: error
+  options:
+    sqlInclude:
+      - backend/**/*.sql
+      - ci/**/*.sql
+    include: &a1
+      - backend/**/*.{ts,mts}
+    importSpecifier: ../../data-stores/psql/index.mts
+    executorFactoryNames:
+      - beginTransaction
+    executorTypeNames:
+      - TransactionQuery
+      - QueryExecutor
+      - PoolClient
+      - QueryOptions
+    transactionFactories:
+      - module: ../../data-stores/psql/index.mts
+        export: beginTransaction
+        rollbackOnDispose: true
+- name: inventory PostgreSQL locks across backend services
+  rule: postgres-lock-inventory
+  scope: repository
+  severity: error
+  include:
+    - backend/services/**/*.{ts,mts,js,sql}
+  exclude:
+    - '**/*.test.*'
+  options:
+    importSpecifier: ../../data-stores/psql/index.mts
+    executorFactoryNames:
+      - beginTransaction
+    executorTypeNames:
+      - TransactionQuery
+      - QueryExecutor
+      - PoolClient
+      - QueryOptions
+    sqlInclude:
+      - backend/services/**/*.sql
+- name: runtime queries identify executed statements
+  rule: postgres-require-query-annotation
+  scope: repository
+  severity: error
+  options:
+    effort: low
+    unanalyzable: advise
+    importSpecifier: ../../data-stores/psql/index.mts
+    executorFactoryNames:
+      - beginTransaction
+    executorTypeNames:
+      - TransactionQuery
+      - QueryExecutor
+      - PoolClient
+      - Pool
+      - QueryOptions
+    include: *a1
+    exclude:
+      - '**/*.test.*'
+      - '**/*-fixture.mts'
+- name: tests do not mutate shared database state
+  rule: postgres-no-test-state-mutation
+  scope: repository
+  options:
+    importSpecifier: ../../data-stores/psql/index.mts
+    executorFactoryNames:
+      - beginTransaction
+    executorTypeNames:
+      - TransactionQuery
+      - QueryExecutor
+      - PoolClient
+      - QueryOptions
+      - OwnedTransaction
+      - Pool
+    testGlobs:
+      - '**/*.test.{ts,tsx,mts}'
+      - '**/*.spec.{ts,tsx,mts}'
+      - '**/vitest.setup*.{ts,mts}'
+    helperRoots:
+      - '**/test-helpers/**/*.{ts,mts}'
+    unanalyzable: advise
+- name: SQL identifier registries are not mutated across modules
+  rule: postgres-no-mutable-sql-registry
+  scope: repository
+  severity: error
+  options:
+    unanalyzable: advise
+    importSpecifier: ../../data-stores/psql/index.mts
+    executorFactoryNames:
+      - beginTransaction
+    executorTypeNames:
+      - TransactionQuery
+      - QueryExecutor
+      - PoolClient
+      - QueryOptions
+    exclude:
+      - '**/*.test.*'
+      - '**/*-fixture.mts'
+- name: production PostgreSQL writers acquire conflicts in catalog order
+  rule: postgres-conflict-ordering
+  scope: repository
+  options:
+    importSpecifier: ../../data-stores/psql/index.mts
+    executorFactoryNames:
+      - beginTransaction
+    executorTypeNames:
+      - TransactionQuery
+      - QueryExecutor
+      - PoolClient
+      - QueryOptions
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    sqlInclude:
+      - backend/data-stores/psql/config-driven/**/*.sql
+    unanalyzableSql: fail
+    include: *a1
+    exclude:
+      - '**/*.test.*'
+      - '**/*fixture*.*'
+    safeDirective: deadlock-safe
+- name: production PostgreSQL locks use catalog key prefixes
+  rule: postgres-lock-ordering
+  scope: repository
+  severity: error
+  options:
+    unanalyzableSql: fail
+    importSpecifier: ../../data-stores/psql/index.mts
+    executorFactoryNames:
+      - beginTransaction
+    executorTypeNames:
+      - TransactionQuery
+      - QueryExecutor
+      - PoolClient
+      - QueryOptions
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    sqlInclude:
+      - backend/data-stores/psql/config-driven/**/*.sql
+    include: *a1
+    exclude:
+      - '**/*.test.*'
+      - '**/*-fixture.mts'
+    safeDirective: deadlock-safe
+- name: runtime and seed SQL do not change timeout settings
+  rule: postgres-sql-statement-policy
+  scope: repository
+  include:
+    - backend/**/*.{ts,mts,sql}
+  exclude:
+    - '**/*.test.*'
+  options:
+    unanalyzableSql: fail
+    importSpecifier: ../../data-stores/psql/index.mts
+    executorFactoryNames:
+      - beginTransaction
+    executorTypeNames:
+      - TransactionQuery
+      - QueryExecutor
+      - PoolClient
+      - QueryOptions
+    bannedStatements:
+      - ALTER SYSTEM
+      - ALTER DATABASE
+    bannedSettings:
+      - statement_timeout
+      - idle_in_transaction_session_timeout
+      - idle_session_timeout
+    sqlInclude:
+      - backend/data-stores/psql/config-driven/**/*.sql
+      - backend/data-stores/psql/views/**/*.sql
+- name: runtime queries use cursor pagination
+  rule: postgres-no-offset
+  scope: repository
+  severity: error
+  options:
+    unanalyzableSql: fail
+    importSpecifier: ../../data-stores/psql/index.mts
+    executorFactoryNames:
+      - beginTransaction
+    executorTypeNames:
+      - TransactionQuery
+      - QueryExecutor
+      - PoolClient
+      - QueryOptions
+    include: *a1
+    exclude:
+      - '**/*.test.*'
+      - '**/*-fixture.mts'
+    sqlInclude:
+      - backend/data-stores/psql/views/**/*.sql
+      - backend/data-stores/psql/migrations/**/*.sql
+      - backend/data-stores/psql/config-driven/**/*.sql
+- name: unbounded SQL identifiers are rejected
+  rule: postgres-no-unbounded-sql-identifier
+  scope: repository
+  severity: error
+  options:
+    effort: low
+    unanalyzableSql: fail
+    importSpecifier: ../../data-stores/psql/index.mts
+    executorFactoryNames:
+      - beginTransaction
+    executorTypeNames:
+      - TransactionQuery
+      - QueryExecutor
+      - PoolClient
+      - QueryOptions
+    include: *a1
+    exclude:
+      - '**/*.test.*'
+      - '**/*-fixture.mts'
+- name: transformed uuid predicates are advised
+  rule: postgres-no-transformed-uuid-predicates
+  scope: repository
+  severity: advisory
+  options:
+    unanalyzableSql: fail
+    importSpecifier: ../../data-stores/psql/index.mts
+    executorFactoryNames:
+      - beginTransaction
+    executorTypeNames:
+      - TransactionQuery
+      - QueryExecutor
+      - PoolClient
+      - QueryOptions
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    include: *a1
+    exclude:
+      - '**/*.test.*'
+      - '**/*-fixture.mts'
+- name: statements are bounded
+  rule: postgres-bounded-statements
+  scope: repository
+  severity: error
+  options:
+    unanalyzableSql: fail
+    materializedBodies: report
+    maxDomainRows: 5000
+    importSpecifier: ../../data-stores/psql/index.mts
+    executorFactoryNames:
+      - beginTransaction
+    executorTypeNames:
+      - TransactionQuery
+      - QueryExecutor
+      - PoolClient
+      - QueryOptions
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    include: *a1
+    exclude:
+      - '**/*.test.*'
+      - '**/*-fixture.mts'
+    completeSetWrites:
+      fulfillment_submissions: petition_id
+      charity_applications: charity_id
+- name: locks are taken only on written rows
+  rule: postgres-lock-written-rows-only
+  scope: repository
+  options:
+    unanalyzableSql: advise
+    importSpecifier: ../../data-stores/psql/index.mts
+    executorFactoryNames:
+      - beginTransaction
+    executorTypeNames:
+      - TransactionQuery
+      - QueryExecutor
+      - PoolClient
+      - QueryOptions
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    include: *a1
+    exclude:
+      - '**/*.test.*'
+      - '**/*-fixture.mts'
+    sqlInclude:
+      - backend/data-stores/psql/migrations/**/*.sql
+    checks:
+      share-lock-then-write: fail
+      redundant-prelock: advise
+      redundant-subquery-lock: advise
+      prelock-to-read-prior-value: advise
+      guard-exists-lock: advise
+      row-lock-in-trigger-function: fail
+- name: reject unsafe PostgreSQL query shapes
+  rule: postgres-sql-shape-policy
+  scope: repository
+  severity: error
+  options:
+    importSpecifier: ../../data-stores/psql/index.mts
+    executorFactoryNames:
+      - beginTransaction
+    executorTypeNames:
+      - TransactionQuery
+      - QueryExecutor
+      - PoolClient
+      - QueryOptions
+    bannedShapes:
+      - correlated-exists-set-operation
+      - not-in-subquery
+      - count-for-existence
+      - banned-function-call
+    shapeOptions:
+      bannedFunctionCall:
+        functions:
+          - name: uuidv7
+            clauses:
+              - where
+              - join-on
+              - having
+            hint: bound ids with fn_min_uuidv7(...) or getMinUUIDv7ForDate
+    sqlInclude:
+      - backend/data-stores/psql/config-driven/**/*.sql
+      - backend/data-stores/psql/views/**/*.sql
+      - backend/data-stores/psql/migrations/**/*.sql
+    include: *a1
+    exclude:
+      - '**/*.test.*'
+      - '**/*-fixture.mts'
+    unanalyzableSql: fail
+- name: generated UUIDv7 timestamps are not query predicates
+  rule: postgres-generated-column-predicates
+  scope: repository
+  severity: error
+  options:
+    importSpecifier: ../../data-stores/psql/index.mts
+    executorFactoryNames:
+      - beginTransaction
+    executorTypeNames:
+      - TransactionQuery
+      - QueryExecutor
+      - PoolClient
+      - QueryOptions
+    sqlInclude:
+      - backend/data-stores/psql/migrations/**/*.sql
+      - backend/data-stores/psql/views/**/*.sql
+      - backend/data-stores/psql/config-driven/**/*.sql
+    include: *a1
+    exclude:
+      - '**/*.test.*'
+      - '**/*-fixture.mts'
+    functions:
+      - uuid_extract_timestamp
+    requireArgumentIsPrimaryKey: false
+    clauses:
+      - where
+      - join
+      - order-by
+    unanalyzableSql: fail
+- name: runtime DML omits trigger-maintained updated_at
+  rule: postgres-no-generated-column-writes
+  scope: repository
+  severity: error
+  options:
+    unanalyzableSql: fail
+    importSpecifier: ../../data-stores/psql/index.mts
+    executorFactoryNames:
+      - beginTransaction
+    executorTypeNames:
+      - TransactionQuery
+      - QueryExecutor
+      - PoolClient
+      - QueryOptions
+    sqlInclude:
+      - backend/data-stores/psql/migrations/**/*.sql
+    include: *a1
+- name: tables are read and returned with explicit columns
+  rule: postgres-explicit-columns
+  scope: repository
+  options:
+    importSpecifier: ../../data-stores/psql/index.mts
+    executorFactoryNames:
+      - beginTransaction
+    executorTypeNames:
+      - TransactionQuery
+      - QueryExecutor
+      - PoolClient
+      - QueryOptions
+    include: *a1
+    exclude:
+      - '**/*.test.*'
+      - '**/*-fixture.mts'
+    sqlInclude:
+      - backend/data-stores/psql/views/**/*.sql
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    maxColumns: 0
+    checkReturning: true
+    unanalyzableSql: fail
+- name: partitioned reads constrain the partition key
+  rule: postgres-required-predicates
+  scope: repository
+  options:
+    importSpecifier: ../../data-stores/psql/index.mts
+    executorFactoryNames:
+      - beginTransaction
+    executorTypeNames:
+      - TransactionQuery
+      - QueryExecutor
+      - PoolClient
+      - QueryOptions
+    include: *a1
+    exclude:
+      - '**/*.test.*'
+      - '**/*-fixture.mts'
+    unanalyzableSql: fail
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    partitionKeys: require
+- name: executed INSERTs stay replay-safe
+  rule: postgres-idempotent-insert
+  scope: repository
+  options:
+    importSpecifier: ../../data-stores/psql/index.mts
+    executorFactoryNames:
+      - beginTransaction
+    executorTypeNames:
+      - TransactionQuery
+      - QueryExecutor
+      - PoolClient
+      - QueryOptions
+    sqlInclude:
+      - backend/data-stores/psql/config-driven/**/*.sql
+    include:
+      - backend/data-stores/psql/config-driven/**/*.{ts,mts,js,sql}
+    exclude:
+      - '**/*.test.*'
+      - '**/*-fixture.mts'
+    scanEmbedded: true
+- name: grouping does not stand in for aggregation
+  rule: postgres-grouping-not-aggregation
+  scope: repository
+  severity: advisory
+  options:
+    importSpecifier: ../../data-stores/psql/index.mts
+    executorFactoryNames:
+      - beginTransaction
+    executorTypeNames:
+      - TransactionQuery
+      - QueryExecutor
+      - PoolClient
+      - QueryOptions
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    include: *a1
+    exclude:
+      - '**/*.test.*'
+      - '**/*-fixture.mts'

@@ -4,7 +4,9 @@ import { cache } from 'react'
 import { serverApi } from './instance'
 
 type Totals = { currency: 'USD'; pledgedCents: string }
-type Pledges = Totals & { charities: { charityId: string; charityName: string; pledgedCents: string }[] }
+type Pledges = Totals & {
+  charities: { charityId: string; charityName: string; pledgedCents: string }[]
+}
 type Payments = {
   currency: 'USD'
   charities: {
@@ -22,8 +24,11 @@ type Payments = {
   }[]
 }
 
-type Summary = Totals & Omit<Payments['charities'][number],
-  'charityId' | 'charityName' | 'pendingCents' | 'uncertainCents' | 'declinedCents'>
+type Summary = Totals &
+  Omit<
+    Payments['charities'][number],
+    'charityId' | 'charityName' | 'pendingCents' | 'uncertainCents' | 'declinedCents'
+  >
 type Index = {
   accounting: Summary
   petitions: { id: string; title: string | null; pledgedCents: string }[]
@@ -41,7 +46,9 @@ export const petitionLedger = cache(async function petitionLedger(id: string) {
       serverApi.get<{ accounting: Pledges }>(`/api/v1/accounting/${id}`),
       serverApi.get<{ accounting: Payments }>(`/api/v1/payments/accounting/${id}`),
     ])
-    const amounts = new Map(pledges.accounting.charities.map(item => [item.charityId, item.pledgedCents]))
+    const amounts = new Map(
+      pledges.accounting.charities.map(item => [item.charityId, item.pledgedCents]),
+    )
     const charities = payments.accounting.charities.map(payment => {
       const pledgedCents = amounts.get(payment.charityId)
       if (pledgedCents === undefined) throw new Error('Missing pledge total')
@@ -49,8 +56,8 @@ export const petitionLedger = cache(async function petitionLedger(id: string) {
     })
     if (charities.length !== amounts.size) throw new Error('Missing payment totals')
     return { pledgedCents: pledges.accounting.pledgedCents, charities }
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 404) notFound()
-    throw error
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) notFound()
+    throw err
   }
 })

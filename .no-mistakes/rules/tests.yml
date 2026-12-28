@@ -1,0 +1,48 @@
+- rule: no-test-git-sha
+  scope: repository
+  include: ['**/*.test.*', '**/*.spec.*', '**/*-fixture.mts']
+- rule: integration-test-no-mocks
+  scope: repository
+  include: ['playwright/**/*.ts', 'backend/api/**/*.test.mts']
+  options:
+    forbiddenModules: [msw, nock, sinon]
+- rule: test-no-dependency-pins
+  scope: repository
+- rule: test-no-duplicate-bodies
+  scope: repository
+  include: ['**/*.test.*', '**/*.spec.*']
+- rule: test-no-retries
+  scope: repository
+  options:
+    testCommands: [[bun, test], [bun, run, coverage], [bun, run, e2e]]
+    files: [playwright.config.ts]
+- rule: test-fixture-size-cap
+  scope: repository
+  options:
+    threshold: 1000
+    eachCalls: [it.each, test.each]
+    eachTableMode: all-elements
+    scopes:
+      tests: ['**/*.test.ts', '**/*.test.mts', '**/*.spec.ts']
+      helpers: ['**/*-fixture.mts']
+- rule: test-email-domain-policy
+  scope: repository
+  include: ['**/*.test.*', '**/*.spec.*', '**/*-fixture.mts', 'playwright/**']
+  options:
+    bannedDomains: [example.com, gmail.com, outlook.com, yahoo.com]
+    allowedEmailPatterns: ['(?i)^[a-z0-9._%+{}$-]+@example\.test$']
+    replacement: test-<hash>@example.test
+    extensions: [.mts, .ts, .tsx]
+- name: asynchronous tests wait for observable results
+  rule: forbidden-calls
+  scope: repository
+  options:
+    roots:
+      - glob: ['backend/**/*.test.mts', 'playwright/**/*.ts', 'cloudflare-worker/**/*.test.ts']
+    traversal: file
+    unknownCalls: ignore
+    targets:
+      - global: setTimeout
+      - terminal: waitForTimeout
+      - moduleExport: { module: node:timers, export: setTimeout }
+      - moduleExport: { module: node:timers/promises, export: setTimeout }

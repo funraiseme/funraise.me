@@ -1,5 +1,5 @@
 import sql from 'sql-template-strings'
-import { psql } from '../../data-stores/psql/index.mts'
+import { write } from '../../data-stores/psql/index.mts'
 import { page, pageSize } from '../social/pagination.mts'
 
 type Item = {
@@ -12,7 +12,7 @@ type Item = {
 }
 
 export async function inbox(userId: string, cursor?: string) {
-  const { rows } = await psql.write<Item>(sql`/* userInbox */
+  const { rows } = await write<Item>(sql`/* userInbox */
     SELECT n.id, profile.name AS "actorName", p.id AS "postId", p.title,
            n.created_at AS "createdAt", n.read_at IS NOT NULL AS read
     FROM user_notifications n
@@ -35,7 +35,7 @@ export async function inbox(userId: string, cursor?: string) {
 }
 
 export async function markRead(userId: string, id: string) {
-  const { rowCount } = await psql.write(sql`/* markNotificationRead */
+  const { rowCount } = await write(sql`/* markNotificationRead */
     UPDATE user_notifications SET read_at = COALESCE(read_at, now())
     WHERE user_id = ${userId} AND id = ${id}
   `)

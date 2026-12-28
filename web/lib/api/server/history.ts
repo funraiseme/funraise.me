@@ -25,8 +25,8 @@ type History = {
 export const pledgeHistory = cache(async function pledgeHistory(cursor?: string) {
   try {
     return await serverApi.get<History>('/api/v1/me/pledges', { searchParams: { cursor } })
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 422) notFound()
-    throw error
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 422) notFound()
+    throw err
   }
 })

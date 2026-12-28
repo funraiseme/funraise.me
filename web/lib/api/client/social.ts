@@ -8,7 +8,9 @@ export function createTopic(name: string, type: TopicType) {
 }
 
 export function loadTopics(cursor: string, type?: TopicType) {
-  return clientApi.get<{ topics: Topic[]; nextCursor: string | null }>('/api/v1/topics', { searchParams: { cursor, type, verified: type === 'charity' || undefined } })
+  return clientApi.get<{ topics: Topic[]; nextCursor: string | null }>('/api/v1/topics', {
+    searchParams: { cursor, type, verified: type === 'charity' || undefined },
+  })
 }
 
 export function publishPost(input: {
@@ -24,21 +26,37 @@ export function publishPost(input: {
 }
 
 export function addReply(postId: string, body: string) {
-  return clientApi.post<{ id: string }>(`/api/v1/posts/${encodeURIComponent(postId)}/replies`, { body })
+  return clientApi.post<{ id: string }>(`/api/v1/posts/${encodeURIComponent(postId)}/replies`, {
+    body,
+  })
 }
 
 export function setFollow(id: string, following: boolean) {
-  return clientApi.post<{ following: boolean }>(`/api/v1/users/${encodeURIComponent(id)}/follow`, { following })
+  return clientApi.post<{ following: boolean }>(`/api/v1/users/${encodeURIComponent(id)}/follow`, {
+    following,
+  })
 }
 
 export function report(postId: string, reason: string, replyId?: string) {
   return clientApi.post<{ id: string }>('/api/v1/reports', { postId, reason, replyId })
 }
 
-export function applyForReview(id: string, details: { legalName: string; ein: string; website: string; evidence: string }) {
-  return clientApi.post<{ id: string }>(`/api/v1/topics/${encodeURIComponent(id)}/applications`, details)
+export function applyForReview(
+  id: string,
+  details: { legalName: string; ein: string; website: string; evidence: string },
+) {
+  return clientApi.post<{ id: string }>(
+    `/api/v1/topics/${encodeURIComponent(id)}/applications`,
+    details,
+  )
 }
 
-export function reviewCharity(id: string, decision: { action: 'approve' } | { action: 'reject'; reason: string }) {
-  return clientApi.post<{ ok: true }>(`/api/v1/admin/charity-applications/${encodeURIComponent(id)}`, decision)
+export function reviewCharity(
+  id: string,
+  decision: { action: 'approve' } | { action: 'reject'; reason: string },
+) {
+  return clientApi.post<{ ok: true }>(
+    `/api/v1/admin/charity-applications/${encodeURIComponent(id)}`,
+    decision,
+  )
 }

@@ -1,26 +1,32 @@
 import sql from 'sql-template-strings'
-import { psql } from '../../data-stores/psql/index.mts'
+import { write } from '../../data-stores/psql/index.mts'
 
-type Pledge = { usd_cents: string; charity_name: string; requested_action: string }
+type Pledge = { usd_minor_units: string; charity_name: string; requested_action: string }
 
 export async function pledgeConfirmation(
-  ownerId: string, petitionId: string, charityId: string, locale: 'en' | 'es',
+  ownerId: string,
+  petitionId: string,
+  charityId: string,
+  locale: 'en' | 'es',
 ) {
   // A confirmation must see the just-committed pledge even when the replica lags.
-  const { rows } = await psql.write<Pledge>(sql`/* pledgeConfirmation */
-    SELECT p.usd_cents::text AS usd_cents, topics.name AS charity_name, posts.title AS requested_action
+  const { rows } = await write<Pledge>(sql`/* pledgeConfirmation */
+    SELECT p.usd_minor_units::text AS usd_minor_units, topics.name AS charity_name, posts.title AS requested_action
     FROM card_pledges AS p
     JOIN topics ON topics.id = p.charity_id
     JOIN posts ON posts.id = p.petition_id
-    WHERE p.owner_id = ${ownerId} AND p.petition_id = ${petitionId} AND p.charity_id = ${charityId}
+    WHERE p.owner_user_id = ${ownerId} AND p.petition_id = ${petitionId} AND p.charity_id = ${charityId}
   `)
   const pledge = rows[0]
   if (!pledge) throw new Error('Pledge unavailable')
-  const cents = BigInt(pledge.usd_cents)
+  const cents = BigInt(pledge.usd_minor_units)
   const amount = new Intl.NumberFormat(locale, {
-    style: 'currency', currency: 'USD', currencyDisplay: 'code',
-  }).formatToParts(cents / 100n)
-    .map(part => part.type === 'fraction' ? String(cents % 100n).padStart(2, '0') : part.value)
+    style: 'currency',
+    currency: 'USD',
+    currencyDisplay: 'code',
+  })
+    .formatToParts(cents / 100n)
+    .map(part => (part.type === 'fraction' ? String(cents % 100n).padStart(2, '0') : part.value))
     .join('')
   if (locale === 'es') {
     return {

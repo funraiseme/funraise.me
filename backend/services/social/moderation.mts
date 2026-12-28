@@ -1,10 +1,15 @@
 import sql from 'sql-template-strings'
-import { psql } from '../../data-stores/psql/index.mts'
+import { write } from '../../data-stores/psql/index.mts'
 import { page, pageSize } from './pagination.mts'
 
-export async function reportContent(actorId: string, postId: string, replyId: string | null, reason: string) {
-  const { rows } = await psql.write<{ id: string }>(sql`/* reportContent */
-    INSERT INTO content_reports (post_id, reply_id, reporter_id, reason)
+export async function reportContent(
+  actorId: string,
+  postId: string,
+  replyId: string | null,
+  reason: string,
+) {
+  const { rows } = await write<{ id: string }>(sql`/* reportContent */
+    INSERT INTO content_reports (post_id, reply_id, reporter_user_id, reason)
     SELECT d.post_id, ${replyId}, ${actorId}, ${reason} FROM post_details d
     WHERE d.post_id = ${postId}
       AND NOT EXISTS (SELECT 1 FROM hidden_posts WHERE post_id = d.post_id)
@@ -18,18 +23,24 @@ export async function reportContent(actorId: string, postId: string, replyId: st
 }
 
 type Report = {
-  id: string; postId: string; replyId: string | null; reason: string
-  title: string; body: string; reporterName: string; createdAt: Date
+  id: string
+  postId: string
+  replyId: string | null
+  reason: string
+  title: string
+  body: string
+  reporterName: string
+  createdAt: Date
 }
 
 export async function openReports(actorId: string, cursor?: string) {
-  const { rows } = await psql.write<Report>(sql`/* openReports */
+  const { rows } = await write<Report>(sql`/* openReports */
     SELECT r.id, r.post_id AS "postId", r.reply_id AS "replyId", r.reason,
            p.title, COALESCE(reply.body, d.body) AS body, u.name AS "reporterName", r.created_at AS "createdAt"
     FROM content_reports r
     JOIN posts p ON p.id = r.post_id
     JOIN post_details d ON d.post_id = r.post_id
-    JOIN user_profiles u ON u.user_id = r.reporter_id
+    JOIN user_profiles u ON u.user_id = r.reporter_user_id
     LEFT JOIN post_replies reply ON reply.id = r.reply_id
     WHERE r.resolution IS NULL AND (${cursor ?? null}::uuid IS NULL OR r.id < ${cursor ?? null})
       AND EXISTS (SELECT 1 FROM users WHERE id = ${actorId} AND role IN ('staff','moderator','admin'))
@@ -40,7 +51,7 @@ export async function openReports(actorId: string, cursor?: string) {
 }
 
 export async function resolveReport(actorId: string, reportId: string, action: 'hide' | 'dismiss') {
-  const result = await psql.write(sql`/* resolveReport */
+  const result = await write(sql`/* resolveReport */
     WITH decision AS (
       UPDATE content_reports SET resolution = ${action}, resolved_by_id = ${actorId}, resolved_at = now()
       WHERE id = ${reportId} AND resolution IS NULL
@@ -49,11 +60,11 @@ export async function resolveReport(actorId: string, reportId: string, action: '
     ), hide_post AS (
       INSERT INTO hidden_posts (post_id, report_id)
       SELECT post_id, id FROM decision WHERE reply_id IS NULL AND resolution = 'hide'
-      ON CONFLICT DO NOTHING
+      ORDER BY post_id ON CONFLICT (post_id) DO NOTHING
     ), hide_reply AS (
       INSERT INTO hidden_replies (reply_id, report_id)
       SELECT reply_id, id FROM decision WHERE reply_id IS NOT NULL AND resolution = 'hide'
-      ON CONFLICT DO NOTHING
+      ORDER BY reply_id ON CONFLICT (reply_id) DO NOTHING
     )
     SELECT id FROM decision
   `)

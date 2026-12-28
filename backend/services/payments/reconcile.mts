@@ -1,22 +1,22 @@
 import sql from 'sql-template-strings'
-import { psql } from '../../data-stores/psql/index.mts'
+import { write } from '../../data-stores/psql/index.mts'
 import { recordDecline, recordSettlement } from './charges.mts'
 import { paymentProvider, settlementStatus } from './gateway.mts'
 
-type Submitted = { id: string; provider_reference: string; usd_cents: string }
+type Submitted = { id: string; provider_reference: string; usd_minor_units: string }
 
 async function reconcile(row: Submitted) {
-  const state = await settlementStatus(row.id, row.provider_reference, row.usd_cents)
+  const state = await settlementStatus(row.id, row.provider_reference, row.usd_minor_units)
   if (state === 'submitted') return
   if (state === 'settled') {
-    await recordSettlement(row.id, row.provider_reference, row.usd_cents)
+    await recordSettlement(row.id, row.provider_reference, row.usd_minor_units)
     return
   }
   if (state === 'declined') {
     await recordDecline(row.id, row.provider_reference)
     return
   }
-  await psql.write(sql`/* quarantineCharge */
+  await write(sql`/* quarantineCharge */
     UPDATE payment_charges SET state = 'uncertain'
     WHERE id = ${row.id} AND provider_reference = ${row.provider_reference} AND state = 'submitted'
   `)
@@ -24,11 +24,11 @@ async function reconcile(row: Submitted) {
 
 export async function reconcileSubmitted(afterId: string | null) {
   if (paymentProvider() !== 'braintree_sandbox') return null
-  const { rows } = await psql.write<Submitted>(sql`/* submittedCharges */
-    SELECT c.id, c.provider_reference, p.usd_cents::text
+  const { rows } = await write<Submitted>(sql`/* submittedCharges */
+    SELECT c.id, c.provider_reference, p.usd_minor_units::text
     FROM payment_charges AS c
-    JOIN card_pledges AS p USING (owner_id, petition_id, charity_id)
-    JOIN payment_methods AS m USING (owner_id, card_id)
+    JOIN card_pledges AS p USING (owner_user_id, petition_id, charity_id)
+    JOIN payment_methods AS m USING (owner_user_id, card_id)
     WHERE c.state = 'submitted' AND m.provider = 'braintree_sandbox'
       AND c.id > COALESCE(${afterId}::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
     ORDER BY c.id LIMIT 4

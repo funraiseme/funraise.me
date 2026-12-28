@@ -1,0 +1,307 @@
+- name: PostgreSQL object names follow the relational naming contract
+  rule: postgres-object-naming
+  scope: repository
+  options:
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    patterns:
+      index: ^idx_{table}__[a-z0-9_]+$
+      uniqueIndex: ^(idx|uq)_{table}__[a-z0-9_]+$
+      trigger: ^trigger_[a-z0-9_]+$
+      function: ^fn_[a-z0-9_]+$
+      triggerFunction: ^fn_(reject|update|project|create|lock|register|ensure)_[a-z0-9_]+$
+      view: ^view_[a-z0-9_]+$
+      materializedView: ^mv_[a-z0-9_]+$
+      table: ^[a-z][a-z0-9_]*$
+      column: ^[a-z][a-z0-9_]*$
+      enum: ^[a-z][a-z0-9_]*$
+    checkConstraintBackedIndexes: false
+    tableMinWords: 2
+    abbreviations:
+      enabled: true
+      minLetters: 3
+    plural:
+      enabled: true
+      objects:
+        - table
+        - enum
+      uncountable:
+        - data
+        - metadata
+        - feedback
+        - media
+        - evidence
+        - information
+        - series
+      nonPluralTokens:
+        - rewards
+        - status
+        - analysis
+        - sms
+        - news
+        - bonus
+        - alias
+        - census
+        - ses
+        - itunes
+    deniedTokens:
+      - token: ap
+        replacement: activitypub
+      - token: og
+        replacement: open_graph
+      - token: mod
+        replacement: moderator
+      - token: mipr
+        replacement: membership_ineligible_purchase_reversal
+      - token: op
+        replacement: operation
+      - token: ack
+        replacement: acknowledgment
+      - token: pct
+        replacement: percent
+      - token: ms
+        replacement: milliseconds
+      - token: hn
+        replacement: hacker_news
+      - token: lang
+        replacement: language
+      - token: config
+        replacement: configuration
+      - token: cfg
+        replacement: configuration
+      - token: rel
+        replacement: relation
+      - token: uid
+        replacement: user_id
+      - token: pos
+        replacement: positive
+      - token: pub
+        replacement: published
+      - token: conv
+        replacement: conversation
+      - token: msg
+        replacement: message
+      - token: uniq
+        replacement: unique
+      - token: fk
+        replacement: foreign_key
+      - token: ses
+        replacement: amazon_ses
+    spelling:
+      acknowledgement: acknowledgment
+      blacklist: blocklist
+      whitelist: allowlist
+    doubleUnderscore:
+      allowPattern: ^(retained_relation__[a-z0-9]+(_[a-z0-9]+)*__[a-z0-9]+(_[a-z0-9]+)*__[a-z0-9]+(_[a-z0-9]+)*|relation__[a-z0-9]+(_[a-z0-9]+)*__[a-z0-9]+(_[a-z0-9]+)*__[a-z0-9]+(_[a-z0-9]+)*(__votes)?)$
+    allow:
+      - object: table:posts
+        reason: Core one-word entity.
+      - object: table:topics
+        reason: Core one-word entity.
+      - object: table:users
+        reason: Core one-word entity.
+      - object: table:migrations
+        reason: Migration ledger.
+- name: PostgreSQL identifiers fit PostgreSQL limits
+  rule: postgres-identifier-length
+  scope: repository
+  options:
+    sqlInclude:
+      - backend/data-stores/psql/migrations/**/*.sql
+      - backend/data-stores/psql/views/**/*.sql
+      - backend/data-stores/psql/config-driven/**/*.sql
+    maxBytes: 63
+- name: enforce PostgreSQL column names and foreign-key semantics
+  rule: postgres-column-naming
+  scope: repository
+  options:
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    typeRules:
+      - types:
+          - timestamp with time zone
+          - timestamp without time zone
+        namePattern: _at$
+        hint: end timestamp columns in _at
+      - types:
+          - date
+        namePattern: (^day|_on)$
+        hint: name date columns day or end them in _on
+      - types:
+          - boolean
+        namePattern: (^|_)(is|has|can|should)_
+        hint: name boolean columns as predicates
+    nameTypeRules:
+      - namePattern: _at$
+        types:
+          - timestamp with time zone
+        hint: a column ending in _at holds a timestamp with time zone
+      - namePattern: ^cursor_.*_id$
+        types:
+          - uuid
+        hint: a keyset cursor holds the swept table uuid primary key
+    forbiddenColumnNames:
+      - pattern: (^|_)table(_name)?$
+        hint: a column must not name a table; use one table per target, or an enum
+    foreignKeys:
+      targetSuffixes:
+        - tables:
+            - users
+            - retained_user_identities
+          suffixes:
+            - _user_id
+            - _by_id
+      targetNames:
+        - tablePattern: ^retained_(.+)_identities$
+          name: $1
+        - tablePattern: ^oauth_grant_retention_anchors$
+          name: grant
+        - tablePattern: ^experience_series$
+          name: experience_series
+      reservedSuffixes:
+        - suffix: _user_id
+          types:
+            - uuid
+          tables:
+            - users
+            - retained_user_identities
+        - suffix: _by_id
+          types:
+            - uuid
+          tables:
+            - users
+            - retained_user_identities
+        - suffix: _url
+          types:
+            - text
+            - character varying
+          tables:
+            - urls
+          hint: store the URL in urls and reference it
+        - suffix: _uri
+          types:
+            - text
+            - character varying
+          tables:
+            - urls
+          hint: store the URL in urls and reference it
+        - suffix: _link
+          types:
+            - text
+            - character varying
+          tables:
+            - urls
+          hint: store the URL in urls and reference it
+        - suffix: _endpoint
+          types:
+            - text
+            - character varying
+          tables:
+            - urls
+          hint: store the URL in urls and reference it
+      targetMatch: last-word
+      allowReferencedColumnName: true
+      followCompositeForeignKeys: true
+      singular:
+        people: person
+        aliases: alias
+        statuses: status
+        media: media
+        data: data
+      requireForeignKey:
+        types:
+          - uuid
+        namePattern: _id$
+    allow: []
+- name: Monetary column names and storage
+  rule: postgres-column-naming
+  scope: repository
+  options:
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    nameTypeRules:
+      - namePattern: _(minor_units|microunits)(_per_[a-z][a-z0-9_]*)?$
+        types:
+          - bigint
+        hint: use scalar bigint for integer money
+      - namePattern: currency_code$
+        types:
+          - currency_codes
+        hint: use the currency_codes enum
+    forbiddenColumnNames:
+      - pattern: (^|_)(cents|dollars)(_|$)|^cost_usd$
+        hint: use *_minor_units or *_microunits
+    allow: []
+- name: NM-10 table shapes
+  rule: postgres-table-shape
+  scope: repository
+  options:
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    shapes:
+      - name: revision-history
+        tablePattern: _revisions$
+        requiredColumns:
+          - name: id
+            type: uuid
+            nullable: false
+          - name: revised_by_id
+            type: uuid
+            references:
+              - users
+            onDelete: set null
+          - name: revision_type
+            nullable: false
+          - name: changes
+            type: jsonb
+            nullable: false
+        forbiddenColumns:
+          - updated_at
+        requiredTriggers:
+          - function: fn_reject_mutation
+            timing: before
+            events:
+              - update
+              - delete
+      - name: work-queue
+        tablePattern: _work_items$
+        requiredColumns:
+          - name: lease_token
+            type: uuid
+          - name: lease_expires_at
+            type: timestamp with time zone
+          - name: available_at
+            type: timestamp with time zone
+            nullable: false
+          - name: attempt_count
+            type: integer
+            nullable: false
+        forbiddenColumns:
+          - claim_token
+          - claimed_at
+          - locked_by
+          - leased_until_at
+          - processing_attempt_id
+      - name: append-only-events
+        tablePattern: _events$
+        requiredColumns:
+          - name: occurred_at
+            type: timestamp with time zone
+            nullable: false
+        forbiddenColumns:
+          - updated_at
+        requiredTriggers:
+          - function: fn_reject_mutation
+            timing: before
+            events:
+              - update
+              - delete
+      - name: job-cursor
+        tablePattern: _cursors$
+        primaryKeyTypes:
+          - boolean
+          - enum
+        requiredColumns:
+          - namePattern: ^cursor_|_through_at$
+          - name: updated_at
+            type: timestamp with time zone
+            nullable: false
+        forbiddenColumns:
+          - singleton
+    allow: []

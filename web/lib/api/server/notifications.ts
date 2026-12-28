@@ -17,8 +17,8 @@ type Inbox = {
 export async function notifications(cursor?: string) {
   try {
     return await serverApi.get<Inbox>('/api/v1/notifications', { searchParams: { cursor } })
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 422) notFound()
-    throw error
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 422) notFound()
+    throw err
   }
 }

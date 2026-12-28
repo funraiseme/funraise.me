@@ -1,7 +1,7 @@
 import { paymentProvider } from '../payments/gateway.mts'
 import { attachCard } from '../payments/cards.mts'
 import sql from 'sql-template-strings'
-import { psql } from '../../data-stores/psql/index.mts'
+import { beginTransaction, read, write } from '../../data-stores/psql/index.mts'
 
 const author = '019d1100-0000-7000-8000-000000000001'
 const trails = '019d1100-0000-7000-8000-000000000002'
@@ -22,12 +22,14 @@ export function previewPetitionId(id: string | undefined) {
 }
 
 export async function seedPreview() {
-  if (paymentProvider() !== 'preview') throw new Error('Preview fixtures require local preview payments')
-  const { rows } = await psql.read<{ name: string }>(sql`/* checkPreviewDatabase */
+  if (paymentProvider() !== 'preview')
+    throw new Error('Preview fixtures require local preview payments')
+  const { rows } = await read<{ name: string }>(sql`/* checkPreviewDatabase */
     SELECT current_database() AS name
   `)
-  if (!rows[0].name.startsWith('voucha-tmp-')) throw new Error('Preview requires a disposable voucha-tmp- database')
-  await using tx = await psql.beginTransaction()
+  if (!rows[0].name.startsWith('voucha-tmp-'))
+    throw new Error('Preview requires a disposable voucha-tmp- database')
+  await using tx = await beginTransaction()
   await tx(sql`/* seedPreviewAccountsAndCharities */
     WITH accounts AS (
       INSERT INTO users (id, role) VALUES (${author}, 'member'), (${admin}, 'admin')
@@ -86,7 +88,7 @@ export async function seedPreview() {
 }
 
 export async function createPreviewSupporter() {
-  const { rows } = await psql.write<{ id: string }>(sql`/* createPreviewSupporter */
+  const { rows } = await write<{ id: string }>(sql`/* createPreviewSupporter */
     INSERT INTO users DEFAULT VALUES RETURNING id
   `)
   const ownerId = rows[0].id

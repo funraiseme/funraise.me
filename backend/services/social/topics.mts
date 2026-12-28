@@ -1,10 +1,17 @@
 import { revokeCharity } from './charities.mts'
 import sql from 'sql-template-strings'
-import { psql } from '../../data-stores/psql/index.mts'
+import { write } from '../../data-stores/psql/index.mts'
 import { page, pageSize } from './pagination.mts'
 
 export type TopicType = 'person' | 'brand' | 'charity'
-type Topic = { id: string; type: TopicType; name: string; verified: boolean; publicFigure: boolean; reviewable: boolean }
+type Topic = {
+  id: string
+  type: TopicType
+  name: string
+  verified: boolean
+  publicFigure: boolean
+  reviewable: boolean
+}
 
 export async function topics(input: {
   type?: TopicType
@@ -13,7 +20,7 @@ export async function topics(input: {
   id?: string
 }) {
   // A moderation change must be reflected on the next read, including private-person eligibility.
-  const { rows } = await psql.write<Topic>(sql`/* listTopics */
+  const { rows } = await write<Topic>(sql`/* listTopics */
     SELECT t.id, t.type, t.name, v.charity_id IS NOT NULL AS verified,
            f.topic_id IS NOT NULL AS "publicFigure",
            s.is_enabled AND (t.type <> 'person' OR f.topic_id IS NOT NULL) AS reviewable
@@ -32,37 +39,42 @@ export async function topics(input: {
 }
 
 export async function createTopic(type: TopicType, name: string) {
-  const { rows } = await psql.write<{ id: string }>(sql`/* createTopic */
+  const { rows } = await write<{ id: string }>(sql`/* createTopic */
     INSERT INTO topics (type, name) VALUES (${type}, ${name}) RETURNING id
   `)
   return rows[0]
 }
 
 export async function setTopicStatus(
-  actorId: string, topicId: string, field: 'verified' | 'publicFigure', enabled: boolean,
+  actorId: string,
+  topicId: string,
+  field: 'verified' | 'publicFigure',
+  enabled: boolean,
 ) {
   if (field === 'verified') return !enabled && revokeCharity(actorId, topicId)
   const result = enabled
-    ? await psql.write(sql`/* classifyPublicFigure */
+    ? await write(sql`/* classifyPublicFigure */
         INSERT INTO public_figures (topic_id, classified_by_id)
         SELECT t.id, u.id FROM topics t JOIN users u ON u.id = ${actorId} AND u.role = 'admin'
         WHERE t.id = ${topicId} AND t.type = 'person'
         ON CONFLICT (topic_id) DO NOTHING`)
-    : await psql.write(sql`/* revokePublicFigure */
+    : await write(sql`/* revokePublicFigure */
         DELETE FROM public_figures WHERE topic_id = ${topicId}
         AND EXISTS (SELECT 1 FROM users WHERE id = ${actorId} AND role = 'admin')`)
   return result.rowCount === 1
 }
 
 export async function reviewSettings() {
-  const { rows } = await psql.write<{ settings: Record<TopicType, boolean> }>(sql`/* reviewSettings */
+  const { rows } = await write<{
+    settings: Record<TopicType, boolean>
+  }>(sql`/* reviewSettings */
     SELECT jsonb_object_agg(type, is_enabled) AS settings FROM topic_review_settings
   `)
   return rows[0]
 }
 
 export async function setReviewSetting(actorId: string, type: TopicType, enabled: boolean) {
-  const result = await psql.write(sql`/* setReviewSetting */
+  const result = await write(sql`/* setReviewSetting */
     UPDATE topic_review_settings SET is_enabled = ${enabled}
     WHERE type = ${type} AND EXISTS (SELECT 1 FROM users WHERE id = ${actorId} AND role = 'admin')
   `)

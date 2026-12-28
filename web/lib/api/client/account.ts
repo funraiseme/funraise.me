@@ -23,9 +23,12 @@ export async function openCardFields() {
     import('braintree-web/hosted-fields'),
   ])
   const client = await sdk.create({ authorization: token.clientToken })
-  return fields.create({ client, fields: {
-    number: { container: '#number' },
-    expirationDate: { container: '#expiration', placeholder: 'MM / YY' },
-    cvv: { container: '#cvv' },
-  } })
+  return fields.create({
+    client,
+    fields: {
+      number: { container: '#number' },
+      expirationDate: { container: '#expiration', placeholder: 'MM / YY' },
+      cvv: { container: '#cvv' },
+    },
+  })
 }

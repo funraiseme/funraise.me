@@ -10,5 +10,11 @@ reactTraits:
 tests:
   playwright:
     configs: playwright.config.ts
+    navigationHelpers: [navigateTo]
     frontendRoot: web/app
     selectorRoots: [web]
+    projects:
+      chromium:
+        include: ['playwright/**/*.spec.ts']
+    coverage: { routes: true, selectors: true }
+    selectors: { testIds: [data-pw], htmlIds: false }

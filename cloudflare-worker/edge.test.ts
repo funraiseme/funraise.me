@@ -3,6 +3,8 @@ import worker, { forward } from './index.ts'
 
 const env = { WEB_ORIGIN: 'https://web.example', API_ORIGIN: 'https://api.example' }
 
+const send = (upstream: Request) => Promise.resolve(new Response(upstream.url))
+
 test('edge keeps API path and query on its fixed origin and blocks caching', async () => {
   const request = new Request('https://site.example/api//external.example/path?q=a', {
     headers: { 'x-forwarded-host': 'external.example' },
@@ -19,7 +21,9 @@ test('edge keeps API path and query on its fixed origin and blocks caching', asy
 
 test('edge preserves the web origin and refuses plaintext origins', async () => {
   const request = new Request('https://site.example/es')
-  const send = (upstream: Request) => Promise.resolve(new Response(upstream.url))
+
   expect(await (await forward(request, env, send)).text()).toBe('https://web.example/es')
-  expect((await worker.fetch(request, { ...env, WEB_ORIGIN: 'http://web.example' })).status).toBe(503)
+  expect((await worker.fetch(request, { ...env, WEB_ORIGIN: 'http://web.example' })).status).toBe(
+    503,
+  )
 })

@@ -1,3 +1,4 @@
+import { calendar } from '../dates'
 import Link from 'next/link'
 import { currentUser } from '../../lib/api/server/account'
 import { notifications } from '../../lib/api/server/notifications'
@@ -13,22 +14,61 @@ export default async function Page({ searchParams }: SearchPage) {
   if (!user) return <SignIn locale={locale} />
   const es = locale === 'es'
   const { items, nextCursor } = await notifications(query.cursor)
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })
-  return <section className="narrow stack" lang={locale}>
-    <h1 className="page-title">{es ? 'Notificaciones' : 'Notifications'}</h1>
-    {!items.length && <p>{words[locale].empty}</p>}
-    {items.map(item => <article key={item.id} className="panel stack">
-      <p><strong>{item.actorName}</strong>{' '}
-        {item.postId ? <>
-          {es ? 'respondió a' : 'replied to'}{' '}
-          <Link data-pw="notification-post" href={href('/posts/' + item.postId, locale)}>{item.title}</Link>
-        </> : (es ? 'te sigue.' : 'followed you.')}
-      </p>
-      <div className="row between">
-        <time className="muted" dateTime={item.createdAt}>{date.format(new Date(item.createdAt))} UTC</time>
-        {item.read ? <span className="muted">{es ? 'Leída' : 'Read'}</span> : <Acknowledge id={item.id} es={es} />}
-      </div>
-    </article>)}
-    <More path="/notifications" locale={locale} query={query} cursor={nextCursor} />
-  </section>
+  const date = calendar[locale].minute
+  return (
+    <section
+      className='narrow stack'
+      lang={locale}
+    >
+      <h1 className='page-title'>{es ? 'Notificaciones' : 'Notifications'}</h1>
+      {!items.length && <p>{words[locale].empty}</p>}
+      {items.map(item => (
+        <article
+          key={item.id}
+          className='panel stack'
+        >
+          <p>
+            <strong>{item.actorName}</strong>{' '}
+            {item.postId ? (
+              <>
+                {es ? 'respondió a' : 'replied to'}{' '}
+                <Link
+                  data-pw='notification-post'
+                  href={href(`/posts/${item.postId}`, locale)}
+                >
+                  {item.title}
+                </Link>
+              </>
+            ) : es ? (
+              'te sigue.'
+            ) : (
+              'followed you.'
+            )}
+          </p>
+          <div className='row between'>
+            <time
+              className='muted'
+              dateTime={item.createdAt}
+            >
+              {date.format(new Date(item.createdAt))} UTC
+            </time>
+            {item.read ? (
+              <span className='muted'>{es ? 'Leída' : 'Read'}</span>
+            ) : (
+              <Acknowledge
+                id={item.id}
+                es={es}
+              />
+            )}
+          </div>
+        </article>
+      ))}
+      <More
+        path='/notifications'
+        locale={locale}
+        query={query}
+        cursor={nextCursor}
+      />
+    </section>
+  )
 }

@@ -1,6 +1,24 @@
 [install]
 minimumReleaseAge = 604800
-minimumReleaseAgeExcludes = ["valkyries", "@vouchington/postgres", "@vouchington/api-client", "@vouchington/email", "@vouchington/localization", "@vouchington/image-resize", "@vouchington/aws", "@vouchington/rate-limit", "@jongleberry/api-server", "vouchington-tooling", "no-mistakes", "eslint-plugin-no-mistakes", "no-mistakes-darwin-arm64", "no-mistakes-linux-arm64-gnu", "no-mistakes-linux-x64-gnu", "no-mistakes-win32-x64-msvc"]
+minimumReleaseAgeExcludes = [
+  "valkyries",
+  "@vouchington/playwright",
+  "@vouchington/postgres",
+  "@vouchington/api-client",
+  "@vouchington/email",
+  "@vouchington/localization",
+  "@vouchington/image-resize",
+  "@vouchington/aws",
+  "@vouchington/rate-limit",
+  "@jongleberry/api-server",
+  "vouchington-tooling",
+  "no-mistakes",
+  "eslint-plugin-no-mistakes",
+  "no-mistakes-darwin-arm64",
+  "no-mistakes-linux-arm64-gnu",
+  "no-mistakes-linux-x64-gnu",
+  "no-mistakes-win32-x64-msvc",
+]
 
 [test]
 coverageThreshold = 0.9

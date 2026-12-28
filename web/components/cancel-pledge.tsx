@@ -1,5 +1,6 @@
 'use client'
 
+import { TextButton } from './text-button'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { revokePledge } from '../lib/api/client/pledges'
@@ -24,25 +25,51 @@ export function CancelPledge({ es, petitionId, charityId, name, amount }: Props)
     })
   }
   return (
-    <div className="cancel-pledge">
+    <div className='cancel-pledge'>
       {confirming ? (
         <>
-          <p>{es ? `¿Cancelar el compromiso de ${amount} para ${name}?` : `Cancel your ${amount} pledge to ${name}?`}</p>
-          <div className="row">
-            <button className="compact" type="button" data-pw="confirm-cancel" disabled={pending} onClick={cancel}>
-              {es ? 'Confirmar cancelación' : 'Confirm cancellation'}
-            </button>
-            <button className="quiet compact" type="button" data-pw="keep-pledge" disabled={pending} onClick={() => {
-              setConfirming(false)
-              setFailed(false)
-            }}>{es ? 'Mantener compromiso' : 'Keep pledge'}</button>
+          <p>
+            {es
+              ? `¿Cancelar el compromiso de ${amount} para ${name}?`
+              : `Cancel your ${amount} pledge to ${name}?`}
+          </p>
+          <div className='row'>
+            <TextButton
+              className='compact'
+              type='button'
+              data-pw='confirm-cancel'
+              busy={pending}
+              onClick={cancel}
+              label={es ? 'Confirmar cancelación' : 'Confirm cancellation'}
+            />
+            <TextButton
+              className='quiet compact'
+              type='button'
+              data-pw='keep-pledge'
+              busy={pending}
+              onClick={() => {
+                setConfirming(false)
+                setFailed(false)
+              }}
+              label={es ? 'Mantener compromiso' : 'Keep pledge'}
+            />
           </div>
-          {failed && <p role="alert">{es ? 'No se pudo confirmar la cancelación. Revisa el estado del compromiso.' : 'Cancellation could not be confirmed. Check your pledge status.'}</p>}
+          {failed && (
+            <p role='alert'>
+              {es
+                ? 'No se pudo confirmar la cancelación. Revisa el estado del compromiso.'
+                : 'Cancellation could not be confirmed. Check your pledge status.'}
+            </p>
+          )}
         </>
       ) : (
-        <button className="quiet compact" type="button" data-pw="cancel-pledge" onClick={() => setConfirming(true)}>
-          {es ? 'Cancelar compromiso' : 'Cancel pledge'}
-        </button>
+        <TextButton
+          className='quiet compact'
+          type='button'
+          data-pw='cancel-pledge'
+          onClick={() => setConfirming(true)}
+          label={es ? 'Cancelar compromiso' : 'Cancel pledge'}
+        />
       )}
     </div>
   )

@@ -1,5 +1,5 @@
 import sql from 'sql-template-strings'
-import { psql } from '../../data-stores/psql/index.mts'
+import { beginTransaction, write } from '../../data-stores/psql/index.mts'
 import { createPetition } from '../petitions/create.mts'
 
 export type NewPost = { title: string; body: string; topicId: string } & (
@@ -9,10 +9,11 @@ export type NewPost = { title: string; body: string; topicId: string } & (
 )
 
 export async function publishPost(authorId: string, post: NewPost) {
-  await using tx = await psql.beginTransaction()
+  await using tx = await beginTransaction()
   const id = Bun.randomUUIDv7()
   if (post.type === 'petition') {
-    if (!post.charityIds.length || new Set(post.charityIds).size !== post.charityIds.length) return null
+    if (!post.charityIds.length || new Set(post.charityIds).size !== post.charityIds.length)
+      return null
     const eligible = await tx(sql`/* eligiblePetitionCharities */
       SELECT charity_id FROM verified_charities WHERE charity_id = ANY(${post.charityIds}::uuid[])
     `)
@@ -48,7 +49,7 @@ export async function publishPost(authorId: string, post: NewPost) {
 }
 
 export async function replyToPost(authorId: string, postId: string, body: string) {
-  const { rows } = await psql.write<{ id: string }>(sql`/* replyToPost */
+  const { rows } = await write<{ id: string }>(sql`/* replyToPost */
     WITH added AS (
       INSERT INTO post_replies (author_user_id, post_id, body)
       SELECT ${authorId}, d.post_id, ${body}

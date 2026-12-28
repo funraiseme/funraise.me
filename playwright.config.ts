@@ -1,13 +1,33 @@
-import { defineConfig } from '@playwright/test'
+import { defineConfig, devices } from '@playwright/test'
+import { createPlaywrightConfig } from '@vouchington/playwright/config'
 
 const baseURL = 'http://127.0.0.1:3100'
 
-export default defineConfig({
-  testDir: './playwright',
-  use: { baseURL, testIdAttribute: 'data-pw' },
-  webServer: [
-    { command: './dist/worker-api', wait: { stdout: /Payment worker ready/ }, env: { FUNRAISE_PREVIEW: '1' } },
-    { command: './dist/api', url: 'http://127.0.0.1:3200/health', env: { PORT: '3200', FUNRAISE_PREVIEW: '1' } },
-    { command: 'bun run start:web', url: baseURL + "/?view=discussions" },
-  ],
-})
+export default defineConfig(
+  createPlaywrightConfig({
+    testDir: './playwright',
+    projects: [{ name: 'chromium', use: devices['Desktop Chrome'] }],
+    retries: 0,
+    baseURL,
+    use: {
+      testIdAttribute: 'data-pw',
+      ignoreHTTPSErrors: false,
+      trace: process.env.CI ? 'retain-on-failure' : 'off',
+    },
+    webServer: [
+      {
+        name: 'worker',
+        command: './dist/worker-api',
+        wait: { stdout: /Payment worker ready/ },
+        env: { FUNRAISE_PREVIEW: '1' },
+      },
+      {
+        name: 'api',
+        command: './dist/api',
+        url: 'http://127.0.0.1:3200/health',
+        env: { PORT: '3200', FUNRAISE_PREVIEW: '1' },
+      },
+      { name: 'web', command: 'bun run start:web', url: `${baseURL}/?view=discussions` },
+    ],
+  }),
+)

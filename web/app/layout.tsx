@@ -10,10 +10,14 @@ export default async function Layout({ children }: { children: ReactNode }) {
   const { user, preview } = await accountState()
   const staff = user?.role === 'admin' || user?.role === 'moderator' || user?.role === 'staff'
   return (
-    <html lang="en">
+    <html lang='en'>
       <body>
         <Suspense>
-          <Navigation staff={staff} signedIn={Boolean(user)} preview={preview} />
+          <Navigation
+            staff={staff}
+            signedIn={Boolean(user)}
+            preview={preview}
+          />
         </Suspense>
         <main>{children}</main>
       </body>

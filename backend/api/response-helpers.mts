@@ -3,19 +3,22 @@ import { requireUser } from './auth.mts'
 
 export async function requireStaff(ctx: Context, adminOnly = false) {
   const user = await requireUser(ctx)
-  if (user.role === 'member' || (adminOnly && user.role !== 'admin')) return ctx.throw(403, 'Forbidden')
+  if (user.role === 'member' || (adminOnly && user.role !== 'admin'))
+    return ctx.throw(403, 'Forbidden')
   return user
 }
 
 export async function json(ctx: Context): Promise<Record<string, unknown>> {
   if (!ctx.request.is('application/json')) return ctx.throw(415, 'JSON required')
   const body = await ctx.request.json<Record<string, unknown>>()
-  if (!body || typeof body !== 'object' || Array.isArray(body)) return ctx.throw(422, 'Invalid input')
+  if (!body || typeof body !== 'object' || Array.isArray(body))
+    return ctx.throw(422, 'Invalid input')
   return body
 }
 
 export function text(ctx: Context, value: unknown, max: number) {
-  if (typeof value !== 'string' || !value.trim() || value.trim().length > max) return ctx.throw(422, 'Invalid text')
+  if (typeof value !== 'string' || !value.trim() || value.trim().length > max)
+    return ctx.throw(422, 'Invalid text')
   return value.trim()
 }
 

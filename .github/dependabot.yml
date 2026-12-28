@@ -1,0 +1,83 @@
+version: 2
+updates:
+  # The root owns bun.lock. First-party OIDC releases mirror bunfig.toml.
+  - package-ecosystem: bun
+    directory: /
+    schedule: { interval: daily }
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+      exclude:
+        - '@jongleberry/api-server'
+        - '@vouchington/api-client'
+        - '@vouchington/aws'
+        - '@vouchington/email'
+        - '@vouchington/image-resize'
+        - '@vouchington/localization'
+        - '@vouchington/playwright'
+        - '@vouchington/postgres'
+        - '@vouchington/rate-limit'
+        - 'eslint-plugin-no-mistakes'
+        - 'no-mistakes'
+        - 'no-mistakes-darwin-arm64'
+        - 'no-mistakes-linux-arm64-gnu'
+        - 'no-mistakes-linux-x64-gnu'
+        - 'no-mistakes-win32-x64-msvc'
+        - 'valkyries'
+        - 'vouchington-tooling'
+    groups:
+      first-party:
+        patterns:
+          - '@jongleberry/api-server'
+          - '@vouchington/api-client'
+          - '@vouchington/aws'
+          - '@vouchington/email'
+          - '@vouchington/image-resize'
+          - '@vouchington/localization'
+          - '@vouchington/playwright'
+          - '@vouchington/postgres'
+          - '@vouchington/rate-limit'
+          - 'eslint-plugin-no-mistakes'
+          - 'no-mistakes'
+          - 'no-mistakes-darwin-arm64'
+          - 'no-mistakes-linux-arm64-gnu'
+          - 'no-mistakes-linux-x64-gnu'
+          - 'no-mistakes-win32-x64-msvc'
+          - 'valkyries'
+          - 'vouchington-tooling'
+      aws-sdk:
+        patterns: ['@aws-sdk/*', '@smithy/*']
+      react:
+        patterns: ['react', 'react-dom', '@types/react', '@types/react-dom']
+      react-security:
+        applies-to: security-updates
+        patterns: ['react', 'react-dom', '@types/react', '@types/react-dom']
+      playwright:
+        patterns: ['@playwright/*', 'playwright', 'playwright-core']
+      oxlint:
+        patterns: ['oxlint', 'oxlint-tsgolint', '@oxlint/*']
+      braintree:
+        patterns: ['braintree', 'braintree-web', '@types/braintree', '@types/braintree-web']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: daily }
+    open-pull-requests-limit: 5
+    cooldown: { default-days: 7 }
+    groups:
+      github-actions:
+        patterns: ['actions/*']
+      vouchington-tooling:
+        patterns: ['vouchington/vouchington-tooling/*']
+
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: daily }
+    open-pull-requests-limit: 5
+    cooldown: { default-days: 7 }
+
+  - package-ecosystem: opentofu
+    directory: /infra
+    schedule: { interval: daily }
+    open-pull-requests-limit: 5
+    cooldown: { default-days: 7 }

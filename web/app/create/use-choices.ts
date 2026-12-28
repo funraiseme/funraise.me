@@ -10,7 +10,7 @@ export function useChoices(page: Choices, charityOnly: boolean) {
   const [options, setOptions] = useState(page)
   const [loading, startTransition] = useTransition()
   const [failed, setFailed] = useState(false)
-  function more() {
+  function handleMore() {
     const cursor = options.nextCursor
     if (!cursor || loading) return
     setFailed(false)
@@ -23,5 +23,5 @@ export function useChoices(page: Choices, charityOnly: boolean) {
       }
     })
   }
-  return { options, more, loading, failed }
+  return { options, handleMore, loading, failed }
 }

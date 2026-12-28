@@ -1,0 +1,158 @@
+{
+  "$schema": "https://oxc.rs/schema/oxlintrc.json",
+  "extends": ["../.oxlintrc.json"],
+  "plugins": [
+    "react",
+    "nextjs",
+    "jsx-a11y",
+    "react-perf",
+    "promise",
+    "oxc",
+    "typescript",
+    "unicorn",
+    "import",
+    "node"
+  ],
+  "rules": {
+    "no-mistakes/playwright-no-absence-only-assertions": [
+      "error",
+      {
+        "registrationPackages": [
+          "@playwright/test",
+          "@vouchington/playwright",
+          "./helpers/test",
+          "../helpers/test"
+        ]
+      }
+    ],
+    "no-mistakes/playwright-no-meta-chord": [
+      "error",
+      {
+        "registrationPackages": [
+          "@playwright/test",
+          "@vouchington/playwright",
+          "./helpers/test",
+          "../helpers/test"
+        ]
+      }
+    ],
+    "no-mistakes/playwright-no-voided-locator": [
+      "error",
+      {
+        "registrationPackages": [
+          "@playwright/test",
+          "@vouchington/playwright",
+          "./helpers/test",
+          "../helpers/test"
+        ]
+      }
+    ],
+    "no-mistakes/playwright-test-timeout-cap": [
+      "error",
+      {
+        "max": 30000,
+        "banOverrides": true
+      }
+    ],
+    "no-mistakes/playwright-no-swallowed-visibility": "error",
+    "playwright/consistent-spacing-between-blocks": "error",
+    "playwright/expect-expect": [
+      "error",
+      {
+        "assertFunctionNames": [],
+        "assertFunctionPatterns": ["^assert"]
+      }
+    ],
+    "playwright/max-nested-describe": "error",
+    "playwright/missing-playwright-await": "error",
+    "playwright/no-commented-out-tests": "error",
+    "playwright/no-conditional-expect": "error",
+    "playwright/no-conditional-in-test": "error",
+    "playwright/no-duplicate-hooks": "error",
+    "playwright/no-duplicate-slow": "error",
+    "playwright/no-element-handle": "error",
+    "playwright/no-eval": "error",
+    "playwright/no-focused-test": "error",
+    "playwright/no-force-option": "error",
+    "playwright/no-get-by-title": "error",
+    "playwright/no-nested-step": "error",
+    "playwright/no-networkidle": "error",
+    "playwright/no-page-pause": "error",
+    "playwright/no-skipped-test": "error",
+    "playwright/no-standalone-expect": "error",
+    "playwright/no-unnecessary-assertions": "error",
+    "playwright/no-unsafe-references": "error",
+    "playwright/no-unused-locators": "error",
+    "playwright/no-useless-await": "error",
+    "playwright/no-useless-not": "error",
+    "playwright/no-wait-for-navigation": "error",
+    "playwright/no-wait-for-selector": "error",
+    "playwright/no-wait-for-timeout": "error",
+    "playwright/prefer-hooks-in-order": "error",
+    "playwright/prefer-hooks-on-top": "error",
+    "playwright/prefer-locator": "error",
+    "playwright/prefer-native-locators": "error",
+    "playwright/prefer-to-have-count": "error",
+    "playwright/prefer-to-have-length": "error",
+    "playwright/prefer-web-first-assertions": "error",
+    "playwright/valid-describe-callback": "error",
+    "playwright/valid-expect": "error",
+    "playwright/valid-expect-in-promise": "error",
+    "playwright/valid-test-tags": "error",
+    "playwright/no-action-timeout": "error",
+    "playwright/no-identical-title": "error",
+    "playwright/no-slowed-test": "error",
+    "playwright/no-test-return-statement": "error",
+    "playwright/require-to-pass-timeout": "error",
+    "playwright/require-to-throw-message": "error",
+    "playwright/prefer-comparison-matcher": "error",
+    "playwright/prefer-to-contain": "error",
+    "playwright/prefer-to-be": "error",
+    "playwright/prefer-equality-matcher": "error",
+    "playwright/no-export": "error",
+    "playwright/prefer-strict-equal": "error",
+    "playwright/no-template-literal-title": "error",
+    "playwright/no-magic-timeouts": "error",
+    "playwright/valid-title": "error"
+  },
+  "overrides": [
+    {
+      "files": ["**/*.spec.ts"],
+      "rules": {
+        "no-mistakes/restricted-api-usage": [
+          "error",
+          {
+            "targets": [
+              {
+                "callNamePattern": "^reload$",
+                "discardedResultOnly": true,
+                "message": "Use reloadPage(page) to wait for hydration."
+              },
+              {
+                "callNamePattern": "^goto$",
+                "discardedResultOnly": true,
+                "message": "Use navigateTo(page, url) to wait for hydration."
+              },
+              {
+                "source": "@playwright/test",
+                "importedNamePattern": "^(test|mergeTests|default)$",
+                "message": "Use playwright/helpers/test.ts for monitored tests. Direct type, config and expect imports remain available."
+              },
+              {
+                "source": "playwright/test",
+                "importedNamePattern": "^(test|mergeTests|default)$",
+                "message": "Use playwright/helpers/test.ts for monitored tests. Direct type, config and expect imports remain available."
+              },
+              {
+                "source": "@vouchington/playwright",
+                "importedNamePattern": "^(test|createBrowserTest|navigateTo)$",
+                "message": "Use the monitored test fixture and hydration helper under playwright/helpers."
+              }
+            ]
+          }
+        ],
+        "no-mistakes/no-object-mutation": "error"
+      }
+    }
+  ]
+}

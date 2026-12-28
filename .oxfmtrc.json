@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "ignorePatterns": [
+    ".no-mistakes/postgres-locks.json",
+    "backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json",
+    "web/tsconfig.json",
+    "web/next-env.d.ts",
+    "web/.next/**",
+    "test-results/**",
+    "dist/**"
+  ],
+  "arrowParens": "avoid",
+  "jsxSingleQuote": true,
+  "semi": false,
+  "singleAttributePerLine": true,
+  "singleQuote": true,
+  "trailingComma": "all"
+}

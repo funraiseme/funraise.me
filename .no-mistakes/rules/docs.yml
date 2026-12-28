@@ -1,0 +1,38 @@
+- rule: markdown-reachability
+  scope: repository
+  include: ['**/*.md']
+  options:
+    rootFilenames: [AGENTS.md]
+    indexFilenames: [README.md]
+    maxDepth: 3
+- rule: markdown-structure-budget
+  scope: repository
+  include: ['**/*.md']
+  options: { maxLines: 180, maxChars: 12000, maxTables: 1, maxMermaid: 1 }
+- rule: markdown-link-display-text
+  scope: repository
+  include: ['**/*.md']
+- rule: markdown-eval-tests
+  scope: repository
+  options: { include: ['**/*.test.mts'] }
+- rule: markdown-mermaid-validation
+  scope: repository
+  include: ['**/*.md']
+- rule: markdown-child-links
+  scope: repository
+  options:
+    groups:
+      - parents: [README.md]
+        children: [VERIFICATION.md, infra/README.md]
+      - parents: [infra/README.md]
+        children: [infra/PAYMENTS.md]
+- rule: agents-md-max-size
+  scope: repository
+  options: { maxLines: 180, maxChars: 3000, advisoryCharsRemaining: 250 }
+- rule: doc-consistency
+  scope: repository
+  options:
+    requiredFiles: [AGENTS.md, README.md, VERIFICATION.md, infra/README.md, infra/PAYMENTS.md]
+    requiredSubstrings:
+      - { file: VERIFICATION.md, substring: 'bun run check' }
+      - { file: VERIFICATION.md, substring: 'bun run coverage' }

@@ -1,5 +1,6 @@
 'use client'
 
+import { TextButton } from '../components/text-button'
 import { ApiError } from '@vouchington/api-client'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -43,7 +44,11 @@ export function PledgeForm({ id, locale, petition, preview, guest, needsCard }: 
     const data = new FormData(event.currentTarget)
     const charityId = data.get('charity')
     const usdCents = parseCents(data.get('amount'))
-    if (!usdCents || typeof charityId !== 'string' || !available.some(item => item.id === charityId)) {
+    if (
+      !usdCents ||
+      typeof charityId !== 'string' ||
+      !available.some(item => item.id === charityId)
+    ) {
       setResult('failed')
       return
     }
@@ -51,8 +56,8 @@ export function PledgeForm({ id, locale, petition, preview, guest, needsCard }: 
       try {
         await submitPledge(id, charityId, usdCents, guest)
         setResult('saved')
-      } catch (error) {
-        setResult(error instanceof ApiError && [409, 422].includes(error.status) ? 'failed' : 'unknown')
+      } catch (err) {
+        setResult(err instanceof ApiError && [409, 422].includes(err.status) ? 'failed' : 'unknown')
       }
       startTransition(() => router.refresh())
     })
@@ -60,39 +65,79 @@ export function PledgeForm({ id, locale, petition, preview, guest, needsCard }: 
 
   return (
     <form onSubmit={confirmPledge}>
-      <p><strong>{money(petition.pledgedCents)}</strong> {text.pledged}</p>
-      <Deadline es={locale === 'es'} expiresAt={petition.expiresAt} expired={petition.expired} completed={petition.completed} />
-      <fieldset disabled={pending || closed} key={available.length}>
+      <p>
+        <strong>{money(petition.pledgedCents)}</strong> {text.pledged}
+      </p>
+      <Deadline
+        es={locale === 'es'}
+        expiresAt={petition.expiresAt}
+        expired={petition.expired}
+        completed={petition.completed}
+      />
+      <fieldset
+        disabled={pending || closed}
+        key={available.length}
+      >
         <legend>{closed ? labels.charity : text.choose}</legend>
         {petition.charities.map(charity => (
-          <label className="beneficiary" key={charity.id}>
-            <input type="radio" data-pw="beneficiary" name="charity" value={charity.id}
-              disabled={charity.ownCents !== null} required
-              defaultChecked={petition.charities.length === 1 && charity.ownCents === null} />
+          <label
+            className='beneficiary'
+            key={charity.id}
+          >
+            <input
+              type='radio'
+              data-pw='beneficiary'
+              name='charity'
+              value={charity.id}
+              disabled={charity.ownCents !== null}
+              required
+              defaultChecked={petition.charities.length === 1 && charity.ownCents === null}
+            />
             <b>{charity.name}</b>
             <span>{money(charity.pledgedCents)}</span>
-            {charity.ownCents !== null && <small>{preview ? text.yourPledge : labels.own} · {money(charity.ownCents)}</small>}
+            {charity.ownCents !== null && (
+              <small>
+                {preview ? text.yourPledge : labels.own} · {money(charity.ownCents)}
+              </small>
+            )}
           </label>
         ))}
         {!closed && available.length > 0 && (
           <>
-            <label className="amount">{text.amount}
-              <input data-pw="pledge-amount" name="amount" required inputMode="decimal" placeholder="25.00"
-                pattern="[0-9]+([.,][0-9]{1,2})?" />
+            <label className='amount'>
+              {text.amount}
+              <input
+                data-pw='pledge-amount'
+                name='amount'
+                required
+                inputMode='decimal'
+                placeholder='25.00'
+                pattern='[0-9]+([.,][0-9]{1,2})?'
+              />
             </label>
-            <button data-pw="pledge-confirm" type="submit">{pending ? text.sending : preview ? text.submit : labels.confirm}</button>
+            <TextButton
+              data-pw='pledge-confirm'
+              type='submit'
+              label={pending ? text.sending : preview ? text.submit : labels.confirm}
+            />
             <small>{preview ? text.previewOnly : labels.charge}</small>
             {!guest && <small>{labels.cancelPolicy}</small>}
           </>
         )}
       </fieldset>
-      {petition.completed && <p className="eyebrow">{labels.complete}</p>}
-      {!petition.completed && !petition.expired && needsCard && <Link className="button" data-pw="card-setup" href={href('/account', locale)}>
-        {guest ? labels.signedOut : labels.addCard}
-      </Link>}
+      {petition.completed && <p className='eyebrow'>{labels.complete}</p>}
+      {!petition.completed && !petition.expired && needsCard && (
+        <Link
+          className='button'
+          data-pw='card-setup'
+          href={href('/account', locale)}
+        >
+          {guest ? labels.signedOut : labels.addCard}
+        </Link>
+      )}
       <output>{!pending && result === 'saved' && text.saved}</output>
-      {!pending && result === 'failed' && <p role="alert">{text.failed}</p>}
-      {!pending && result === 'unknown' && <p role="alert">{text.unknown}</p>}
+      {!pending && result === 'failed' && <p role='alert'>{text.failed}</p>}
+      {!pending && result === 'unknown' && <p role='alert'>{text.unknown}</p>}
     </form>
   )
 }

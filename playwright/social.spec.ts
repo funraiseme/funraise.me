@@ -1,6 +1,8 @@
-import { expect, test, type Page } from '@playwright/test'
+import { navigateTo, reloadPage } from './helpers/hydration'
+import { test } from './helpers/test'
+import { expect, type Page } from '@playwright/test'
 
-async function signIn(page: Page, name: string, email = crypto.randomUUID() + '@example.test') {
+async function signIn(page: Page, name: string, email = `${crypto.randomUUID()}@example.test`) {
   const challenge = await page.request.post('/api/v1/auth/challenges', {
     data: { name, email, locale: 'en' },
   })
@@ -12,10 +14,12 @@ async function signIn(page: Page, name: string, email = crypto.randomUUID() + '@
   expect(login.ok()).toBe(true)
 }
 
-test('signed-out readers can browse topics and see how to join the conversation', async ({ page }) => {
+test('signed-out readers can browse topics and see how to join the conversation', async ({
+  page,
+}) => {
   const privateHistory = await page.request.get('/api/v1/me/pledges')
   expect(privateHistory.status()).toBe(401)
-  await page.goto('/topics')
+  await navigateTo(page, '/topics')
   await expect(page.getByTestId('all-topics')).toHaveAttribute('aria-current', 'page')
   await page.getByTestId('topic-filter').filter({ hasText: 'Charity' }).click()
   await expect(page).toHaveURL('/topics?type=charity')
@@ -28,17 +32,22 @@ test('signed-out readers can browse topics and see how to join the conversation'
   await page.getByTestId('home').click()
   await expect(page).toHaveURL('/')
   await page.getByTestId('discussions').click()
-  await page.getByRole('article', { name: /repair program/ }).getByTestId('read-post').click()
+  await page
+    .getByRole('article', { name: /repair program/ })
+    .getByTestId('read-post')
+    .click()
   await expect(page).toHaveURL(/\/posts\/[a-f0-9-]+$/)
   await expect(page.getByTestId('sign-in')).toHaveAttribute('href', '/account')
 })
 
-test('a supporter publishes a petition and another user follows their pledge activity', async ({ page }) => {
+test('a supporter publishes a petition and another user follows their pledge activity', async ({
+  page,
+}) => {
   const name = `Taylor ${crypto.randomUUID()}`
   const title = `Open the trails ${crypto.randomUUID()}`
-  const email = crypto.randomUUID() + '@example.test'
+  const email = `${crypto.randomUUID()}@example.test`
   await signIn(page, name, email)
-  await page.goto('/create')
+  await navigateTo(page, '/create')
   await expect(page.getByTestId('suggest-link')).toHaveAttribute('href', '/topics')
   await page.getByTestId('post-type').selectOption('petition')
   await page.getByTestId('post-target').selectOption({ label: 'Evergreen Trails' })
@@ -52,18 +61,22 @@ test('a supporter publishes a petition and another user follows their pledge act
   await page.getByTestId('post-body').fill('The city publishes a year-round trail schedule.')
   await page.getByRole('checkbox', { name: 'Evergreen Trails' }).check()
   await page.getByRole('checkbox', { name: 'Repair Together' }).check()
-  await expect(page.getByTestId('post-charity').and(page.getByRole('checkbox', { checked: true }))).toHaveCount(2)
+  await expect(
+    page.getByTestId('post-charity').and(page.getByRole('checkbox', { checked: true })),
+  ).toHaveCount(2)
   await expect(page.getByTestId('more-charities')).toHaveCount(0)
-  await page.getByTestId('publish').click()
+  await page.getByTestId('submit').click()
   await expect(page).toHaveURL(/\/posts\/[a-f0-9-]+$/)
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
   const deadlineLabel = page.getByText(/Approval deadline/)
   await expect(deadlineLabel).toContainText('UTC')
-  await expect(deadlineLabel).toHaveAttribute('datetime', deadline + ':00.000Z')
+  await expect(deadlineLabel).toHaveAttribute('datetime', `${deadline}:00.000Z`)
   await expect(page.getByTestId('card-setup')).toHaveAttribute('href', '/account')
-  const card = await page.request.post('/api/v1/payments/cards', { data: { nonce: 'fake-valid-nonce' } })
+  const card = await page.request.post('/api/v1/payments/cards', {
+    data: { nonce: 'fake-valid-nonce' },
+  })
   expect(card.ok()).toBe(true)
-  await page.reload()
+  await reloadPage(page)
   await page.getByRole('radio', { name: /Repair Together/ }).check()
   await page.getByTestId('pledge-amount').fill('6.72')
   await page.getByTestId('pledge-confirm').click()
@@ -77,8 +90,8 @@ test('a supporter publishes a petition and another user follows their pledge act
   await expect(page).toHaveURL(/\/accounting\?id=/)
   await signIn(page, 'New reader')
   const history = await page.request.get('/api/v1/me/pledges')
-  expect(await history.json()).toEqual({ pledges: [], hasNextPage: false, nextCursor: null })
-  await page.goto('/people')
+  expect(await history.json()).toStrictEqual({ pledges: [], hasNextPage: false, nextCursor: null })
+  await navigateTo(page, '/people')
   const author = page.getByText(name, { exact: true })
   const follow = page.getByTestId('follow').filter({ visible: true })
   await expect(author).toBeVisible()
@@ -109,22 +122,24 @@ test('a supporter publishes a petition and another user follows their pledge act
   await page.getByTestId('people').click()
   await expect(page).toHaveURL('/people')
   await signIn(page, name, email)
-  await page.goto('/')
+  await navigateTo(page, '/')
   await page.getByTestId('inbox').click()
   await expect(page).toHaveURL('/notifications')
   await expect(page.getByText('New reader followed you.')).toBeVisible()
   const notification = page.getByRole('article').filter({ hasText: title })
   await notification.getByTestId('mark-read').click()
   await expect(notification.getByTestId('mark-read')).toHaveCount(0)
-  await page.reload()
+  await reloadPage(page)
   await expect(page.getByTestId('mark-read')).toHaveCount(1)
   await page.getByTestId('notification-post').click()
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
 })
 
-test('private people cannot be reviewed while eligible brands accept reviews and discussions', async ({ page }) => {
+test('private people cannot be reviewed while eligible brands accept reviews and discussions', async ({
+  page,
+}) => {
   await signIn(page, 'Reviewer')
-  await page.goto('/topics')
+  await navigateTo(page, '/topics')
   await page.getByTestId('topic-suggest').click()
   await page.getByTestId('topic-type').selectOption('person')
   const person = `Sam ${crypto.randomUUID()}`
@@ -135,11 +150,11 @@ test('private people cannot be reviewed while eligible brands accept reviews and
   await expect(page.getByTestId('review-on-topic')).toHaveCount(0)
   await page.getByTestId('create-on-topic').click()
   await page.getByTestId('post-type').selectOption('review')
-  await expect(page.getByTestId('publish')).toBeDisabled()
+  await expect(page.getByTestId('submit')).toBeDisabled()
   await page.getByTestId('post-type').selectOption('discussion')
   await page.getByTestId('post-name').fill('Where should we begin?')
   await page.getByTestId('post-body').fill('What would help the most?')
-  await page.getByTestId('publish').click()
+  await page.getByTestId('submit').click()
   await expect(page.getByRole('heading', { name: 'Where should we begin?' })).toBeVisible()
   await expect(page.getByTestId('post-topic')).toHaveText(person)
   await page.getByTestId('topics').click()
@@ -152,14 +167,16 @@ test('private people cannot be reviewed while eligible brands accept reviews and
   await page.getByTestId('rating').selectOption('4')
   await page.getByTestId('post-name').fill('Useful weekend hours')
   await page.getByTestId('post-body').fill('The Saturday program has improved.')
-  await page.getByTestId('publish').click()
+  await page.getByTestId('submit').click()
   await expect(page.getByText('4 / 5')).toBeVisible()
   await page.getByTestId('image-open').click()
   const cover = await page.getByRole('heading', { name: 'Useful weekend hours' }).screenshot()
-  await page.getByTestId('image-upload').setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: cover })
+  await page
+    .getByTestId('image-upload')
+    .setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: cover })
   await page.getByTestId('image-submit').click()
   await expect(page.getByTestId('post-image')).toBeVisible()
-  await page.reload()
+  await reloadPage(page)
   await expect(page.getByTestId('post-image')).toBeVisible()
   await expect(page.getByTestId('image-open')).toHaveText('Replace cover image')
   await page.getByTestId('post-topic').click()
@@ -172,9 +189,11 @@ test('private people cannot be reviewed while eligible brands accept reviews and
 
 test('members can keep or cancel a single pledge before staff confirmation', async ({ page }) => {
   await signIn(page, 'Trail supporter')
-  const card = await page.request.post('/api/v1/payments/cards', { data: { nonce: 'fake-valid-nonce' } })
+  const card = await page.request.post('/api/v1/payments/cards', {
+    data: { nonce: 'fake-valid-nonce' },
+  })
   expect(card.ok()).toBe(true)
-  await page.goto('/')
+  await navigateTo(page, '/')
   const petition = page.getByRole('article', { name: /Pine & Peak/ })
   await expect(petition.getByText(/until staff confirm completion/)).toBeVisible()
   await petition.getByRole('radio', { name: /Evergreen Trails/ }).check()
@@ -195,7 +214,7 @@ test('members can keep or cancel a single pledge before staff confirmation', asy
   await entry.getByTestId('cancel-pledge').click()
   await entry.getByTestId('confirm-cancel').click()
   await expect(entry).toHaveCount(0)
-  await page.reload()
+  await reloadPage(page)
   await expect(page.getByTestId('my-petition')).toHaveCount(1)
   await expect(page.getByRole('article')).toContainText('Repair Together')
   await expect(page.getByRole('article')).toContainText('$12.09')

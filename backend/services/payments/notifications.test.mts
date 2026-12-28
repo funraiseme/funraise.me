@@ -3,18 +3,27 @@ import { paymentMessage } from './notifications.mts'
 
 test('result notices localize exact amounts and identify simulated payments', () => {
   const row = {
-    address: 'example@example.test', charge_id: 'reference', attempts: 1,
-    charity: 'Water\r\nProject', created_at: new Date('2026-12-27T00:00:00Z'), usd_cents: '9007199254740993',
+    address: 'example@example.test',
+    charge_id: 'reference',
+    attempts: 1,
+    charity: 'Water\r\nProject',
+    created_at: new Date('2026-12-27T00:00:00Z'),
+    usd_minor_units: '9007199254740993',
   }
   const receipt = paymentMessage({ ...row, state: 'settled', locale: 'en' })
   expect(receipt.subject).toBe('Sandbox payment receipt')
   expect(receipt.text).toContain('90,071,992,547,409.93 USD for Water Project')
   expect(receipt.text).toContain('December 27, 2026')
   expect(receipt.text).toContain('not a tax receipt')
-  const declined = paymentMessage({ ...row, state: 'declined', locale: 'en', usd_cents: '3' })
+  const declined = paymentMessage({ ...row, state: 'declined', locale: 'en', usd_minor_units: '3' })
   expect(declined.subject).toBe('Sandbox payment declined')
   expect(declined.text).toContain('0.03 USD for Water Project did not go through')
-  const declinedSpanish = paymentMessage({ ...row, state: 'declined', locale: 'es', usd_cents: '3' })
+  const declinedSpanish = paymentMessage({
+    ...row,
+    state: 'declined',
+    locale: 'es',
+    usd_minor_units: '3',
+  })
   expect(declinedSpanish.text).toContain('No se completó el pago de prueba de 0,03 USD')
   expect(declinedSpanish.text).toContain('no es un recibo fiscal')
 })
