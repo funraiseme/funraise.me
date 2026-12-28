@@ -1,6 +1,6 @@
 {
   "entry": [
-    "api/main.mts",
+    "backend/entrypoints/*/index.mts",
     "cloudflare-worker/index.ts",
     "dev/*.mts",
     "backend/**/*.test.mts",
@@ -9,7 +9,7 @@
     "cloudflare-worker/**/*.test.ts"
   ],
   "project": [
-    "{web/app,api,cloudflare-worker,backend,playwright,dev}/**/*.{ts,tsx,mts}"
+    "{web/app,web/lib,cloudflare-worker,backend,playwright,dev}/**/*.{ts,tsx,mts}"
   ],
   "ignoreBinaries": [
     "lychee"

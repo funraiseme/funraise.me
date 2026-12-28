@@ -4,9 +4,7 @@ web:
 backend:
   type: server
   root: backend
-api:
-  type: server
-  root: api
+  routes: [api/**]
 cloudflare-worker:
   type: cloudflare-workers
   root: cloudflare-worker

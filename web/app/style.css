@@ -26,3 +26,20 @@ summary {font-size:15px}
 .note {margin:30px 0 48px}
 blockquote {margin:0;border-left:3px solid #dc512d;padding-left:16px}
 @media(max-width:680px){section{grid-template-columns:1fr}nav{gap:14px;font-size:15px}header{gap:10px}.brand{font-size:20px}small{font-size:12px}h1{margin-top:38px}}
+form {margin:0 0 20px}
+fieldset {border:none;min-width:0;padding:0;margin:0}
+legend,.amount {font-weight:600;font-size:14px;padding:0}
+.beneficiary {display:grid;align-items:center;grid-template-columns:auto 1fr auto;gap:0 10px;margin-top:8px;padding:11px 12px;cursor:pointer;border:1px solid #d9ded4;border-radius:10px}
+.beneficiary input {margin:0;accent-color:#185747;width:17px;height:17px}
+.beneficiary b {font-size:15px}
+.beneficiary:has(:checked) {background:#eef6ee;border-color:#185747}
+.beneficiary:has(:disabled) {cursor:default}
+.beneficiary small {grid-column:2/-1;text-align:left;color:#185747}
+.amount {display:flex;align-items:center;justify-content:space-between;gap:10px;margin:15px 0}
+.amount input {width:40%;padding:9px;border:1px solid #abbfb6;border-radius:8px;font:16px system-ui;text-align:right;color:inherit}
+button {width:100%;background:#185747;color:white;font:600 16px system-ui;border:none;border-radius:9px;padding:13px;cursor:pointer}
+button:hover {background:#113d32}
+button:disabled {opacity:.7}
+fieldset>small {display:block;text-align:center;margin-top:7px}
+output:not(:empty) {display:block;margin-top:12px;color:#185747}
+[role=alert] {color:#9f381e}

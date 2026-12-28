@@ -8,7 +8,7 @@ test('edge keeps API path and query on its fixed origin and blocks caching', asy
     headers: { 'x-forwarded-host': 'external.example' },
   })
   const result = await forward(request, env, upstream => {
-    expect(upstream.url).toBe('https://api.example//external.example/path?q=a')
+    expect(upstream.url).toBe('https://api.example/api//external.example/path?q=a')
     expect(upstream.headers.has('x-forwarded-host')).toBe(false)
     expect(upstream.redirect).toBe('manual')
     return Promise.resolve(new Response('ok'))

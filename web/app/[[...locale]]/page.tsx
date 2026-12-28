@@ -1,3 +1,5 @@
+import { readPetition } from '../../lib/api/server/petitions'
+import { PledgeForm } from '../pledge-form'
 import Link from 'next/link'
 import { copy, language, type Route } from '../copy'
 import { Landscape } from '../landscape'
@@ -8,7 +10,7 @@ type Page = Route & { searchParams: Promise<{ view?: string }> }
 
 async function view({ params, searchParams }: Page) {
   const locale = language(await params)
-  return { locale, text: copy[locale], discussing: (await searchParams).view === 'discussions' }
+  return { locale, text: copy[locale], discussing: (await searchParams).view === 'discussions' } as const
 }
 
 export async function generateMetadata(props: Page) {
@@ -20,11 +22,10 @@ export default async function Page(props: Page) {
   const { locale, text, discussing } = await view(props)
   const path = locale === 'es' ? '/es' : '/'
   const alternate = locale === 'es' ? '/' : '/es'
-  const dollars = new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
-  const examples = [
-    { title: text.repair, proof: text.proofRepair, amount: 4820, charity: 'Evergreen Trails', coast: false },
-    { title: text.coast, proof: text.proofCoast, amount: 3190, charity: 'The Blue Bay Fund', coast: true },
-  ]
+  const examples = discussing ? [] : await Promise.all([
+    { id: 'repair', title: text.repair, proof: text.proofRepair },
+    { id: 'coast', title: text.coast, proof: text.proofCoast },
+  ].map(async ({ id, title, proof }) => ({ id, title, proof, petition: await readPetition(id) })))
   return (
     <>
       <h1>{text.title}</h1>
@@ -42,12 +43,11 @@ export default async function Page(props: Page) {
       ) : (
         <section aria-label={text.petitions}>
           {examples.map(item => (
-            <article key={item.charity} aria-label={item.charity}>
-              <Landscape coast={item.coast} />
+            <article key={item.id} aria-label={item.title}>
+              <Landscape coast={item.id === 'coast'} />
               <div className="content">
-                <span>{text.benefit} <b>{item.charity}</b></span>
                 <h2>{item.title}</h2>
-                <p><strong>{dollars.format(item.amount)}</strong> {text.pledged}</p>
+                <PledgeForm id={item.id} petition={item.petition} locale={locale} />
                 <details>
                   <summary data-pw="proof-details">{text.details}</summary>
                   <p>{item.proof}</p>

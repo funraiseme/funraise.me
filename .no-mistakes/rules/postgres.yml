@@ -1,0 +1,27 @@
+- rule: postgres-relational-storage
+  scope: repository
+  severity: error
+  options:
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    checkSharedPrimaryKeys: true
+    checkCompositePrimaryKeys: true
+    checkGeneratedCompositePrimaryKeys: true
+    compositePrimaryKeys:
+      - object: column:saved_cards.card_id
+        reason: The card owns this UUIDv7. Its key includes owner_id to prevent cross-account pledges.
+- rule: postgres-polymorphic-target
+  scope: repository
+  severity: error
+  options:
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+- rule: postgres-lock-reason
+  scope: repository
+  severity: error
+  include: ['backend/services/**/*.mts']
+  exclude: ['**/*.test.*']
+  options:
+    importSpecifier: '../../data-stores/psql/index.mts'
+    executorFactoryNames: [beginTransaction]
+    executorTypeNames: [TransactionQuery, QueryExecutor, PoolClient, QueryOptions]
+    extraExecutorNames: [readPool, writePool, psql]
+    maxUnmarked: 0

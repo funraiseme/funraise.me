@@ -1,8 +1,9 @@
 # Conditional charity petitions
 
 A supporter signs a petition by promising a donation if the target performs a specific action.
-Each petition names one charity. Two petitions can request the same action for different charities.
-Supporters choose which charity to back when they pledge.
+Each petition offers one or more charities. Supporters pick one beneficiary for each pledge.
+They can pledge separately to another charity on the same petition. Every pledge on that
+petition shares the same fulfillment condition.
 
 The English and Spanish preview uses sample data. It does not collect real pledges or process payments.
 
@@ -57,33 +58,51 @@ here and contribute reusable runtime components to Vouchington Platform.
 
 ### Local preview
 
-Install Bun 1.5, Node.js 24 for CLI dependencies, and Lychee. From the repository root, run
-`bun install --frozen-lockfile`, then `bun run build:web` and `bun run start:web`.
-The preview listens on port 3100.
+Use Bun 1.5, Node.js 24 for CLI dependencies, PostgreSQL 18 and Valkey. Start both data
+services first. The following commands use an isolated development database and local
+Valkey. Keep the connection settings in the shells that run the API and tests.
 
-Run `bun run build:api` and launch `./dist/api` for the API on port 3200. The API uses
-Bun's experimental ahead-of-time compiler. Next.js uses its own production build.
-The Worker bundle from `bun run build:worker` routes requests under `/api/` to
-`API_ORIGIN` and other requests to `WEB_ORIGIN`. Both must be HTTPS origins.
+```sh
+bun install --frozen-lockfile
+createdb voucha-tmp-funraise
+export DATABASE_URL=postgres://localhost/voucha-tmp-funraise
+export VALKEY_URL=redis://127.0.0.1:6379
+bun run db:migrate
+bun run build:api
+bun run build:web
+bun run start:preview-api
+```
 
-### Accounting and permissions
+In another terminal, run `bun run start:web` and open port 3100 on localhost.
+The API runs separately on port 3200. The local Next.js rewrite and Cloudflare Worker
+forward the complete `/api/v1` path. Server rendering uses the shared ServerRequest
+client. Browser mutations use ClientRequest directly. Server actions are prohibited.
 
-The API defaults to an empty in-memory SQLite database. Set `DATABASE_PATH` to retain
-local data. This store is for development and cannot coordinate multiple Fargate tasks.
-The preview does not connect to it. The API only exposes health and public pledge totals.
+### Storage and accounting
 
-- `GET /accounting` reports card pledges in USD cents as a decimal string.
-- `GET /accounting/:id` reports pledged cents and the charity for one petition.
+The migration runner uses `@vouchington/postgres` to apply ordered SQL files under
+`backend/data-stores/psql/migrations` and refresh the separate `views` directory.
+After schema changes, run `bun run db:catalog` against the migrated database.
+CI compares the resulting no-mistakes catalog with the committed snapshot.
 
-The store accepts only an existing card reference belonging to the supporter.
-Pledge totals represent promises. If the petition never succeeds, the card is never
-charged. The localized confirmation email explains this condition. Card references
-in tests are synthetic. The preview has no card processor connection.
+Publish a petition post and its `petition_charities` rows in one transaction.
+The deferred reference to the first charity ensures at least one beneficiary at commit.
+Every pledge references both the petition and charity. One supporter can pledge once per
+pair. Completion and pledge creation lock the same post to prevent late pledges.
+
+- `GET /api/v1/accounting` reports the global amount pledged in USD cents as a decimal string.
+- `GET /api/v1/accounting/:id` reports the petition total and each eligible charity’s subtotal,
+  including charities without pledges. Public results omit supporter and card identifiers.
+
+Only the local preview enables synthetic accounts and cards. It requires a disposable
+database whose name begins with `voucha-tmp-` and listens on loopback. Valkey holds
+the session for 24 hours. The pledges remain in PostgreSQL after the session expires.
+Use a dedicated preview database and Valkey instance. There is no live card processing.
 
 Only administrators can approve completion by default. An administrator may grant
 staff or moderators this permission in the store. Administrators alone can request
 collection. The transaction records an outbox entry. No worker charges cards.
-The role checks require a trusted actor ID, so there are no public mutation routes.
+The preview API exposes no staff actions.
 Authentication, admin screens, email delivery, payment processing, payouts, GlideMQ
 dispatch and cloud deployment are outside this preview.
 
@@ -94,5 +113,5 @@ dependency-cruiser, jscpd and Knip. Run `bun run coverage` for the backend and W
 and `bun run links` for local Markdown links. CI uses Vouchington's Lychee workflow
 for both internal links and external link warnings.
 
-Build the API and web preview, then run `bunx --no-install playwright install chromium`
+Build the API and web preview. Stop both servers before testing, then run `bunx --no-install playwright install chromium`
 and `bun run e2e`. Playwright starts both servers. Leave ports 3100 and 3200 available.

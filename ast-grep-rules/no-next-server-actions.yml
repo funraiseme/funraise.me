@@ -1,0 +1,20 @@
+id: no-next-server-actions
+language: Tsx
+severity: error
+message: Send mutations through the separate API service with the shared client.
+files: ['web/**/*.tsx', 'web/**/*.ts', 'web/**/*.mts']
+rule:
+  kind: expression_statement
+  has:
+    kind: string
+    regex: ^['"]use server['"]$
+examples:
+  - file: web/app/page.tsx
+    code: "'use server'; export async function save() {}"
+    isValid: false
+  - file: web/app/page.tsx
+    code: 'async function save() { "use server"; }'
+    isValid: false
+  - file: web/app/page.tsx
+    code: "'use client'; export function Save() {}"
+    isValid: true

@@ -14,7 +14,7 @@ export async function forward(request: Request, env: Origins, send: (request: Re
   const api = url.pathname === '/api' || url.pathname.startsWith('/api/')
   const origin = new URL(api ? env.API_ORIGIN : env.WEB_ORIGIN)
   if (origin.protocol !== 'https:') return new Response(null, { status: 503 })
-  origin.pathname = api ? url.pathname.slice(4) || '/' : url.pathname
+  origin.pathname = url.pathname
   origin.search = url.search
   const upstream = new Request(origin, request)
   upstream.headers.delete('x-forwarded-host')

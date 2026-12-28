@@ -1,7 +1,8 @@
 {
   "compilerOptions": {
     "target": "ES2024",
-    "module": "NodeNext",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
     "strict": true,
     "noEmit": true,
     "types": [
@@ -15,7 +16,6 @@
   "include": [
     "dev/**/*.mts",
     "backend/**/*",
-    "api/**/*.mts",
     "cloudflare-worker/**/*.ts",
     "playwright.config.ts",
     "playwright/**/*.ts"

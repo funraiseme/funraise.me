@@ -16,7 +16,22 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18@sha256:4ef4dbc939d61acea57712655ddb4b4ab27419c913f94cca0cd57cb3ea3c2280
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: voucha-tmp-funraise-ci
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+      valkey:
+        image: valkey/valkey:9.2.0@sha256:1c2b25b09f354c66fe994733acdf12fcfd4bdf6f3bd92b88a93a70378d884056
+        ports: ['6379:6379']
+        options: --health-cmd "valkey-cli ping" --health-interval 5s --health-timeout 5s --health-retries 20
     env:
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/voucha-tmp-funraise-ci
+      VALKEY_URL: redis://127.0.0.1:6379
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -31,6 +46,11 @@ jobs:
           bun-version: '1.5.0'
       - run: bun install --frozen-lockfile
       - run: bun run check
+      - run: bun run db:migrate
+      - name: Verify migration replay
+        run: bun run db:migrate
+      - run: bun run db:catalog
+      - run: git diff --exit-code -- backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
       - run: bun run coverage
       - run: bun run build:api
       - run: bun run build:worker
