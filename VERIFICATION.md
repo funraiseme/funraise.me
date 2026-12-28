@@ -26,9 +26,25 @@ for both internal links and external link warnings.
 Build the API, worker and web preview. Stop all three processes before testing, then run `bunx --no-install playwright install chromium`
 and `bun run e2e`. Playwright starts all three processes. Leave ports 3100 and 3200 available.
 
+## Container verification
+
+CI builds the four Fargate targets on Linux ARM64. To reproduce the smoke test,
+use the build commands and pinned PostgreSQL and Valkey image variables from the
+`containers` job in [CI](.github/workflows/ci.yml), then run
+`ci/smoke-images.sh funraise-ci`. The services share an isolated loopback network.
+The test runs migrations, waits for worker and API readiness, renders the preview
+and checks the two beneficiaries through the Next.js API rewrite.
+
 ## How the checks map to Vouchington
 
 The reference is Vouchington main at `45dcfb94f543a0dbadf92366e6b5e09b7956cac6`.
+Run `bun run standards` to check the [rule inventory](static-code-analysis/vouchington.yml).
+It tracks 131 shared rule IDs and explains the other 25. Run
+`bun run standards ../vouchington` with a reference checkout to detect changes
+to the inventory upstream. These checks compare IDs. Review rule options, scope
+and actual findings separately when updating the reference. The tool versions in
+`.mise.toml` are checked against the build and workflow pins.
+
 This repository has one Bun manifest and two compiler projects. The web and Playwright
 directories extend the root Oxlint configuration. TypeScript checks both projects, and
 No Mistakes verifies that the compiler commands actually run in CI. Use Node 24, Bun
@@ -59,6 +75,16 @@ changed paths for the local command inventory.
 
 Rules specific to pnpm workspaces, Vitest projects, Storybook, native clients and
 Vouchington-only services are outside this repository's current build.
+
+## SQL advisory review
+
+The current scan leaves 18 advisories visible. Six concern procedural migration
+blocks for enum creation and a deferred foreign key. Those blocks contain no
+transformed UUID predicates. Twelve involve transaction helpers or locks across
+tables. Petition writes share the parent post lock, and payment imports and refunds
+lock the charge before writing entries. Publishing passes the transaction to the
+petition creator. Review these paths when changing transaction boundaries. Removing
+a parent lock can allow competing writes to different child rows.
 
 ## Queue checks
 

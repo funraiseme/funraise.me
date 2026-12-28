@@ -1,0 +1,7 @@
+[tools]
+bun = "1.5.0"
+actionlint = "1.7.12"
+shellcheck = "0.11.0"
+zizmor = "1.26.1"
+"aqua:lycheeverse/lychee" = "0.24.2"
+"aqua:gitleaks/gitleaks" = "8.30.1"

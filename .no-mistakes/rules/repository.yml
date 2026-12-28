@@ -171,3 +171,37 @@
         requiredFiles: [index.mts]
       - root: backend/api/v1
         requiredFiles: [index.mts]
+- rule: strict-package-layout
+  scope: repository
+  options:
+    testFilePatterns:
+      - '*.test.mts'
+      - '*.spec.mts'
+      - '*.generated.test.mts'
+    testDirName: __tests__
+    packages:
+      - root: backend/queues
+        sourceExtension: .mts
+        allowedRootFiles:
+          - package.json
+          - config.mts
+          - maintenance-config.mts
+          - queue-names.mts
+          - types.mts
+          - queues.mts
+          - enqueues.mts
+        allowedSubdirs:
+          - enqueues
+          - payload
+      - root: backend/workers
+        sourceExtension: .mts
+        allowedRootFiles:
+          - package.json
+          - types.mts
+          - workers.mts
+          - processors.mts
+          - work-limits.mts
+          - test-support.mts
+        allowedSubdirs:
+          - workers
+          - processors

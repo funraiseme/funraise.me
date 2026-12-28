@@ -39,6 +39,10 @@ commands:
     command: [bun, run, links]
     fileArgs: none
     always: true
+  - name: standards
+    command: [bun, run, standards]
+    fileArgs: none
+    always: true
   - name: formatting
     command: [bun, run, format]
     fileArgs: none
@@ -51,3 +55,11 @@ commands:
     command: [bun, dev/verify-supply-chain.mts]
     fileArgs: none
     always: true
+  - name: actionlint
+    command: [actionlint]
+    fileArgs: none
+    include: &workflowFiles ['.github/workflows/**', .github/dependabot.yml, .mise.toml]
+  - name: zizmor
+    command: [zizmor, --offline, --min-severity, high, --min-confidence, high, .]
+    fileArgs: none
+    include: *workflowFiles

@@ -1,0 +1,203 @@
+revision: 45dcfb94f543a0dbadf92366e6b5e09b7956cac6
+differences:
+  - reason: Bun checks cooldown and bans overrides in dev/verify-supply-chain.mts.
+    rules: [pnpm-overrides-ban, pnpm-release-age-policy]
+  - reason: Dependency Cruiser checks runtime dependencies for the single root manifest.
+    rules: [production-dependency-declarations]
+  - reason: There are no workspace manifests. Dependency Cruiser checks module cycles.
+    rules:
+      [
+        forbidden-workspace-closure,
+        package-json-nested-workspace-coverage,
+        package-json-workspace-coverage,
+        workspace-package-cycles,
+      ]
+  - reason: Bun discovers the backend and edge tests. dev/check-coverage.mts checks LCOV for unloaded files. The Vitest project and mock selectors do not run here.
+    rules:
+      [
+        github-actions-vitest-project-selection,
+        test-no-unmocked-dynamic-imports,
+        vitest-ci-path-coverage,
+        vitest-default-excludes,
+        vitest-project-mapping,
+        vitest-project-policy,
+        vitest-test-correspondence,
+      ]
+  - reason: No native contract coverage producers, Storybook components, backend agents or local skill packages exist.
+    rules:
+      [
+        coverage-producer-assertion-owner,
+        require-storybook-stories,
+        required-companion-imports,
+        require-test-per-subdir,
+        required-local-docs,
+      ]
+  - reason: The web project uses relative imports without TypeScript path aliases.
+    rules: [tsconfig-alias-folder-mapping]
+  - reason: No AWS setup actions, workflow cache steps, publishing scripts or image composite actions. Direct build steps have timeouts.
+    rules:
+      [
+        github-actions-action-timeout-pair,
+        github-actions-cache-key-policy,
+        github-actions-cache-setup-policy,
+        github-actions-run-command-policy,
+      ]
+  - reason: No Zsh scripts.
+    rules: [zsh-readonly-parameter]
+referenceRules:
+  - agents-md-max-size
+  - ast-grep-ignore-freshness
+  - banned-paths
+  - banned-renamed-files
+  - bash-empty-array-nounset
+  - complexity
+  - config-path-references
+  - coverage-producer-assertion-owner
+  - dependabot-cooldown-policy
+  - doc-consistency
+  - file-extension-policy
+  - finite-set-consistency
+  - forbidden-calls
+  - forbidden-dependencies
+  - forbidden-lint-suppressions
+  - forbidden-workspace-closure
+  - gh-api-argument-safety
+  - github-actions-action-input-policy
+  - github-actions-action-timeout-pair
+  - github-actions-cache-key-policy
+  - github-actions-cache-setup-policy
+  - github-actions-checkout-credentials
+  - github-actions-composite-step-schema
+  - github-actions-consistent-action-pins
+  - github-actions-docker-host-ports
+  - github-actions-download-integrity
+  - github-actions-env-policy
+  - github-actions-job-permissions
+  - github-actions-job-timeouts
+  - github-actions-local-action-checkout
+  - github-actions-max-inline-script-lines
+  - github-actions-no-poll-wait-job
+  - github-actions-no-required-pr-path-filters
+  - github-actions-pinned-hash
+  - github-actions-pr-diff-range
+  - github-actions-reusable-workflow-permissions
+  - github-actions-run-command-policy
+  - github-actions-runner-policy
+  - github-actions-script-expressions
+  - github-actions-secret-allowlist
+  - github-actions-step-timeouts
+  - github-actions-test-timeout-literals
+  - github-actions-vitest-project-selection
+  - github-actions-workflow-script-paths
+  - integration-test-no-mocks
+  - lockfile-allowlist
+  - markdown-child-links
+  - markdown-eval-tests
+  - markdown-link-display-text
+  - markdown-mermaid-validation
+  - markdown-reachability
+  - markdown-structure-budget
+  - nextjs-no-api-routes
+  - nextjs-no-caching
+  - nextjs-redirect-destinations
+  - no-empty-or-comments-only-files
+  - no-git-identity-mutation
+  - no-mistakes-config
+  - no-placeholder-never-type-reexports
+  - no-single-enqueue-in-loop
+  - no-sparse-checkout
+  - no-test-git-sha
+  - package-json-export-target-prefix
+  - package-json-nested-workspace-coverage
+  - package-json-registry-only
+  - package-json-required-fields
+  - package-json-workspace-coverage
+  - playwright-coverage
+  - playwright-no-serial
+  - playwright-prefer-test-id-locators
+  - playwright-unique-html-ids
+  - playwright-unique-test-ids
+  - pnpm-overrides-ban
+  - pnpm-release-age-policy
+  - postgres-array-columns
+  - postgres-bounded-statements
+  - postgres-catalog-counts
+  - postgres-column-check-constraints
+  - postgres-column-naming
+  - postgres-column-requires-trigger
+  - postgres-conflict-ordering
+  - postgres-constraint-validate
+  - postgres-duplicate-function-body
+  - postgres-explain-write-rollback
+  - postgres-explicit-columns
+  - postgres-finite-text-columns
+  - postgres-fk-index
+  - postgres-generated-column-predicates
+  - postgres-grouping-not-aggregation
+  - postgres-held-client-imported-calls
+  - postgres-idempotent-insert
+  - postgres-identifier-length
+  - postgres-json-relation-ids
+  - postgres-key-column-types
+  - postgres-lock-inventory
+  - postgres-lock-ordering
+  - postgres-lock-reason
+  - postgres-lock-written-rows-only
+  - postgres-materialized-view-shape
+  - postgres-no-add-column
+  - postgres-no-generated-column-writes
+  - postgres-no-mutable-sql-registry
+  - postgres-no-offset
+  - postgres-no-test-state-mutation
+  - postgres-no-transformed-uuid-predicates
+  - postgres-no-unbounded-sql-identifier
+  - postgres-object-naming
+  - postgres-polymorphic-target
+  - postgres-redundant-index
+  - postgres-relational-storage
+  - postgres-require-fk-on-delete
+  - postgres-require-named-constraints
+  - postgres-require-query-annotation
+  - postgres-required-comments
+  - postgres-required-predicates
+  - postgres-sql-fragment-escape
+  - postgres-sql-shape-policy
+  - postgres-sql-statement-policy
+  - postgres-status-with-lifecycle-timestamps
+  - postgres-table-shape
+  - production-dependency-declarations
+  - production-exports-only-used-by-tests
+  - query-reached-per-item
+  - queue-rate-limit-error-delay
+  - react-no-nested-buttons-and-links
+  - require-files-in-subdirs
+  - require-storybook-stories
+  - require-test-per-subdir
+  - required-companion-imports
+  - required-entrypoint-reachability
+  - required-local-docs
+  - server-route-client-boundary
+  - shellcheck-runner
+  - strict-package-layout
+  - structured-config-policy
+  - test-email-domain-policy
+  - test-fixture-size-cap
+  - test-no-dependency-pins
+  - test-no-duplicate-bodies
+  - test-no-live-repository-scan
+  - test-no-retries
+  - test-no-unmocked-dynamic-imports
+  - tsconfig-alias-folder-mapping
+  - tsconfig-file-coverage
+  - tsconfig-gate-coverage
+  - unconstructed-error-class
+  - unique-exports
+  - version-pin-consistency
+  - vitest-ci-path-coverage
+  - vitest-default-excludes
+  - vitest-project-mapping
+  - vitest-project-policy
+  - vitest-test-correspondence
+  - workflow-topology-policy
+  - workspace-package-cycles
+  - zsh-readonly-parameter

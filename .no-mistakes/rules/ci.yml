@@ -42,7 +42,7 @@
   scope: repository
   severity: error
   options:
-    allowedLabels: [ubuntu-latest, ubuntu-slim]
+    allowedLabels: [ubuntu-latest, ubuntu-slim, ubuntu-24.04-arm]
     unanalyzable: report
 - rule: dependabot-cooldown-policy
   scope: repository
@@ -95,11 +95,15 @@
 - rule: github-actions-workflow-script-paths
   scope: repository
   options:
-    scriptDirs: [dev]
+    scriptDirs: [dev, ci]
+- rule: bash-empty-array-nounset
+  scope: repository
+  options:
+    files: [ci/smoke-images.sh]
 - rule: shellcheck-runner
   scope: repository
   options:
-    shellFiles: [.githooks/commit-msg, .githooks/pre-push]
+    shellFiles: [.githooks/commit-msg, .githooks/pre-push, ci/smoke-images.sh]
     shellcheck: { severity: info }
     unanalyzable: report
 - rule: no-git-identity-mutation

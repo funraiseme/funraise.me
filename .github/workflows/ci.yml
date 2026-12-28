@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 10
     services:
       postgres:
-        image: postgres:18@sha256:4ef4dbc939d61acea57712655ddb4b4ab27419c913f94cca0cd57cb3ea3c2280
+        image: &postgresImage postgres:18@sha256:4ef4dbc939d61acea57712655ddb4b4ab27419c913f94cca0cd57cb3ea3c2280
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -29,7 +29,7 @@ jobs:
         ports: ['5432']
         options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
       valkey:
-        image: valkey/valkey:9.2.0@sha256:1c2b25b09f354c66fe994733acdf12fcfd4bdf6f3bd92b88a93a70378d884056
+        image: &valkeyImage valkey/valkey:9.2.0@sha256:1c2b25b09f354c66fe994733acdf12fcfd4bdf6f3bd92b88a93a70378d884056
         ports: ['6379']
         options: --health-cmd "valkey-cli ping" --health-interval 5s --health-timeout 5s --health-retries 20
     env:
@@ -94,7 +94,7 @@ jobs:
         timeout-minutes: 5
 
   containers:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -102,17 +102,23 @@ jobs:
         with:
           persist-credentials: false
       - name: Build the web image with the deployment context
-        run: docker build --target web --build-arg API_ORIGIN=https://api.example.test .
+        run: docker build --tag funraise-ci:web --target web --build-arg API_ORIGIN=http://127.0.0.1:3200 .
         timeout-minutes: 5
       - name: Build the compiled API image
-        run: docker build --target api .
+        run: docker build --tag funraise-ci:api --target api .
         timeout-minutes: 5
       - name: Build the payment worker image
-        run: docker build --target worker .
+        run: docker build --tag funraise-ci:worker --target worker .
         timeout-minutes: 3
       - name: Build the migration image
-        run: docker build --target migrate .
+        run: docker build --tag funraise-ci:migrate --target migrate .
         timeout-minutes: 3
+      - name: Exercise the ARM64 images together on isolated loopback
+        env:
+          POSTGRES_IMAGE: *postgresImage
+          VALKEY_IMAGE: *valkeyImage
+        run: ci/smoke-images.sh funraise-ci
+        timeout-minutes: 4
 
   links:
     uses: vouchington/vouchington-tooling/.github/workflows/lint-links.yml@b4f631f6bf14143805de37f544da077faf9a0935 # v9.0.0

@@ -1,0 +1,61 @@
+- name: local and hosted Bun versions agree
+  rule: version-pin-consistency
+  scope: repository
+  options:
+    sourceFile: .mise.toml
+    sourceKey: tools.bun
+    anchors:
+      - file: .github/workflows/ci.yml
+        pattern: 'bun-version:\s*.?(\d+\.\d+\.\d+)'
+        label: setup-bun
+      - file: package.json
+        pattern: '"packageManager":\s*"bun@(\d+\.\d+\.\d+)"'
+        label: packageManager
+      - file: Dockerfile
+        pattern: 'FROM oven/bun:(\d+\.\d+\.\d+)@'
+        label: build image
+- rule: version-pin-consistency
+  scope: repository
+  options:
+    sourceFile: .mise.toml
+    sourceKey: tools.actionlint
+    anchors:
+      - file: .github/workflows/ci.yml
+        pattern: 'actionlint@(\d+\.\d+\.\d+)'
+        label: actionlint
+- rule: version-pin-consistency
+  scope: repository
+  options:
+    sourceFile: .mise.toml
+    sourceKey: tools.shellcheck
+    anchors:
+      - file: .github/workflows/ci.yml
+        pattern: 'shellcheck@(\d+\.\d+\.\d+)'
+        label: shellcheck
+- rule: version-pin-consistency
+  scope: repository
+  options:
+    sourceFile: .mise.toml
+    sourceKey: tools.zizmor
+    anchors:
+      - file: .github/workflows/ci.yml
+        pattern: 'zizmor@(\d+\.\d+\.\d+)'
+        label: zizmor
+- rule: version-pin-consistency
+  scope: repository
+  options:
+    sourceFile: .mise.toml
+    sourceKey: tools.aqua:lycheeverse/lychee
+    anchors:
+      - file: .github/workflows/ci.yml
+        pattern: 'lychee-version: ''(\d+\.\d+\.\d+)'
+        label: lychee
+- rule: version-pin-consistency
+  scope: repository
+  options:
+    sourceFile: .mise.toml
+    sourceKey: tools.aqua:gitleaks/gitleaks
+    anchors:
+      - file: .github/workflows/ci.yml
+        pattern: '(?m)^      version: ''(\d+\.\d+\.\d+)'
+        label: gitleaks
