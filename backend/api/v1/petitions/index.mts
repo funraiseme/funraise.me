@@ -1,3 +1,4 @@
+import { changePledgeCard } from '../../../services/petitions/change-card.mts'
 import { optionalUser, optionalViewerId, requireUser } from '../../auth.mts'
 import { json, uuid } from '../../response-helpers.mts'
 import { petitionError } from '../../petition-error.mts'
@@ -41,6 +42,28 @@ export function registerPetitionRoutes(app: Application, preview: boolean) {
     const petition = await previewAccounting(id, await optionalViewerId(ctx))
     if (!petition) return ctx.throw(404, 'Petition not found')
     return ctx.json({ petition: { ...petition, id } })
+  })
+
+  app.route('/api/v1/petitions/:id/change-card').post(async ctx => {
+    const user = await requireUser(ctx)
+    const petitionId = uuid(ctx, ctx.params.id)
+    const body = await json(ctx)
+    const { revision, confirmed } = body
+    if (
+      Object.keys(body).length !== 4 ||
+      confirmed !== true ||
+      typeof revision !== 'string' ||
+      !/^\d{16}$/u.test(revision)
+    )
+      return ctx.throw(422, 'Confirm a single pledge')
+    const charityId = uuid(ctx, body.charityId)
+    const cardId = uuid(ctx, body.cardId)
+    try {
+      await changePledgeCard(user.id, { petitionId, charityId, cardId, revision })
+    } catch (err) {
+      return petitionError(ctx, err)
+    }
+    return ctx.json({ ok: true })
   })
 
   app.route('/api/v1/petitions/:id/revoke').post(async ctx => {

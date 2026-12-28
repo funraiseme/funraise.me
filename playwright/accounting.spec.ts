@@ -121,3 +121,62 @@ test('the public ledger itemizes payments for each charity without donor identit
   await expect(first.getByText('Saldo restante')).toBeVisible()
   await expect(downloadLink).toHaveAccessibleName('Descargar informe (JSON)')
 })
+
+test('all-petition reports export aggregate amounts and preserve the selected UTC month in Spanish', async ({
+  page,
+}) => {
+  await navigateTo(page, '/accounting')
+  const lifetimeReady = page.waitForEvent('download')
+  await page.getByTestId('global-report').click()
+  const lifetime = await lifetimeReady
+  expect(lifetime.suggestedFilename()).toBe('funraise-all.json')
+  const amount = expect.stringMatching(/^-?\d+$/u)
+  expect(await json(await lifetime.createReadStream())).toStrictEqual({
+    scope: 'allPetitions',
+    period: 'lifetime',
+    currency: 'USD',
+    testLedger: true,
+    timeZone: 'UTC',
+    inProgress: true,
+    totals: {
+      pledgedCents: amount,
+      settledCents: amount,
+      feesCents: amount,
+      refundsCents: amount,
+      disputesCents: amount,
+      payoutsCents: amount,
+      balanceCents: amount,
+    },
+  })
+  await page.getByTestId('report-month').fill('2001-04')
+  await page.getByTestId('view-month').click()
+  await expect(page).toHaveURL(/\/accounting\?month=2001-04$/u)
+  await expect(page.getByRole('heading', { name: 'Monthly report · 2001-04 UTC' })).toBeVisible()
+  await page.getByTestId('language').click()
+  await expect(page.getByRole('heading', { name: 'Informe mensual · 2001-04 UTC' })).toBeVisible()
+  await expect(page.getByTestId('report-month')).toHaveValue('2001-04')
+  const monthReady = page.waitForEvent('download')
+  await page.getByTestId('download-month').click()
+  const download = await monthReady
+  expect(download.suggestedFilename()).toBe('funraise-2001-04.json')
+  expect(await json(await download.createReadStream())).toStrictEqual({
+    scope: 'allPetitions',
+    period: '2001-04',
+    currency: 'USD',
+    testLedger: true,
+    timeZone: 'UTC',
+    inProgress: false,
+    totals: {
+      newPledgesCents: '0',
+      canceledPledgesCents: '0',
+      settledCents: '0',
+      feesCents: '0',
+      refundsCents: '0',
+      disputesCents: '0',
+      payoutsCents: '0',
+      netChangeCents: '0',
+    },
+  })
+  await page.getByTestId('global-accounts').click()
+  await expect(page.getByRole('heading', { name: 'Contabilidad pública' })).toBeVisible()
+})

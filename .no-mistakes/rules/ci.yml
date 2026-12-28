@@ -164,7 +164,10 @@
         { pending: coalesce-latest, cancellation: conditional, scope: [pull-request, sha] }
       .github/workflows/staging.yml:
         { pending: coalesce-latest, cancellation: retain-running, scope: [fixed-resource] }
+      .github/workflows/standards.yml:
+        { pending: coalesce-latest, cancellation: retain-running, scope: [fixed-resource] }
     jobInventory:
+      .github/workflows/standards.yml: [compare]
       .github/workflows/staging.yml: [publish, promote]
       .github/workflows/ci.yml:
         [verify, containers, links, workflow-policy, gitleaks, infrastructure]

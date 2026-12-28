@@ -1,3 +1,4 @@
+import { decisions } from '../admin/audit.mts'
 import { expect, test } from 'bun:test'
 import sql from 'sql-template-strings'
 import { write } from '../../data-stores/psql/index.mts'
@@ -90,6 +91,18 @@ test('a grant requires two active administrators and stays out of the public led
     balanceCents: '600',
     payoutsCents: '400',
   })
+  const { items } = await decisions()
+  expect(
+    items
+      .filter(row => row.subject === grantId)
+      .map(({ decision, actor }) => ({ decision, actor })),
+  ).toEqual([
+    { decision: 'cancel_grant', actor: admin },
+    { decision: 'approve_grant', actor: reviewer },
+    { decision: 'request_grant', actor: admin },
+  ])
+  expect(items[0]).toMatchObject({ decision: 'import_adjustment', actor: admin })
+  expect(JSON.stringify(items)).not.toContain(verification)
 })
 
 test('one approval cannot pay two transfers even when the charge covers both', async () => {

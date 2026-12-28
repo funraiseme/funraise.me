@@ -20,6 +20,7 @@ WITH records AS (
   UNION ALL SELECT 'disputes', to_jsonb(t)::text FROM dispute_releases t
   UNION ALL SELECT 'refunds', to_jsonb(t)::text FROM refund_releases t
   UNION ALL SELECT 'reviews', to_jsonb(t)::text FROM payment_notice_reviews t
+  UNION ALL SELECT 'decisions', to_jsonb(t)::text FROM admin_decision_events t
   UNION ALL SELECT 'deliveries', to_jsonb(t)::text FROM payment_notification_deliveries t
 )
 SELECT kind, count(*), encode(sha256(convert_to(string_agg(payload, E'\n' ORDER BY payload COLLATE "C"), 'UTF8')), 'hex')
@@ -56,7 +57,7 @@ rehearse() (
   fi
 
   before=$(payment_snapshot "$source_db")
-  if [[ $(wc -l <<< "$before") -ne 7 ]]; then
+  if [[ $(wc -l <<< "$before") -ne 8 ]]; then
     echo 'Run the complete preview browser suite before restoring. Missing payment fixtures.' >&2
     exit 1
   fi
@@ -74,7 +75,7 @@ rehearse() (
     echo 'Restored payment data differs from the source' >&2
     exit 1
   fi
-  echo 'Restored and verified seven payment tables'
+  echo 'Restored and verified seven payment tables and the decision log'
 )
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then rehearse; fi

@@ -42,10 +42,13 @@ export async function resolvePaymentNotice(
           SELECT 1 FROM payment_notice_reviews r WHERE r.charge_id = n.charge_id AND r.decision = 'retry'
         ))
       RETURNING n.charge_id, n.attempts, OLD.claimed_at
+    ), resolution AS (
+      INSERT INTO payment_notice_reviews (charge_id, attempt, claimed_at, decision, verification_reference, reviewed_by_user_id)
+      SELECT charge_id, attempts, claimed_at, ${decision}, ${verificationReference}, ${adminId}
+      FROM reviewed ORDER BY charge_id RETURNING id
     )
-    INSERT INTO payment_notice_reviews (charge_id, attempt, claimed_at, decision, verification_reference, reviewed_by_user_id)
-    SELECT charge_id, attempts, claimed_at, ${decision}, ${verificationReference}, ${adminId}
-    FROM reviewed ORDER BY charge_id
+    INSERT INTO admin_decision_events (decision, operator_key, record_key)
+    SELECT ${decision}, ${adminId}::uuid, id FROM resolution
   `)
   return result.rowCount === 1
 }

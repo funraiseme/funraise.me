@@ -13,6 +13,8 @@ type PledgeRow = {
   settledAt: Date | null
   expiresAt: Date | null
   expired: boolean
+  cardChangedAt: Date | null
+  currentCard: boolean
   pledgedAt: Date
   pledgedCents: string
   status: 'pledged' | 'approved' | 'ready' | 'submitted' | 'uncertain' | 'declined' | 'settled'
@@ -25,6 +27,7 @@ export async function pledgeHistory(ownerId: string, cursor?: string) {
     SELECT concat_ws('|', (extract(epoch FROM p.pledged_at) * 1000000)::bigint, p.petition_id, p.charity_id) AS id,
            p.petition_id AS "petitionId", CASE WHEN h.post_id IS NULL THEN post.title END AS title,
            p.charity_id AS "charityId", t.name AS "charityName", p.pledged_at AS "pledgedAt",
+           change.changed_at AS "cardChangedAt", p.card_id IS NOT DISTINCT FROM a.card_id AS "currentCard",
            p.usd_minor_units::text AS "pledgedCents", deadline.expires_at AS "expiresAt",
            done.petition_id IS NULL AND COALESCE(deadline.expires_at <= statement_timestamp(), false) AS expired,
            (SELECT COALESCE(SUM(refund.usd_minor_units), 0)::text FROM payment_entries refund
@@ -35,6 +38,9 @@ export async function pledgeHistory(ownerId: string, cursor?: string) {
     FROM card_pledges p
     JOIN posts post ON post.id = p.petition_id
     JOIN topics t ON t.id = p.charity_id
+    LEFT JOIN pledge_card_changes change ON change.owner_user_id = p.owner_user_id
+      AND change.petition_id = p.petition_id AND change.charity_id = p.charity_id
+    LEFT JOIN user_active_cards a ON a.user_id = p.owner_user_id
     LEFT JOIN hidden_posts h ON h.post_id = p.petition_id
     LEFT JOIN petition_deadlines deadline ON deadline.petition_id = p.petition_id
     LEFT JOIN petition_completions done ON done.petition_id = p.petition_id
@@ -50,7 +56,9 @@ export async function pledgeHistory(ownerId: string, cursor?: string) {
   `)
   const { items, nextCursor } = page(rows)
   return {
-    pledges: items.map(({ id: _cursor, ...pledge }) => pledge),
+    pledges: items.map(({ id, ...pledge }) =>
+      Object.assign(pledge, { revision: id.split('|')[0] }),
+    ),
     nextCursor,
     hasNextPage: nextCursor !== null,
   }

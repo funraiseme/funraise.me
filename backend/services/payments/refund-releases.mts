@@ -1,3 +1,4 @@
+import { recordAuthorization } from '../admin/audit.mts'
 import { createHash } from 'node:crypto'
 import sql from 'sql-template-strings'
 import { beginTransaction, write } from '../../data-stores/psql/index.mts'
@@ -63,8 +64,11 @@ export async function requestRefundRelease(
     ON CONFLICT (charge_id) WHERE cancelled_at IS NULL AND approved_at IS NULL DO NOTHING
     RETURNING id
   `)
+  const proposal = rows[0]
+  if (!proposal) return null
+  await recordAuthorization(tx, adminId, 'request_refund_release', proposal.id)
   await tx.commit()
-  return rows[0]?.id ?? null
+  return proposal.id
 }
 
 export async function decideRefundRelease(
@@ -100,6 +104,7 @@ export async function decideRefundRelease(
     if (approved.rowCount !== 1 || !(await recordCredits(tx, evidence.row, evidence.credits)))
       return false
   }
+  await recordAuthorization(tx, adminId, `${action}_refund_release`, requestId)
   await tx.commit()
   return true
 }

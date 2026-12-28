@@ -1,32 +1,18 @@
 'use client'
 
-import { CardFields } from './card-fields'
+import { AccountCard } from './account-card'
 import { TextButton } from '../../components/text-button'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState, useTransition } from 'react'
-import {
-  type Challenge,
-  openCardFields,
-  requestCode,
-  saveCard,
-  signIn,
-  signOut,
-} from '../../lib/api/client/account'
+import { useState, useTransition } from 'react'
+import { type Challenge, requestCode, signIn, signOut } from '../../lib/api/client/account'
 
 type Props = { es: boolean; name?: string; preview: boolean; saved: boolean }
 
 export function AccountForm({ es, name, preview, saved }: Props) {
   const router = useRouter()
   const [challenge, setChallenge] = useState<Challenge>()
-  const [fields, setFields] = useState<Awaited<ReturnType<typeof openCardFields>>>()
   const [pending, start] = useTransition()
   const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    return () => {
-      void fields?.teardown()
-    }
-  }, [fields])
-
   function submit(task: () => Promise<unknown>) {
     setFailed(false)
     start(async () => {
@@ -44,57 +30,13 @@ export function AccountForm({ es, name, preview, saved }: Props) {
       {name ? (
         <>
           <h2>{name}</h2>
-          {saved ? (
-            <p data-pw='card-saved'>{es ? 'Tarjeta guardada' : 'Card on file'}</p>
-          ) : (
-            <>
-              <p>
-                {es
-                  ? 'Usa una tarjeta de prueba. Funraise solo simula el cobro cuando se confirma la acción.'
-                  : 'Use a test card. Funraise simulates the charge only after staff verify the action.'}
-              </p>
-              {preview ? (
-                <TextButton
-                  type='button'
-                  data-pw='test-card'
-                  busy={pending}
-                  onClick={() => submit(() => saveCard('fake-valid-nonce'))}
-                  label={es ? 'Añadir tarjeta de prueba' : 'Add test card'}
-                />
-              ) : (
-                <>
-                  <p>Braintree Sandbox · {es ? 'Solo tarjetas de prueba' : 'Test cards only'}</p>
-                  <CardFields
-                    es={es}
-                    hidden={!fields}
-                  />
-                  <TextButton
-                    type='button'
-                    data-pw='save-card'
-                    busy={pending}
-                    onClick={() =>
-                      submit(async () => {
-                        if (!fields) setFields(await openCardFields())
-                        else {
-                          await saveCard((await fields.tokenize()).nonce)
-                          setFields(undefined)
-                        }
-                      })
-                    }
-                    label={
-                      fields
-                        ? es
-                          ? 'Guardar tarjeta'
-                          : 'Save card'
-                        : es
-                          ? 'Añadir tarjeta'
-                          : 'Add card'
-                    }
-                  />
-                </>
-              )}
-            </>
-          )}
+          <AccountCard
+            es={es}
+            saved={saved}
+            preview={preview}
+            pending={pending}
+            submit={submit}
+          />
           <TextButton
             className='quiet'
             type='button'

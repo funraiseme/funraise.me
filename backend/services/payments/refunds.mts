@@ -31,7 +31,7 @@ export async function holdForDispute(row: RefundSale) {
   await tx.commit()
 }
 
-export async function verifyImportedRefunds(adminId: string, ids: string[]) {
+export async function verifyImportedRefunds(adminId: string, ids: string[], dryRun = false) {
   if (ids.length === 0) return []
   const { rows } = await write<RefundSale & { provider: string }>(sql`/* importedRefundSales */
     SELECT m.provider, c.id, c.provider_reference, p.usd_minor_units::text
@@ -40,14 +40,14 @@ export async function verifyImportedRefunds(adminId: string, ids: string[]) {
     WHERE c.id = ANY(${ids}::uuid[]) AND c.state = 'settled'
       AND EXISTS (SELECT 1 FROM users u WHERE u.id = ${adminId} AND u.role = 'admin'
         AND NOT EXISTS (SELECT 1 FROM user_suspensions s WHERE s.user_id = u.id))
-    LIMIT 250
+    LIMIT 10000
   `)
   if (rows.length !== new Set(ids).size) throw new Error('Unverified payment for refund')
   const sales = rows.filter(row => row.provider === 'braintree_sandbox')
   if (sales.length > 2) throw new Error('Import refunds for at most two sandbox charges at a time')
   return Promise.all(
     sales.map(async row => {
-      const credits = await refundEvidence(row, holdForDispute)
+      const credits = await refundEvidence(row, dryRun ? undefined : holdForDispute)
       if (!Array.isArray(credits)) throw new Error('Unverified sandbox refund')
       return { id: row.id, credits }
     }),

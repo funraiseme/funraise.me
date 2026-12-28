@@ -39,3 +39,20 @@ test('public accounting exposes beneficiary totals without the viewer pledge', a
   await api.request('/accounting/invalid', 404)
   await api.request(`/accounting/${Bun.randomUUIDv7()}`, 404)
 })
+
+test('monthly accounting refuses invalid periods and future forecasts', async () => {
+  await using api = await serve(true)
+  await Promise.all(
+    ['2024-13', '2024-00', '02-2024', '9999-12'].map(month =>
+      api.request(`/accounting/months/${month}`, 422),
+    ),
+  )
+  const month = new Date().toISOString().slice(0, 7)
+  const result = await api.request(`/accounting/months/${month}`, 200)
+  expect(await result.json()).toMatchObject({
+    currency: 'USD',
+    month,
+    timeZone: 'UTC',
+    inProgress: true,
+  })
+})

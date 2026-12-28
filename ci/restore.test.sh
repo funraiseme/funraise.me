@@ -17,7 +17,7 @@ postgres_tool() {
   case "$1" in
     psql)
       cat >/dev/null
-      printf '%s\n' charges entries grants disputes refunds reviews
+      printf '%s\n' charges entries grants disputes refunds reviews decisions
       if [[ $failure == mismatch && $* == *voucha-tmp-restore-* ]]; then echo changed
       elif [[ $failure != incomplete ]]; then echo deliveries; fi ;;
     pg_restore) cat >/dev/null ;;

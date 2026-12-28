@@ -54,13 +54,25 @@ export async function setTopicStatus(
   if (field === 'verified') return !enabled && revokeCharity(actorId, topicId)
   const result = enabled
     ? await write(sql`/* classifyPublicFigure */
-        INSERT INTO public_figures (topic_id, classified_by_id)
-        SELECT t.id, u.id FROM topics t JOIN users u ON u.id = ${actorId} AND u.role = 'admin'
-        WHERE t.id = ${topicId} AND t.type = 'person'
-        ON CONFLICT (topic_id) DO NOTHING`)
+    WITH changed AS (
+          INSERT INTO public_figures (topic_id, classified_by_id)
+          SELECT t.id, u.id FROM topics t JOIN users u ON u.id = ${actorId} AND u.role = 'admin'
+          WHERE t.id = ${topicId} AND t.type = 'person'
+          ON CONFLICT (topic_id) DO NOTHING
+      RETURNING topic_id
+    )
+    INSERT INTO admin_decision_events (decision, operator_key, record_key)
+    SELECT 'public_figure', ${actorId}::uuid, topic_id FROM changed
+  `)
     : await write(sql`/* revokePublicFigure */
-        DELETE FROM public_figures WHERE topic_id = ${topicId}
-        AND EXISTS (SELECT 1 FROM users WHERE id = ${actorId} AND role = 'admin')`)
+    WITH changed AS (
+          DELETE FROM public_figures WHERE topic_id = ${topicId}
+          AND EXISTS (SELECT 1 FROM users WHERE id = ${actorId} AND role = 'admin')
+      RETURNING topic_id
+    )
+    INSERT INTO admin_decision_events (decision, operator_key, record_key)
+    SELECT 'private_person', ${actorId}::uuid, topic_id FROM changed
+  `)
   return result.rowCount === 1
 }
 
@@ -75,8 +87,13 @@ export async function reviewSettings() {
 
 export async function setReviewSetting(actorId: string, type: TopicType, enabled: boolean) {
   const result = await write(sql`/* setReviewSetting */
-    UPDATE topic_review_settings SET is_enabled = ${enabled}
-    WHERE type = ${type} AND EXISTS (SELECT 1 FROM users WHERE id = ${actorId} AND role = 'admin')
+    WITH changed AS (
+      UPDATE topic_review_settings SET is_enabled = ${enabled}
+      WHERE type = ${type} AND EXISTS (SELECT 1 FROM users WHERE id = ${actorId} AND role = 'admin')
+      RETURNING type
+    )
+    INSERT INTO admin_decision_events (decision, operator_key, review_type)
+    SELECT ${enabled ? 'enable_reviews' : 'disable_reviews'}, ${actorId}::uuid, type FROM changed
   `)
   return result.rowCount === 1
 }

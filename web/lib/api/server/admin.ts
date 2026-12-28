@@ -81,3 +81,10 @@ export function paymentOperations(state?: string, cursor?: string) {
     searchParams: { state, cursor },
   })
 }
+
+type Decision = { id: string; occurredAt: string; actor: string; subject: string; decision: string }
+export function auditLog(cursor?: string) {
+  return serverApi.get<Page & { items: Decision[] }>('/api/v1/admin/audit', {
+    searchParams: { cursor },
+  })
+}

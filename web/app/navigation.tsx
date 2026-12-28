@@ -32,6 +32,7 @@ export function Navigation({ staff, signedIn, preview }: Props) {
       <nav className='site-nav'>
         <Link
           href={href('/topics', locale)}
+          prefetch={false}
           data-pw='topics'
         >
           {text.topics}

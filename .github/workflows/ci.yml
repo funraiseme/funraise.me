@@ -17,6 +17,10 @@ concurrency:
 
 jobs:
   verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -78,6 +82,9 @@ jobs:
         timeout-minutes: 2
       - run: bun run coverage
         timeout-minutes: 2
+      - run: bun run test:resilience
+        if: matrix.browser == 'chromium'
+        timeout-minutes: 2
       - run: bun run build:api
         timeout-minutes: 2
       - run: bun run build:worker
@@ -90,18 +97,16 @@ jobs:
         timeout-minutes: 2
       - run: bun run build:web
         timeout-minutes: 5
-      - name: Download the locked Chromium revision
-        run: bunx --no-install playwright install chromium
-        timeout-minutes: 2
-      - name: Verify Chromium launches and install missing host dependencies
-        timeout-minutes: 3
+      - name: Install the locked browser and host dependencies
+        timeout-minutes: 5
         env:
-          PROBE: node_modules/vouchington-tooling/scripts/chromium-launch-probe.mjs
+          BROWSER: ${{ matrix.browser }}
         run: |
-          if node "$PROBE"; then exit 0; fi
           bash node_modules/vouchington-tooling/scripts/gha/wait-for-apt-locks.sh
-          bunx --no-install playwright install-deps chromium && node "$PROBE"
-      - run: bun run e2e
+          bunx --no-install playwright install --with-deps "$BROWSER"
+      - run: bun run e2e:browser --project="$BROWSER"
+        env:
+          BROWSER: ${{ matrix.browser }}
         timeout-minutes: 5
       - name: Rehearse PostgreSQL restore with preview data
         timeout-minutes: 2

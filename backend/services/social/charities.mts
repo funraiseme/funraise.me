@@ -77,7 +77,9 @@ export async function reviewApplication(
         INSERT INTO verified_charities (charity_id, verified_by_id)
         SELECT charity_id, ${actorId} FROM decision WHERE approved_at IS NOT NULL
       )
-      SELECT charity_id FROM decision
+      INSERT INTO admin_decision_events (decision, operator_key, record_key)
+      SELECT ${rejectionReason === null ? 'verify_charity' : 'reject_charity'},
+        ${actorId}::uuid, ${id}::uuid FROM decision
     `)
     return result.rowCount === 1
   } catch (err) {
@@ -101,7 +103,8 @@ export async function revokeCharity(actorId: string, charityId: string) {
       UPDATE charity_applications SET revoked_at = now(), revoked_by_id = ${actorId}
       WHERE charity_id = ${charityId} AND EXISTS (SELECT 1 FROM removed) AND approved_at IS NOT NULL AND revoked_at IS NULL
     )
-    SELECT charity_id FROM removed
+    INSERT INTO admin_decision_events (decision, operator_key, record_key)
+    SELECT 'revoke_charity', ${actorId}::uuid, charity_id FROM removed
   `)
   return result.rowCount === 1
 }

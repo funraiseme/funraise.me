@@ -1,3 +1,4 @@
+import { decisions } from '../../../services/admin/audit.mts'
 import { registerStatementRoute } from './statement.mts'
 import { registerNoticeRoute } from './notice.mts'
 import { registerReleaseRoutes } from './releases.mts'
@@ -21,6 +22,11 @@ import {
 
 export function registerAdminRoutes(app: Application) {
   registerStatementRoute(app)
+  app.route('/api/v1/admin/audit').get(async ctx => {
+    ctx.set('Cache-Control', 'private, no-store')
+    await requireStaff(ctx, true)
+    return ctx.json(await decisions(cursor(ctx)))
+  })
   app.route('/api/v1/admin/payments').get(async ctx => {
     await requireStaff(ctx, true)
     ctx.set('Cache-Control', 'private, no-store')

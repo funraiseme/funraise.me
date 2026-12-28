@@ -12,3 +12,13 @@ export async function lockPetition(query: TransactionQuery, petitionId: string) 
   `)
   if (!result.rowCount) throw new PetitionNotFound('Petition unavailable')
 }
+
+export async function lockForNewPledge(query: TransactionQuery, petitionId: string) {
+  // lock-reason: prevents: approval or cancellation racing a new pledge; writer: petition lifecycle changes.
+  // Independent donors can share this lock. The pledge primary key arbitrates duplicate submissions.
+  const result = await query(sql`/* lockForNewPledge */
+    SELECT id FROM posts WHERE id = ${petitionId} AND type = 'petition'
+    FOR SHARE NOWAIT
+  `)
+  if (!result.rowCount) throw new PetitionNotFound('Petition unavailable')
+}

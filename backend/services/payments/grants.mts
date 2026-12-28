@@ -1,3 +1,4 @@
+import { recordAuthorization } from '../admin/audit.mts'
 import sql from 'sql-template-strings'
 import { beginTransaction, type TransactionQuery } from '../../data-stores/psql/index.mts'
 
@@ -53,8 +54,11 @@ export async function requestGrant(
     ON CONFLICT (charge_id) WHERE cancelled_at IS NULL AND entry_id IS NULL DO NOTHING
     RETURNING id
   `)
+  const proposal = rows[0]
+  if (!proposal) return null
+  await recordAuthorization(tx, adminId, 'request_grant', proposal.id)
   await tx.commit()
-  return rows[0]?.id ?? null
+  return proposal.id
 }
 
 export async function decideGrant(
@@ -81,8 +85,10 @@ export async function decideGrant(
       AND g.requested_by_user_id <> ${adminId} AND v.verified_at = g.charity_verified_at
       AND b.available_minor_units >= g.usd_minor_units
   `)
+  if (result.rowCount !== 1) return false
+  await recordAuthorization(tx, adminId, `${action}_grant`, grantId)
   await tx.commit()
-  return result.rowCount === 1
+  return true
 }
 
 export async function linkGrants(

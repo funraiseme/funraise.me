@@ -97,19 +97,25 @@ export async function resolveFulfillment(
   await using tx = await beginTransaction()
   await lockPetition(tx, petition)
   const { rows } = await tx<{ kind: Kind }>(sql`/* resolveFulfillment */
-    UPDATE fulfillment_submissions SET resolution = ${decision}, reason = ${reason},
-      resolved_at = now(), resolved_by_id = ${actor}
-    WHERE id = ${id} AND petition_id = ${petition} AND resolution IS NULL AND submitted_by_id <> ${actor}
-      AND EXISTS (SELECT 1 FROM users WHERE id = ${actor} AND role IN ('admin','moderator','staff'))
-      AND NOT EXISTS (SELECT 1 FROM user_suspensions WHERE user_id = ${actor})
-      AND (kind = 'evidence' OR (
-        NOT EXISTS (SELECT 1 FROM collection_requests WHERE petition_id = ${petition})
-        AND NOT EXISTS (
-          SELECT 1 FROM fulfillment_submissions mine WHERE mine.petition_id = ${petition}
-            AND mine.kind = 'challenge' AND mine.resolution IS NULL AND mine.submitted_by_id = ${actor}
-        )
-      ))
-    RETURNING kind
+    WITH resolved AS (
+      UPDATE fulfillment_submissions SET resolution = ${decision}, reason = ${reason},
+        resolved_at = now(), resolved_by_id = ${actor}
+      WHERE id = ${id} AND petition_id = ${petition} AND resolution IS NULL AND submitted_by_id <> ${actor}
+        AND EXISTS (SELECT 1 FROM users WHERE id = ${actor} AND role IN ('admin','moderator','staff'))
+        AND NOT EXISTS (SELECT 1 FROM user_suspensions WHERE user_id = ${actor})
+        AND (kind = 'evidence' OR (
+          NOT EXISTS (SELECT 1 FROM collection_requests WHERE petition_id = ${petition})
+          AND NOT EXISTS (
+            SELECT 1 FROM fulfillment_submissions mine WHERE mine.petition_id = ${petition}
+              AND mine.kind = 'challenge' AND mine.resolution IS NULL AND mine.submitted_by_id = ${actor}
+          )
+        ))
+      RETURNING kind, id
+    ), recorded AS (
+      INSERT INTO admin_decision_events (decision, operator_key, record_key)
+      SELECT (${decision}::text || '_' || kind::text)::admin_decisions, ${actor}::uuid, id FROM resolved
+    )
+    SELECT kind FROM resolved
   `)
   if (!rows.length) return false
   if (rows[0].kind === 'challenge' && decision === 'accept') {
@@ -121,9 +127,14 @@ export async function resolveFulfillment(
     `)
     if (!reopened.rowCount) return false
     await tx(sql`/* closeRelatedChallenges */
-      UPDATE fulfillment_submissions SET resolution = 'accept', reason = ${reason},
-        resolved_at = now(), resolved_by_id = ${actor}
-      WHERE petition_id = ${petition} AND kind = 'challenge' AND resolution IS NULL
+      WITH related AS (
+        UPDATE fulfillment_submissions SET resolution = 'accept', reason = ${reason},
+          resolved_at = now(), resolved_by_id = ${actor}
+        WHERE petition_id = ${petition} AND kind = 'challenge' AND resolution IS NULL
+        RETURNING id
+      )
+      INSERT INTO admin_decision_events (decision, operator_key, record_key)
+      SELECT 'accept_challenge', ${actor}::uuid, id FROM related ORDER BY id
     `)
   }
   await tx.commit()

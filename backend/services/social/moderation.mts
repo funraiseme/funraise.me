@@ -66,7 +66,8 @@ export async function resolveReport(actorId: string, reportId: string, action: '
       SELECT reply_id, id FROM decision WHERE reply_id IS NOT NULL AND resolution = 'hide'
       ORDER BY reply_id ON CONFLICT (reply_id) DO NOTHING
     )
-    SELECT id FROM decision
+    INSERT INTO admin_decision_events (decision, operator_key, record_key)
+    SELECT ${action}, ${actorId}::uuid, id FROM decision
   `)
   return result.rowCount === 1
 }

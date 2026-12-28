@@ -1,5 +1,5 @@
 import sql from 'sql-template-strings'
-import { lockPetition } from './lock.mts'
+import { lockPetition, lockForNewPledge } from './lock.mts'
 import { beginTransaction } from '../../data-stores/psql/index.mts'
 
 export class PledgeUnavailableError extends Error {}
@@ -13,7 +13,7 @@ export async function pledgeCard(
 ) {
   if (!Number.isSafeInteger(usdCents) || usdCents <= 0) throw new Error('Invalid USD cents')
   await using transaction = await beginTransaction()
-  await lockPetition(transaction, petitionId)
+  await lockForNewPledge(transaction, petitionId)
   const result = await transaction(sql`/* pledgeCard */
     INSERT INTO card_pledges (owner_user_id, card_id, petition_id, charity_id, usd_minor_units)
     SELECT cards.owner_user_id, cards.id, beneficiaries.petition_id, beneficiaries.charity_id, ${usdCents}

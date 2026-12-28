@@ -1,3 +1,4 @@
+import { ChangeCard } from './change-card'
 import { calendar } from '../app/dates'
 import Link from 'next/link'
 import { Deadline } from '../app/components/deadline'
@@ -27,7 +28,15 @@ const states = {
   },
 }
 
-export async function MyPledges({ es, cursor }: { es: boolean; cursor?: string }) {
+export async function MyPledges({
+  es,
+  cursor,
+  cardId,
+}: {
+  es: boolean
+  cursor?: string
+  cardId: string | null
+}) {
   const locale = es ? 'es' : 'en'
   const { pledges, nextCursor, hasNextPage } = await pledgeHistory(cursor)
   const money = formatUSD(locale)
@@ -79,6 +88,37 @@ export async function MyPledges({ es, cursor }: { es: boolean; cursor?: string }
               {words[locale].ledger} →
             </Link>
           </div>
+          {item.cardChangedAt && (
+            <output>
+              {es ? 'Tarjeta actualizada' : 'Card updated'} ·{' '}
+              {date.format(new Date(item.cardChangedAt))}
+            </output>
+          )}
+          {item.status === 'pledged' && !item.expired && item.title && cardId && (
+            <>
+              <p className='muted'>
+                {item.currentCard
+                  ? es
+                    ? 'Tarjeta predeterminada'
+                    : 'Default card'
+                  : es
+                    ? 'Tarjeta anterior'
+                    : 'Previous card'}
+              </p>
+              {!item.currentCard && (
+                <ChangeCard
+                  key={`${cardId}:${item.revision}`}
+                  es={es}
+                  petitionId={item.petitionId}
+                  charityId={item.charityId}
+                  name={item.charityName}
+                  amount={money(item.pledgedCents)}
+                  cardId={cardId}
+                  revision={item.revision}
+                />
+              )}
+            </>
+          )}
           {item.receiptReference && item.settledAt && (
             <details className='receipt'>
               <summary data-pw='payment-receipt'>

@@ -671,7 +671,7 @@ reviews:
       shellcheck-runner:
         [BOT0Pv-dlXiJ65GEldZbdaztQgp2Um3jaV1SlXCptMU, ZgHLWxmViiJZt_MGWElw6jrIAI7SKL9LumGgWtYEmeM]
       workflow-topology-policy:
-        [KzTuEOrlxzWL_nmlyMXmBxiV244v_mP12uikcb5BjcE, ljxyXBXATHpyisN-BcOfJVUKw5YP0Qj4yKxmfVGRDpU]
+        [_hK1DHIBIL1N8xCgDWpPGLpf8fPaLVJFnXheUuU5Hqw, ljxyXBXATHpyisN-BcOfJVUKw5YP0Qj4yKxmfVGRDpU]
   - reason: The backend uses .mts, browser tests and the edge worker use .ts and Next.js uses the App Router. Keep test helpers and the standalone API outside web routes.
     rules:
       banned-paths:
@@ -817,7 +817,7 @@ reviews:
       postgres-redundant-index:
         [s5tSbNKLAfH2Iy29bXK58xC62oP3v6TkM8O33wOBvV8, s5tSbNKLAfH2Iy29bXK58xC62oP3v6TkM8O33wOBvV8]
       postgres-relational-storage:
-        [B1t0BHiWBNYu1GJhtPkWwkuWgY0wE5bNhlsBosZCbWE, jN_qwHNrKJ8RboQw6JKM3f4pPRZb5W_Hl08KB4vIpNA]
+        [GJzQ7YmB2Et8GwgcqI_2HuYwRNvd53Ph0Du_c8jCI60, jN_qwHNrKJ8RboQw6JKM3f4pPRZb5W_Hl08KB4vIpNA]
       postgres-require-fk-on-delete:
         [f-kPTjSv9hnj2_DjkeuwQwdinm6s49P4Q9urHOBzcDs, XseQKxgOxpKErFW6JSq1LI_7E6Hi63TIsm_-9hDAShM]
       postgres-required-comments:

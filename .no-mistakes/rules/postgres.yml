@@ -7,6 +7,10 @@
     checkCompositePrimaryKeys: true
     checkGeneratedCompositePrimaryKeys: true
     opaqueIds:
+      - object: column:admin_decision_events.operator_key
+        reason: Immutable audit snapshot of the operator UUID at decision time. It outlives the login account.
+      - object: column:admin_decision_events.record_key
+        reason: Immutable audit snapshot of the affected UUID. Moderation can remove or replace the original record.
       - object: column:post_images.storage_key
         reason: UUIDv7 identifies a private image object in S3 outside PostgreSQL.
     compositePrimaryKeys:

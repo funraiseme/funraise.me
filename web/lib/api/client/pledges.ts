@@ -26,3 +26,17 @@ export async function submitPledge(
 export async function revokePledge(id: string, charityId: string) {
   await clientApi.post(`/api/v1/petitions/${encodeURIComponent(id)}/revoke`, { charityId })
 }
+
+export async function changePledgeCard(
+  id: string,
+  charityId: string,
+  cardId: string,
+  revision: string,
+) {
+  await clientApi.post(`/api/v1/petitions/${encodeURIComponent(id)}/change-card`, {
+    charityId,
+    cardId,
+    revision,
+    confirmed: true,
+  })
+}

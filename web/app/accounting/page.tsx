@@ -1,3 +1,5 @@
+import { labels } from './labels'
+import { MonthlyReport, MonthPicker, GlobalDownload } from './monthly'
 import { paymentFields, reportUrl } from './report'
 import Link from 'next/link'
 import { allPledges, petitionLedger } from '../../lib/api/server/accounting'
@@ -8,45 +10,6 @@ import { formatUSD } from '../money'
 import { href, language, words, type Locale, type SearchPage } from '../words'
 
 export const dynamic = 'force-dynamic'
-
-const labels = {
-  en: {
-    title: 'Public accounting',
-    back: 'All petitions',
-    detail: 'Petition accounting',
-    intro:
-      'This test ledger shows donations received by Funraise and grants paid to charities in USD. Pledges count as donations only after settlement.',
-    pendingCents: 'Pending',
-    declinedCents: 'Declined',
-    uncertainCents: 'Awaiting reconciliation',
-    settledCents: 'Settled',
-    feesCents: 'Fees',
-    refundsCents: 'Refunds',
-    disputesCents: 'Disputes',
-    payoutsCents: 'Grants paid',
-    balanceCents: 'Remaining balance',
-    explanation:
-      'The remaining balance is the settled amount less fees, refunds, disputes and grants paid.',
-  },
-  es: {
-    title: 'Contabilidad pública',
-    back: 'Todas las peticiones',
-    detail: 'Cuentas de la petición',
-    intro:
-      'Este registro de prueba muestra las donaciones recibidas por Funraise y las subvenciones pagadas en USD. Solo se contabilizan como donaciones los cobros liquidados.',
-    pendingCents: 'Pendiente',
-    declinedCents: 'Rechazado',
-    uncertainCents: 'Por conciliar',
-    settledCents: 'Liquidado',
-    feesCents: 'Comisiones',
-    refundsCents: 'Reembolsos',
-    disputesCents: 'Disputas',
-    payoutsCents: 'Subvenciones pagadas',
-    balanceCents: 'Saldo restante',
-    explanation:
-      'El saldo es el importe liquidado menos las comisiones, reembolsos, disputas y subvenciones pagadas.',
-  },
-}
 
 async function Detail({ id, locale }: { id: string; locale: Locale }) {
   const ledger = await petitionLedger(id)
@@ -122,6 +85,13 @@ export default async function Page({ searchParams }: SearchPage) {
         locale={locale}
       />
     )
+  if (query.month !== undefined)
+    return (
+      <MonthlyReport
+        month={query.month}
+        locale={locale}
+      />
+    )
   const [page, viewer] = await Promise.all([allPledges(query.cursor), accountState()])
   const totals = page.accounting
   const text = labels[locale]
@@ -153,10 +123,19 @@ export default async function Page({ searchParams }: SearchPage) {
           </div>
         ))}
       </dl>
+      <GlobalDownload
+        locale={locale}
+        totals={totals}
+      />
+      <MonthPicker
+        locale={locale}
+        current={page.currentMonth}
+      />
       {page.petitions.length === 0 && <p>{words[locale].empty}</p>}
       {page.petitions.map(post => (
         <Link
           className='panel row between'
+          prefetch={false}
           data-pw='accounts-detail'
           key={post.id}
           href={href('/accounting', locale, { id: post.id })}

@@ -1,0 +1,38 @@
+import sql from 'sql-template-strings'
+import { write, type TransactionQuery } from '../../data-stores/psql/index.mts'
+import { page, pageSize } from '../social/pagination.mts'
+
+type Event = {
+  id: string
+  occurredAt: Date
+  actor: string
+  subject: string
+  decision: string
+}
+
+export async function decisions(cursor?: string) {
+  const { rows } = await write<Event>(sql`/* adminDecisions */
+    SELECT id, occurred_at AS "occurredAt", decision,
+      operator_key AS actor, COALESCE(record_key::text, permission_role::text, review_type::text) AS subject
+    FROM admin_decision_events
+    WHERE (${cursor ?? null}::uuid IS NULL OR id < ${cursor ?? null})
+    ORDER BY id DESC LIMIT ${pageSize + 1}
+  `)
+  return page(rows)
+}
+
+type Authorization =
+  `${'request' | 'approve' | 'cancel'}_${'grant' | 'dispute_release' | 'refund_release'}`
+
+// Call only after the guarded mutation succeeds and before committing its transaction.
+export async function recordAuthorization(
+  tx: TransactionQuery,
+  actor: string,
+  decision: Authorization,
+  subject: string,
+) {
+  await tx(sql`/* recordAuthorization */
+    INSERT INTO admin_decision_events (decision, operator_key, record_key)
+    VALUES (${decision}, ${actor}::uuid, ${subject}::uuid)
+  `)
+}

@@ -13,7 +13,7 @@ import { pledgeCard } from '../backend/services/petitions/pledge.mts'
 const { admin, approvedGrant, owner, charity, petition, dispatch, findCharge, file } =
   collectionFixture()
 
-async function importReport(operator: string, path: string, verified: boolean) {
+async function importReport(operator: string, path: string, verified: boolean, dryRun = false) {
   const child = Bun.spawn(
     [
       './dist/import-payments',
@@ -21,6 +21,7 @@ async function importReport(operator: string, path: string, verified: boolean) {
       operator,
       '--file',
       path,
+      ...(dryRun ? ['--dry-run'] : []),
       ...(verified ? ['--verified'] : []),
     ],
     { stdout: 'pipe', stderr: 'pipe' },
@@ -116,4 +117,34 @@ test('compiled importer records simultaneous replays once and retains late dispu
       status: 'settled',
     },
   ])
+})
+
+test('large batches validate, roll back dry runs, and commit once without exposing private inputs', async () => {
+  using folder = mkdtempDisposableSync(join(tmpdir(), 'funraise-import-'))
+  const path = join(folder.path, 'report.json')
+  const { chargeId } = await prepareReport(path)
+  const fees = Array.from({ length: 600 }, (_, i) => ({
+    chargeId,
+    kind: 'fee',
+    eventReference: `fee-${i}`,
+    usdCents: 1,
+  }))
+  writeFileSync(path, file(...fees, fees[0], { chargeId }))
+  const invalid = await importReport(admin, path, true, true)
+  expect(invalid.code).toBe(1)
+  expect(invalid.stderr).toContain('"row":601')
+  expect(invalid.stderr).toContain('"row":602')
+  expect(invalid.stderr).not.toContain(chargeId)
+  writeFileSync(path, file(...fees))
+  const preview = await importReport(admin, path, true, true)
+  expect(preview.code).toBe(0)
+  expect(JSON.parse(preview.stdout)).toMatchObject({
+    dryRun: true,
+    wouldInsert: 600,
+    duplicates: 0,
+  })
+  expect((await paymentAccounting(petition))?.charities[0].balanceCents).toBe('2000')
+  const applied = await importReport(admin, path, true)
+  expect(JSON.parse(applied.stdout)).toMatchObject({ inserted: 600, duplicates: 0 })
+  expect((await paymentAccounting(petition))?.charities[0].balanceCents).toBe('1400')
 })

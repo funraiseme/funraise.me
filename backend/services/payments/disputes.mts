@@ -1,3 +1,4 @@
+import { recordAuthorization } from '../admin/audit.mts'
 import sql from 'sql-template-strings'
 import { beginTransaction } from '../../data-stores/psql/index.mts'
 import { lockSettledCharges } from './grants.mts'
@@ -20,8 +21,11 @@ export async function requestRelease(
     ON CONFLICT (charge_id) WHERE cancelled_at IS NULL AND approved_at IS NULL DO NOTHING
     RETURNING id
   `)
+  const proposal = rows[0]
+  if (!proposal) return null
+  await recordAuthorization(tx, adminId, 'request_dispute_release', proposal.id)
   await tx.commit()
-  return rows[0]?.id ?? null
+  return proposal.id
 }
 
 export async function decideRelease(
@@ -53,6 +57,7 @@ export async function decideRelease(
     WHERE id IN (SELECT id FROM released)
   `)
   if (result.rowCount !== 1) return false
+  await recordAuthorization(tx, adminId, `${action}_dispute_release`, requestId)
   await tx.commit()
   return true
 }

@@ -1,0 +1,77 @@
+import { auditLog } from '../../lib/api/server/admin'
+import { calendar } from '../dates'
+import { AdminMore } from './more'
+
+const labels: Record<string, [string, string]> = {
+  role_member: ['Member role assigned', 'Rol de miembro asignado'],
+  role_staff: ['Staff role assigned', 'Rol de personal asignado'],
+  role_moderator: ['Moderator role assigned', 'Rol de moderador asignado'],
+  suspend: ['Account suspended', 'Cuenta suspendida'],
+  restore: ['Account reinstated', 'Cuenta restablecida'],
+  enable_completion: ['Completion permission granted', 'Permiso de confirmación concedido'],
+  disable_completion: ['Completion permission revoked', 'Permiso de confirmación revocado'],
+  approve_completion: ['Completion approved', 'Cumplimiento aprobado'],
+  request_collection: ['Collection requested', 'Cobros solicitados'],
+  accept_evidence: ['Evidence accepted', 'Evidencia aceptada'],
+  dismiss_evidence: ['Evidence dismissed', 'Evidencia descartada'],
+  accept_challenge: ['Challenge accepted', 'Impugnación aceptada'],
+  dismiss_challenge: ['Challenge dismissed', 'Impugnación descartada'],
+  hide: ['Reported content hidden', 'Contenido denunciado ocultado'],
+  dismiss: ['Report dismissed', 'Denuncia descartada'],
+  verify_charity: ['Charity verified', 'Organización verificada'],
+  reject_charity: ['Charity application rejected', 'Solicitud de organización rechazada'],
+  revoke_charity: ['Charity verification revoked', 'Verificación de organización revocada'],
+  public_figure: ['Public figure designated', 'Figura pública designada'],
+  private_person: ['Public figure status removed', 'Clasificación de figura pública retirada'],
+  enable_reviews: ['Reviews enabled', 'Reseñas activadas'],
+  disable_reviews: ['Reviews disabled', 'Reseñas desactivadas'],
+  request_grant: ['Grant requested', 'Subvención solicitada'],
+  approve_grant: ['Grant approved', 'Subvención aprobada'],
+  cancel_grant: ['Grant cancelled', 'Subvención cancelada'],
+  request_refund_release: ['Refund hold release requested', 'Liberación de reembolso solicitada'],
+  approve_refund_release: ['Refund hold release approved', 'Liberación de reembolso aprobada'],
+  cancel_refund_release: ['Refund hold release cancelled', 'Liberación de reembolso cancelada'],
+  request_dispute_release: ['Dispute hold release requested', 'Liberación de disputa solicitada'],
+  approve_dispute_release: ['Dispute hold release approved', 'Liberación de disputa aprobada'],
+  cancel_dispute_release: ['Dispute hold release cancelled', 'Liberación de disputa cancelada'],
+  accepted: ['Payment notice acceptance confirmed', 'Aceptación del aviso de pago confirmada'],
+  retry: ['Payment notice retry authorized', 'Reintento del aviso de pago autorizado'],
+  import_adjustment: ['Adjustment imported', 'Ajuste importado'],
+}
+
+export async function Audit({ es, cursor }: { es: boolean; cursor?: string }) {
+  const { items, nextCursor } = await auditLog(cursor)
+  const clock = calendar[es ? 'es' : 'en'].minute
+  return (
+    <section className='stack'>
+      <h2>{es ? 'Registro de decisiones' : 'Decision log'}</h2>
+      <p>
+        {es
+          ? 'Decisiones financieras y de moderación, de más reciente a más antigua.'
+          : 'Financial and moderation decisions, newest first.'}
+      </p>
+      {!items.length && <p>{es ? 'No hay decisiones registradas.' : 'No decisions recorded.'}</p>}
+      {items.map(item => (
+        <article
+          key={item.id}
+          className='card stack'
+          data-pw='audit-decision'
+        >
+          <strong>{labels[item.decision]?.[es ? 1 : 0] ?? item.decision}</strong>
+          <time dateTime={item.occurredAt}>{clock.format(new Date(item.occurredAt))} UTC</time>
+          <small>
+            {es ? 'Operador' : 'Operator'} · {item.actor}
+          </small>
+          <small>
+            {es ? 'Registro o ajuste' : 'Record or setting'} · {item.subject}
+          </small>
+        </article>
+      ))}
+      <AdminMore
+        es={es}
+        cursor={nextCursor}
+        tab='audit'
+      />
+    </section>
+  )
+}

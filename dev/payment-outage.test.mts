@@ -1,0 +1,70 @@
+import { expect, spyOn, test } from 'bun:test'
+import { openPaymentDispatcher } from '../backend/queues/payments/enqueues.mts'
+import { processPaymentJob } from '../backend/workers/payments/workers.mts'
+import { paymentAccounting } from '../backend/services/payments/accounting.mts'
+import { attachCard } from '../backend/services/payments/cards.mts'
+import { collectionFixture } from '../backend/services/payments/collection-fixture.mts'
+import { approveCompletion, requestCollection } from '../backend/services/petitions/completion.mts'
+import { pledgeCard } from '../backend/services/petitions/pledge.mts'
+import * as gateway from '../backend/services/payments/gateway.mts'
+
+const { admin, owner, petition, charity, findCharge } = collectionFixture()
+
+async function pending() {
+  const card = await attachCard(owner, 'fake-valid-nonce')
+  await pledgeCard(owner, card, petition, charity, 800)
+  await approveCompletion(admin, petition, 'Verified')
+  await requestCollection(admin, petition)
+}
+
+async function takeJob() {
+  const { queue, dispatchCollections } = openPaymentDispatcher()
+  try {
+    expect(await dispatchCollections()).toBe(1)
+    const chargeId = await findCharge()
+    const job = await queue.getJob(`charge-${chargeId}`)
+    if (!job) throw new Error('Missing job')
+    await job.remove()
+    return { name: job.name, data: job.data }
+  } finally {
+    await queue.close()
+  }
+}
+
+test('database connection failure and queue refusal leave the collection recoverable', async () => {
+  await pending()
+  const missing = new URL(process.env.DATABASE_URL ?? '')
+  missing.pathname = `/voucha-tmp-absent-${Bun.randomUUIDv7()}`
+  const child = Bun.spawn(['bun', 'dev/offline-dispatch.mts'], {
+    stdout: 'ignore',
+    stderr: 'ignore',
+    env: { ...process.env, DATABASE_URL: missing.href },
+  })
+  expect(await child.exited).toBe(42)
+  const { queue, dispatchCollections } = openPaymentDispatcher()
+  try {
+    using unavailable = spyOn(queue, 'addBulk').mockRejectedValue(new Error('Queue unavailable'))
+    await expect(dispatchCollections()).rejects.toThrow()
+    expect(unavailable).toHaveBeenCalledTimes(1)
+  } finally {
+    await queue.close()
+  }
+  const original = await findCharge()
+  const job = await takeJob()
+  expect(job.data).toEqual({ chargeId: original })
+  await processPaymentJob(job)
+  expect((await paymentAccounting(petition))?.charities[0].settledCents).toBe('800')
+})
+
+test('a processor disconnect after claim cannot initiate a second sale', async () => {
+  await pending()
+  const job = await takeJob()
+  using offline = spyOn(gateway, 'chargeCard').mockRejectedValue(new Error('Gateway disconnected'))
+  await expect(processPaymentJob(job)).rejects.toThrow()
+  await processPaymentJob(job)
+  expect(offline).toHaveBeenCalledTimes(1)
+  expect((await paymentAccounting(petition))?.charities[0]).toMatchObject({
+    uncertainCents: '800',
+    settledCents: '0',
+  })
+})

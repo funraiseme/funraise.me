@@ -33,6 +33,7 @@ export function PostCard({ post, viewer, locale, detail = false }: Props) {
       <div className='content'>
         <div className='row byline'>
           <Link
+            prefetch={false}
             data-pw='post-topic'
             className='eyebrow'
             href={href(`/topics/${post.topicId}`, locale)}

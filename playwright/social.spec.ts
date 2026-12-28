@@ -178,6 +178,14 @@ test('private people cannot be reviewed while eligible brands accept reviews and
     .setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: cover })
   await page.getByTestId('image-submit').click()
   await expect(page.getByTestId('post-image')).toBeVisible()
+  await expect(page.getByTestId('image-open')).toHaveText('Replace cover image')
+  await expect
+    .poll(() =>
+      page
+        .getByTestId('post-image')
+        .evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0),
+    )
+    .toBe(true)
   await reloadPage(page)
   await expect(page.getByTestId('post-image')).toBeVisible()
   await expect(page.getByTestId('image-open')).toHaveText('Replace cover image')
@@ -209,6 +217,24 @@ test('members can keep or cancel a single pledge before staff confirmation', asy
   await page.getByTestId('account').click()
   await expect(page).toHaveURL('/account')
   const entry = page.getByRole('article').filter({ hasText: 'Evergreen Trails' })
+  await expect(entry.getByText('Default card')).toBeVisible()
+  await page.getByTestId('replace-card').click()
+  await page.getByTestId('replace-card').click()
+  await expect(page.getByTestId('test-card')).toHaveCount(0)
+  await page.getByTestId('replace-card').click()
+  await page.getByTestId('test-card').click()
+  await expect(page.getByTestId('change-pledge-card')).toHaveCount(2)
+  await entry.getByTestId('change-pledge-card').click()
+  await expect(entry).toContainText(
+    'Use the default card for your $8.16 pledge to Evergreen Trails?',
+  )
+  await entry.getByTestId('confirm-pledge-card').click()
+  await expect(entry.getByRole('status')).toContainText('Card updated')
+  await reloadPage(page)
+  await expect(entry.getByText('Default card')).toBeVisible()
+  await expect(page.getByRole('article').filter({ hasText: 'Repair Together' })).toContainText(
+    'Previous card',
+  )
   await entry.getByTestId('cancel-pledge').click()
   await expect(entry.getByText('Cancel your $8.16 pledge to Evergreen Trails?')).toBeVisible()
   await entry.getByTestId('keep-pledge').click()

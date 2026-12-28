@@ -2,6 +2,44 @@
   "coverage": "complete",
   "currentDatabase": "funraise",
   "enums": {
+    "admin_decisions": {
+      "values": [
+        "role_member",
+        "role_staff",
+        "role_moderator",
+        "suspend",
+        "restore",
+        "enable_completion",
+        "disable_completion",
+        "approve_completion",
+        "request_collection",
+        "accept_evidence",
+        "dismiss_evidence",
+        "accept_challenge",
+        "dismiss_challenge",
+        "hide",
+        "dismiss",
+        "verify_charity",
+        "reject_charity",
+        "revoke_charity",
+        "public_figure",
+        "private_person",
+        "enable_reviews",
+        "disable_reviews",
+        "request_grant",
+        "approve_grant",
+        "cancel_grant",
+        "request_refund_release",
+        "approve_refund_release",
+        "cancel_refund_release",
+        "request_dispute_release",
+        "approve_dispute_release",
+        "cancel_dispute_release",
+        "accepted",
+        "retry",
+        "import_adjustment"
+      ]
+    },
     "charge_states": {
       "values": [
         "ready",
@@ -93,9 +131,158 @@
     }
   },
   "formatVersion": 2,
-  "functions": {},
+  "functions": {
+    "fn_reject_mutation()": {
+      "definition": "CREATE OR REPLACE FUNCTION public.fn_reject_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'This record is append-only' USING ERRCODE = '55000';\nEND;\n$function$\n",
+      "returnsSet": false
+    }
+  },
   "schema": "public",
   "tables": {
+    "admin_decision_events": {
+      "checkConstraints": {
+        "ck_admin_decision_events__subject": {
+          "definition": "CHECK (((num_nonnulls(record_key, permission_role, review_type) = 1) AND\nCASE\n    WHEN (decision = ANY (ARRAY['enable_completion'::admin_decisions, 'disable_completion'::admin_decisions])) THEN ((permission_role IS NOT NULL) AND (permission_role = ANY (ARRAY['staff'::user_roles, 'moderator'::user_roles])))\n    WHEN (decision = ANY (ARRAY['enable_reviews'::admin_decisions, 'disable_reviews'::admin_decisions])) THEN (review_type IS NOT NULL)\n    ELSE (record_key IS NOT NULL)\nEND))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "decision": {
+          "collation": null,
+          "comment": "Action taken by an authorized operator.",
+          "dataType": "admin_decisions",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        },
+        "id": {
+          "collation": null,
+          "comment": "UUIDv7 orders events for the audit cursor.",
+          "dataType": "uuid",
+          "defaultExpression": "uuidv7()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "occurred_at": {
+          "collation": null,
+          "comment": "Database time when the action was recorded in its originating transaction.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "clock_timestamp()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "operator_key": {
+          "collation": null,
+          "comment": "Operator UUID at decision time. Retained even if that account is removed.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 4
+        },
+        "permission_role": {
+          "collation": null,
+          "comment": "Role affected by a completion permission change.",
+          "dataType": "user_roles",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 6
+        },
+        "record_key": {
+          "collation": null,
+          "comment": "Historical record UUID at decision time, independent of later deletion or revocation.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 5
+        },
+        "review_type": {
+          "collation": null,
+          "comment": "Topic type affected by a review setting change.",
+          "dataType": "topic_types",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 7
+        }
+      },
+      "comment": "Append-only decisions for the administrator audit screen. Operations owns retention. Review retention before production and preserve records pending that decision.",
+      "foreignKeys": {},
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "pk_admin_decision_events": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_admin_decision_events ON public.admin_decision_events USING btree (id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "id"
+        ],
+        "definition": "PRIMARY KEY (id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {
+        "trigger_admin_decision_events_reject_mutation": {
+          "definition": "CREATE TRIGGER trigger_admin_decision_events_reject_mutation BEFORE DELETE OR UPDATE ON public.admin_decision_events FOR EACH ROW EXECUTE FUNCTION fn_reject_mutation()"
+        },
+        "trigger_admin_decision_events_reject_truncate": {
+          "definition": "CREATE TRIGGER trigger_admin_decision_events_reject_truncate BEFORE TRUNCATE ON public.admin_decision_events FOR EACH STATEMENT EXECUTE FUNCTION fn_reject_mutation()"
+        }
+      },
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
     "card_pledges": {
       "checkConstraints": {
         "ck_card_pledges__positive_amount": {
@@ -3924,6 +4111,30 @@
           "unique": false,
           "valid": true
         },
+        "idx_payment_entries__recorded_at": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_payment_entries__recorded_at ON public.payment_entries USING btree (recorded_at)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "recorded_at",
+              "descending": false,
+              "expression": "recorded_at",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.timestamptz_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
         "pk_payment_entries": {
           "accessMethod": "btree",
           "constraintBacked": true,
@@ -5383,6 +5594,144 @@
           "post_type"
         ],
         "definition": "PRIMARY KEY (petition_id, post_type)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "pledge_card_changes": {
+      "checkConstraints": {},
+      "columns": {
+        "changed_at": {
+          "collation": null,
+          "comment": "Time of the most recent confirmation to use the new default card.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "statement_timestamp()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 4
+        },
+        "charity_id": {
+          "collation": null,
+          "comment": "One beneficiary selected by the donor.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        },
+        "owner_user_id": {
+          "collation": null,
+          "comment": "Donor who authorized a different card for this pledge.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "petition_id": {
+          "collation": null,
+          "comment": "Petition whose condition remains unchanged.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        }
+      },
+      "comment": "Latest explicit card change shown in donor pledge history. Cancelling the pledge removes the confirmation so a new promise starts without it.",
+      "foreignKeys": {
+        "fk_pledge_card_changes__owner_user_id_petition_id_charity_id": {
+          "columns": [
+            "owner_user_id",
+            "petition_id",
+            "charity_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (owner_user_id, petition_id, charity_id) REFERENCES card_pledges(owner_user_id, petition_id, charity_id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "owner_user_id",
+            "petition_id",
+            "charity_id"
+          ],
+          "referencedTable": "card_pledges",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "pk_pledge_card_changes": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_pledge_card_changes ON public.pledge_card_changes USING btree (owner_user_id, petition_id, charity_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "owner_user_id",
+              "descending": false,
+              "expression": "owner_user_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "petition_id",
+              "descending": false,
+              "expression": "petition_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "charity_id",
+              "descending": false,
+              "expression": "charity_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "owner_user_id",
+          "petition_id",
+          "charity_id"
+        ],
+        "definition": "PRIMARY KEY (owner_user_id, petition_id, charity_id)"
       },
       "relationKind": "table",
       "rowSecurity": {
@@ -7009,6 +7358,54 @@
               "expression": "charity_id",
               "nullsFirst": false,
               "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_revoked_pledges__pledged_at": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_revoked_pledges__pledged_at ON public.revoked_pledges USING btree (pledged_at)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "pledged_at",
+              "descending": false,
+              "expression": "pledged_at",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.timestamptz_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_revoked_pledges__revoked_at": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_revoked_pledges__revoked_at ON public.revoked_pledges USING btree (revoked_at)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "revoked_at",
+              "descending": false,
+              "expression": "revoked_at",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.timestamptz_ops",
               "orderingSupported": true
             }
           ],

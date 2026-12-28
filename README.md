@@ -111,6 +111,9 @@ pair. Completion and pledge creation lock the same post to prevent late pledges.
 
 - `GET /api/v1/accounting` reports global promises and ledger balances in USD cents as decimal strings.
   The paginated index retains financial records for moderated petitions and omits their titles.
+- `GET /api/v1/accounting/months/YYYY-MM` groups all petitions by UTC month. New and canceled
+  promises count in their respective months. Net change counts ledger movements by recording time.
+  Download monthly or all-time totals as JSON from the public accounting page.
 - `GET /api/v1/accounting/:id` reports the petition total and each eligible charity’s subtotal,
   including charities without pledges. Public results omit supporter and card identifiers.
 
@@ -127,7 +130,7 @@ does not authorize collection. An authorized reviewer must separately approve co
 Members can challenge an approval before an administrator requests collection. There is
 no mandatory waiting period between approval and collection.
 
-The same petition lock serializes pledges, approval, cancellation, challenges and the
+Independent pledges share a petition lock. Exclusive lifecycle changes serialize approval, cancellation, challenges and the
 collection request. Pending challenges block collection. Upholding a challenge reopens
 the petition, subject to its original deadline, and preserves the earlier approval in
 the challenge record. Reviewers cannot decide their own submissions. An administrator
@@ -155,6 +158,15 @@ Sandbox receipts are not tax documents. The [operator guide](infra/README.md) co
 email delivery, uncertain outcomes and refund reconciliation.
 
 ### Staff and payments
+
+Replacing the default card affects future pledges. In **My pledges**, donors can
+confirm moving one eligible open pledge to that card. Approval, expiration, a changed
+default or a canceled and recreated pledge invalidates a stale selection.
+
+Administrators can page through an append-only decision log covering moderation,
+permissions and financial actions recorded since migration 0300. It stores operator and
+subject identifiers or setting values without evidence text or payment credentials.
+Review retention before launch.
 
 Only administrators can approve completion by default. In the staff console an administrator
 can grant that permission to staff or moderators, assign roles, suspend users, verify charities,

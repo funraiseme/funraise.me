@@ -18,7 +18,7 @@ export default async function Account({
     >
       <h1 className='page-title'>{es ? 'Mi cuenta' : 'My account'}</h1>
       <AccountForm
-        key={state.user?.id ?? 'guest'}
+        key={state.user?.cardId ?? state.user?.id ?? 'guest'}
         es={es}
         preview={state.preview}
         name={state.user?.name}
@@ -28,6 +28,7 @@ export default async function Account({
         <MyPledges
           es={es}
           cursor={params.cursor}
+          cardId={state.user.cardId}
         />
       )}
     </section>

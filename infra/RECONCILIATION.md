@@ -86,7 +86,7 @@ the keyboard. Restrict this command and database credentials to authorized opera
 
 Compare the gateway report to the original charge and beneficiary before importing. Keep the
 source file in restricted storage outside the repository. Supply a UTF-8 JSON array of one
-to 250 adjustments, at most 1 MiB. The example uses a placeholder internal charge UUID.
+to 10,000 adjustments, at most 4 MiB. The example uses a placeholder internal charge UUID.
 
 ```json
 [
@@ -123,3 +123,14 @@ unsettled charge or a payout exceeding the remaining balance rejects the entire 
 The `payment_imports` table links each new ledger entry to the administrator, source digest
 and import timestamp. A refund or dispute after payout can leave a negative balance that
 requires operator review. Investigate errors against the ledger before resubmitting.
+
+## Validate an adjustment file
+
+Add `--dry-run` to the verified import command to check the same authorization,
+grant allocations, refund evidence and balances, then roll back. The report includes
+the file digest, duplicate count and proposed insert count. Disputed sandbox sales
+fail the preview without recording a hold. Review them independently before proceeding.
+Validation reports list the first 25 invalid or duplicate rows by one-based position.
+Row zero means the batch size is invalid. No row content is printed.
+A preview reserves no funds. Import the same verified bytes without the flag to run
+all checks again and commit atomically. Keep sandbox refunds to two sales per file.

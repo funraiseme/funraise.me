@@ -30,6 +30,7 @@ type Summary = Totals &
     'charityId' | 'charityName' | 'pendingCents' | 'uncertainCents' | 'declinedCents'
   >
 type Index = {
+  currentMonth: string
   accounting: Summary
   petitions: { id: string; title: string | null; pledgedCents: string }[]
   nextCursor: string | null
@@ -64,6 +65,29 @@ export const petitionLedger = cache(async function petitionLedger(id: string) {
     }
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) notFound()
+    throw err
+  }
+})
+
+type MonthlyReport = {
+  currentMonth: string
+  month: string
+  timeZone: 'UTC'
+  currency: 'USD'
+  inProgress: boolean
+  totals: Omit<Summary, 'currency' | 'pledgedCents' | 'balanceCents'> & {
+    newPledgesCents: string
+    canceledPledgesCents: string
+    netChangeCents: string
+  }
+}
+
+export const monthLedger = cache(async function monthLedger(month: string) {
+  if (typeof month !== 'string' || !/^\d{4}-\d{2}$/u.test(month)) notFound()
+  try {
+    return await serverApi.get<MonthlyReport>(`/api/v1/accounting/months/${month}`)
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 422) notFound()
     throw err
   }
 })

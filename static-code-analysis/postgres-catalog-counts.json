@@ -9,6 +9,7 @@
   "crossTableTriggerFunctions": [],
   "rowLockTriggerFunctions": [],
   "tables": [
+    "admin_decision_events",
     "card_pledges",
     "charity_applications",
     "collection_requests",
@@ -32,6 +33,7 @@
     "petition_charities",
     "petition_completions",
     "petition_deadlines",
+    "pledge_card_changes",
     "post_details",
     "post_images",
     "post_replies",
@@ -51,8 +53,12 @@
     "users",
     "verified_charities"
   ],
-  "triggers": [],
+  "triggers": [
+    "admin_decision_events.trigger_admin_decision_events_reject_mutation",
+    "admin_decision_events.trigger_admin_decision_events_reject_truncate"
+  ],
   "indexes": [
+    "admin_decision_events.pk_admin_decision_events",
     "card_pledges.idx_card_pledges__followed_feed",
     "card_pledges.idx_card_pledges__owner_history",
     "card_pledges.idx_card_pledges__owner_user_id_card_id",
@@ -111,6 +117,7 @@
     "payment_charges.uq_payment_charges__provider_reference",
     "payment_dispute_reviews.pk_payment_dispute_reviews",
     "payment_entries.idx_payment_entries__charge_id",
+    "payment_entries.idx_payment_entries__recorded_at",
     "payment_entries.pk_payment_entries",
     "payment_entries.uq_payment_entries__event_reference",
     "payment_entries.uq_payment_entries__settlement",
@@ -131,6 +138,7 @@
     "petition_completions.idx_petition_completions__approved_by_id",
     "petition_completions.pk_petition_completions",
     "petition_deadlines.pk_petition_deadlines",
+    "pledge_card_changes.pk_pledge_card_changes",
     "post_details.idx_post_details__topic_id_post_id",
     "post_details.pk_post_details",
     "post_images.idx_post_images__uploaded_by_id",
@@ -154,6 +162,8 @@
     "refund_releases.uq_refund_releases__open",
     "revoked_pledges.idx_revoked_pledges__owner_user_id_card_id",
     "revoked_pledges.idx_revoked_pledges__petition_id_charity_id",
+    "revoked_pledges.idx_revoked_pledges__pledged_at",
+    "revoked_pledges.idx_revoked_pledges__revoked_at",
     "revoked_pledges.pk_revoked_pledges",
     "saved_cards.pk_saved_cards",
     "topic_review_settings.pk_topic_review_settings",

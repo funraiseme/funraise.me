@@ -56,8 +56,13 @@ export async function staffAccounts(cursor: string | null | undefined) {
 
 export async function setRole(admin: string, id: string, role: 'member' | 'moderator' | 'staff') {
   const { rowCount } = await write(sql`/* setStaffRole */
-    UPDATE users SET role = ${role} WHERE id = ${id} AND role <> 'admin'
-      AND EXISTS (SELECT 1 FROM users WHERE id = ${admin} AND role = 'admin')
+    WITH changed AS (
+      UPDATE users SET role = ${role} WHERE id = ${id} AND role <> 'admin'
+        AND EXISTS (SELECT 1 FROM users WHERE id = ${admin} AND role = 'admin')
+      RETURNING id
+    )
+    INSERT INTO admin_decision_events (decision, operator_key, record_key)
+    SELECT ${`role_${role}`}, ${admin}::uuid, id FROM changed
   `)
   return rowCount === 1
 }
@@ -65,12 +70,24 @@ export async function setRole(admin: string, id: string, role: 'member' | 'moder
 export async function suspend(admin: string, id: string, enabled: boolean) {
   const result = enabled
     ? await write(sql`/* suspendUser */
-      INSERT INTO user_suspensions (user_id, administrator_user_id)
-      SELECT id, ${admin} FROM users WHERE id = ${id} AND role <> 'admin'
-        AND EXISTS (SELECT 1 FROM users WHERE id = ${admin} AND role = 'admin')
-      ON CONFLICT DO NOTHING`)
+    WITH changed AS (
+        INSERT INTO user_suspensions (user_id, administrator_user_id)
+        SELECT id, ${admin} FROM users WHERE id = ${id} AND role <> 'admin'
+          AND EXISTS (SELECT 1 FROM users WHERE id = ${admin} AND role = 'admin')
+        ON CONFLICT DO NOTHING
+      RETURNING user_id
+    )
+    INSERT INTO admin_decision_events (decision, operator_key, record_key)
+    SELECT 'suspend', ${admin}::uuid, user_id FROM changed
+  `)
     : await write(sql`/* unsuspendUser */
-      DELETE FROM user_suspensions WHERE user_id = ${id}
-        AND EXISTS (SELECT 1 FROM users WHERE id = ${admin} AND role = 'admin')`)
+    WITH changed AS (
+        DELETE FROM user_suspensions WHERE user_id = ${id}
+          AND EXISTS (SELECT 1 FROM users WHERE id = ${admin} AND role = 'admin')
+      RETURNING user_id
+    )
+    INSERT INTO admin_decision_events (decision, operator_key, record_key)
+    SELECT 'restore', ${admin}::uuid, user_id FROM changed
+  `)
   return result.rowCount === 1
 }

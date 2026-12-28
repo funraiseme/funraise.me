@@ -83,7 +83,7 @@ DATABASE_URL=postgres://localhost/voucha-tmp-preview bash ci/restore.sh
 
 The script streams the dump into a new disposable database, replays migrations twice,
 checks the committed catalog and compares counts and ordered digests for seven populated
-payment tables. It drops only the database it created. Run `bash ci/restore.test.sh`
+payment tables and the administrator decision log. It drops only the database it created. Run `bash ci/restore.test.sh`
 for offline safety checks.
 
 Restore backups into an isolated database with no running workers or outbound email.
