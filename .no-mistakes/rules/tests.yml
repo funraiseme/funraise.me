@@ -1,20 +1,26 @@
 - rule: no-test-git-sha
   scope: repository
-  include: ['**/*.test.*', '**/*.spec.*', '**/*-fixture.mts']
+  include:
+    - '**/*.test.*'
+    - '**/*.spec.*'
+    - '**/tests/**'
+    - '**/*-fixture.*'
+    - backend/services/preview/fixtures.mts
+    - playwright/**
 - rule: integration-test-no-mocks
   scope: repository
-  include: ['playwright/**/*.ts', 'backend/api/**/*.test.mts']
+  include: ['playwright/**/*.ts', 'backend/api/**/*.test.mts', 'backend/api/**/*-fixture.mts']
   options:
     forbiddenModules: [msw, nock, sinon]
 - rule: test-no-dependency-pins
   scope: repository
 - rule: test-no-duplicate-bodies
   scope: repository
-  include: ['**/*.test.*', '**/*.spec.*']
+  include: ['**/*.test.*', '**/*.spec.*', '**/tests/**']
 - rule: test-no-retries
   scope: repository
   options:
-    testCommands: [[bun, test], [bun, run, coverage], [bun, run, e2e]]
+    testCommands: [[bun, test], [bun, run, test], [bun, run, coverage], [bun, run, e2e]]
     files: [playwright.config.ts]
 - rule: test-fixture-size-cap
   scope: repository
@@ -23,31 +29,137 @@
     eachCalls: [it.each, test.each]
     eachTableMode: all-elements
     scopes:
-      tests: ['**/*.test.ts', '**/*.test.mts', '**/*.spec.ts']
-      helpers: ['**/*-fixture.mts']
+      tests:
+        [
+          '**/*.test.ts',
+          '**/*.test.tsx',
+          '**/*.test.mts',
+          '**/*.spec.ts',
+          '**/*.spec.tsx',
+          '**/*.spec.mts',
+        ]
+      helpers:
+        - '**/*-fixture.mts'
+        - '**/test-helpers/**/*.ts'
+        - '**/test-helpers/**/*.mts'
+        - 'playwright/helpers/**/*.ts'
+        - backend/services/preview/fixtures.mts
 - rule: test-email-domain-policy
   scope: repository
-  include: ['**/*.test.*', '**/*.spec.*', '**/*-fixture.mts', 'playwright/**']
+  include:
+    - '**/*.test.*'
+    - '**/*.spec.*'
+    - '**/*-fixture.*'
+    - backend/services/preview/fixtures.mts
+    - playwright/**
   options:
     bannedDomains: [example.com, gmail.com, outlook.com, yahoo.com]
-    allowedEmailPatterns: ['(?i)^[a-z0-9._%+{}$-]+@example\.test$']
     replacement: test-<hash>@example.test
-    extensions: [.mts, .ts, .tsx]
+    extensions:
+      [
+        .cjs,
+        .css,
+        .csv,
+        .cts,
+        .html,
+        .js,
+        .json,
+        .jsonc,
+        .md,
+        .mjs,
+        .mts,
+        .sql,
+        .ts,
+        .tsx,
+        .txt,
+        .xml,
+        .yml,
+        .yaml,
+      ]
 - name: asynchronous tests wait for observable results
   rule: forbidden-calls
   scope: repository
   options:
     roots:
-      - glob: ['backend/**/*.test.mts', 'playwright/**/*.ts', 'cloudflare-worker/**/*.test.ts']
+      - glob:
+          - '**/*.test.{mts,ts,tsx}'
+          - '**/*.spec.{mts,ts,tsx}'
+          - '**/*-fixture.mts'
+          - '**/test-helpers/**/*.{mts,ts,tsx}'
+          - 'playwright/**/*.ts'
     traversal: file
     unknownCalls: ignore
     targets:
       - global: setTimeout
+      - global: setInterval
+      - global: setImmediate
       - terminal: waitForTimeout
+      - exact: Bun.sleep
+      - exact: Bun.sleepSync
+      - moduleExport: { module: bun, export: sleep }
+      - moduleExport: { module: bun, export: sleepSync }
       - moduleExport: { module: node:timers, export: setTimeout }
+      - moduleExport: { module: node:timers, export: setInterval }
+      - moduleExport: { module: node:timers, export: setImmediate }
       - moduleExport: { module: node:timers/promises, export: setTimeout }
+      - moduleExport: { module: node:timers/promises, export: setInterval }
+      - moduleExport: { module: node:timers/promises, export: setImmediate }
+      - terminal: runIsolatedDatabaseCase
+- name: Bun tests use deterministic assertions
+  rule: forbidden-calls
+  scope: repository
+  options:
+    roots:
+      - glob: ['**/*.test.{mts,ts,tsx}', '**/*-fixture.mts', '**/test-helpers/**/*.{mts,ts,tsx}']
+    traversal: file
+    unknownCalls: ignore
+    targets:
+      - exact: performance.now
+      - exact: process.memoryUsage
+      - exact: expect.poll
+- name: browser integration tests use the running services
+  rule: forbidden-calls
+  scope: repository
+  options:
+    roots:
+      - glob: ['playwright/**/*.ts']
+    traversal: file
+    unknownCalls: ignore
+    targets:
+      - moduleExport: { module: 'bun:test', export: mock }
+      - moduleExport: { module: 'bun:test', export: spyOn }
+      - exact: mock.module
+      - exact: vi.mock
+      - exact: vi.doMock
+      - exact: vi.importMock
+      - exact: vi.fn
+      - exact: vi.spyOn
+      - exact: vi.stubGlobal
+      - exact: jest.mock
+      - exact: jest.doMock
+- name: tests use bounded fixtures for static analysis
+  rule: forbidden-calls
+  scope: repository
+  options:
+    roots:
+      - glob: ['**/*.test.{mts,ts,tsx}', '**/*.spec.{mts,ts,tsx}']
+    traversal: transitive
+    unknownCalls: ignore
+    targets:
+      - moduleExport: { module: no-mistakes, export: analyzeProject }
+      - moduleExport: { module: no-mistakes, export: analyzeTypeScriptModules }
+      - moduleExport: { module: no-mistakes, export: check }
+      - moduleExport: { module: no-mistakes, export: ciTopology }
+      - moduleExport: { module: no-mistakes, export: ciTopologyImpact }
+      - moduleExport: { module: no-mistakes, export: dependencies }
+      - moduleExport: { module: no-mistakes, export: importUsages }
+      - moduleExport: { module: no-mistakes, export: resolveCheck }
+      - moduleExport: { module: no-mistakes, export: resolveConfig }
+      - moduleExport: { module: no-mistakes, export: symbols }
+      - moduleExport: { module: no-mistakes, export: testsPlan }
+      - moduleExport: { module: no-mistakes, export: validateMermaidMarkdown }
 - rule: test-no-live-repository-scan
   scope: repository
   options:
     roots:
-      - glob: ['backend/**/*.test.mts', 'cloudflare-worker/**/*.test.ts', 'playwright/**/*.spec.ts']
+      - glob: ['**/*.test.{mts,ts,tsx}', '**/*.spec.{mts,ts,tsx}']

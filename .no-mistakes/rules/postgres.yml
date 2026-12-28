@@ -20,11 +20,12 @@
 - rule: postgres-lock-reason
   scope: repository
   severity: error
-  include: ['backend/services/**/*.mts']
+  include: ['backend/services/**/*.{ts,mts,js,sql}']
   exclude: ['**/*.test.*']
   options:
     importSpecifier: '../../data-stores/psql/index.mts'
     executorFactoryNames: [beginTransaction]
     executorTypeNames: [TransactionQuery, QueryExecutor, PoolClient, QueryOptions]
     extraExecutorNames: [readPool, writePool, psql]
+    sqlInclude: ['backend/services/**/*.sql']
     maxUnmarked: 0

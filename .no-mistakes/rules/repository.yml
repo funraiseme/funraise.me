@@ -25,7 +25,7 @@
 - rule: no-empty-or-comments-only-files
   scope: repository
   options:
-    extensions: [.ts, .mts, .tsx, .js, .jsx, .mjs, .cjs, .sql, .css]
+    extensions: [.ts, .mts, .cts, .tsx, .js, .jsx, .mjs, .cjs, .sql, .css]
 - rule: file-extension-policy
   scope: repository
   options:
@@ -142,6 +142,7 @@
 - rule: production-exports-only-used-by-tests
   scope: repository
   options:
+    unanalyzable: report
     ignoreExportsUsedInFile: true
     productionRoots: [backend, web, cloudflare-worker]
     # Wrangler imports the default fetch handler at runtime.
@@ -153,6 +154,8 @@
         '**/*.test.*',
         '**/*.spec.*',
         '**/*-fixture.mts',
+        '**/__tests__/**',
+        '**/test-helpers/**',
         'backend/api/v1/petitions/listener.mts',
         'playwright/**',
       ]

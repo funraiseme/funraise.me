@@ -12,6 +12,10 @@
   scope: repository
   severity: error
 - rule: github-actions-download-integrity
+  options:
+    shellSourceInclude: ['ci/**/*.sh', '.github/workflows/**/*.sh', '.github/actions/*/*.sh']
+    strictSequencing: true
+    skipAnnotationScope: line
   scope: repository
   severity: error
 - rule: github-actions-no-required-pr-path-filters
@@ -37,11 +41,26 @@
 - rule: github-actions-secret-allowlist
   scope: repository
   severity: error
-  options: { unlistedWorkflows: deny }
+  options:
+    builtInExemptions: []
+    allowed:
+      .github/workflows/ci.yml: []
+    unlistedWorkflows: deny
 - rule: github-actions-runner-policy
   scope: repository
   severity: error
   options:
+    requiredJobs:
+      ci.yml:verify: ubuntu-latest
+      ci.yml:containers: ubuntu-24.04-arm
+      ci.yml:workflow-policy: ubuntu-latest
+      ci.yml:infrastructure: ubuntu-latest
+    exactLabelJobs:
+      ubuntu-24.04-arm: ['ci.yml:containers']
+    restrictedLabels:
+      ubuntu-slim:
+        disallowServices: true
+        disallowedActionPrefixes: ['docker/']
     allowedLabels: [ubuntu-latest, ubuntu-slim, ubuntu-24.04-arm]
     unanalyzable: report
 - rule: dependabot-cooldown-policy
@@ -99,10 +118,13 @@
 - rule: bash-empty-array-nounset
   scope: repository
   options:
+    unanalyzable: report
     files: [ci/smoke-images.sh]
 - rule: shellcheck-runner
   scope: repository
   options:
+    shebangDirs: [.]
+    trackedOnly: true
     shellFiles: [.githooks/commit-msg, .githooks/pre-push, ci/smoke-images.sh]
     shellcheck: { severity: info }
     unanalyzable: report
@@ -118,6 +140,10 @@
     forbidSecretsInherit: true
     forbiddenActivityTypes:
       - types: [ready_for_review, converted_to_draft]
+    forbidConcurrencyGroupCollisions: true
+    concurrencyPolicy:
+      .github/workflows/ci.yml:
+        { pending: coalesce-latest, cancellation: conditional, scope: [pull-request, sha] }
     jobInventory:
       .github/workflows/ci.yml:
         [verify, containers, links, workflow-policy, gitleaks, infrastructure]

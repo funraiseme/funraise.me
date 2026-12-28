@@ -28,5 +28,7 @@
     unknownCalls: ignore
     targets:
       - exact: crypto.randomUUID
+      - exact: globalThis.crypto.randomUUID
       - moduleExport: { module: node:crypto, export: randomUUID }
       - moduleExport: { module: crypto, export: randomUUID }
+      - moduleExport: { module: uuid, export: v4 }

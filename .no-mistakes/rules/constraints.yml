@@ -49,6 +49,7 @@
   options:
     sqlInclude:
       - backend/data-stores/psql/migrations/**/*.sql
+      - backend/data-stores/psql/config-driven/**/*.sql
       - backend/data-stores/psql/views/**/*.sql
     allowDirective: redundant-index-guard-allow
 

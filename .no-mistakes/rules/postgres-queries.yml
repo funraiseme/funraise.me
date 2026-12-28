@@ -22,9 +22,11 @@
     sqlInclude:
       - backend/**/*.sql
       - ci/**/*.sql
-    include: &a1
-      - backend/**/*.{ts,mts}
+    include:
+      - backend/**/*.{ts,mts,js}
+      - ci/**/*.{ts,mts}
     importSpecifier: ../../data-stores/psql/index.mts
+    extraExecutorNames: [readPool, writePool, psql]
     executorFactoryNames:
       - beginTransaction
     executorTypeNames:
@@ -46,6 +48,7 @@
     - '**/*.test.*'
   options:
     importSpecifier: ../../data-stores/psql/index.mts
+    extraExecutorNames: [readPool, writePool, psql]
     executorFactoryNames:
       - beginTransaction
     executorTypeNames:
@@ -53,6 +56,7 @@
       - QueryExecutor
       - PoolClient
       - QueryOptions
+    baselineUnanalyzed: true
     sqlInclude:
       - backend/services/**/*.sql
 - name: runtime queries identify executed statements
@@ -63,6 +67,7 @@
     effort: low
     unanalyzable: advise
     importSpecifier: ../../data-stores/psql/index.mts
+    extraExecutorNames: [readPool, writePool, psql]
     executorFactoryNames:
       - beginTransaction
     executorTypeNames:
@@ -71,10 +76,10 @@
       - PoolClient
       - Pool
       - QueryOptions
-    include: *a1
+    include: &backendSources
+      - backend/**/*.{ts,mts,js}
     exclude:
       - '**/*.test.*'
-      - '**/*-fixture.mts'
 - name: tests do not mutate shared database state
   rule: postgres-no-test-state-mutation
   scope: repository
@@ -103,6 +108,7 @@
   options:
     unanalyzable: advise
     importSpecifier: ../../data-stores/psql/index.mts
+    extraExecutorNames: [readPool, writePool, psql]
     executorFactoryNames:
       - beginTransaction
     executorTypeNames:
@@ -129,7 +135,7 @@
     sqlInclude:
       - backend/data-stores/psql/config-driven/**/*.sql
     unanalyzableSql: fail
-    include: *a1
+    include: *backendSources
     exclude:
       - '**/*.test.*'
       - '**/*fixture*.*'
@@ -151,7 +157,7 @@
     schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
     sqlInclude:
       - backend/data-stores/psql/config-driven/**/*.sql
-    include: *a1
+    include: *backendSources
     exclude:
       - '**/*.test.*'
       - '**/*-fixture.mts'
@@ -166,6 +172,7 @@
   options:
     unanalyzableSql: fail
     importSpecifier: ../../data-stores/psql/index.mts
+    extraExecutorNames: [readPool, writePool, psql]
     executorFactoryNames:
       - beginTransaction
     executorTypeNames:
@@ -197,7 +204,7 @@
       - QueryExecutor
       - PoolClient
       - QueryOptions
-    include: *a1
+    include: *backendSources
     exclude:
       - '**/*.test.*'
       - '**/*-fixture.mts'
@@ -220,7 +227,7 @@
       - QueryExecutor
       - PoolClient
       - QueryOptions
-    include: *a1
+    include: *backendSources
     exclude:
       - '**/*.test.*'
       - '**/*-fixture.mts'
@@ -239,7 +246,7 @@
       - PoolClient
       - QueryOptions
     schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
-    include: *a1
+    include: *backendSources
     exclude:
       - '**/*.test.*'
       - '**/*-fixture.mts'
@@ -260,7 +267,7 @@
       - PoolClient
       - QueryOptions
     schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
-    include: *a1
+    include: *backendSources
     exclude:
       - '**/*.test.*'
       - '**/*-fixture.mts'
@@ -281,7 +288,9 @@
       - PoolClient
       - QueryOptions
     schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
-    include: *a1
+    include:
+      - backend/**/*.{ts,mts,js}
+      - backend/data-stores/psql/migrations/**/*.sql
     exclude:
       - '**/*.test.*'
       - '**/*-fixture.mts'
@@ -307,12 +316,12 @@
       - QueryExecutor
       - PoolClient
       - QueryOptions
-    bannedShapes:
+    bannedShapes: &bannedShapes
       - correlated-exists-set-operation
       - not-in-subquery
       - count-for-existence
       - banned-function-call
-    shapeOptions:
+    shapeOptions: &shapeOptions
       bannedFunctionCall:
         functions:
           - name: uuidv7
@@ -324,12 +333,28 @@
     sqlInclude:
       - backend/data-stores/psql/config-driven/**/*.sql
       - backend/data-stores/psql/views/**/*.sql
-      - backend/data-stores/psql/migrations/**/*.sql
-    include: *a1
+    include:
+      - backend/**/*.{ts,mts,js}
+      - backend/data-stores/psql/config-driven/**/*.sql
+      - backend/data-stores/psql/views/**/*.sql
     exclude:
       - '**/*.test.*'
       - '**/*-fixture.mts'
     unanalyzableSql: fail
+- name: reject unsafe PostgreSQL query shapes in migrations
+  rule: postgres-sql-shape-policy
+  scope: repository
+  severity: error
+  options:
+    executorNames: []
+    bannedShapes: *bannedShapes
+    shapeOptions: *shapeOptions
+    include:
+      - backend/data-stores/psql/migrations/**/*.sql
+    sqlInclude:
+      - backend/data-stores/psql/migrations/**/*.sql
+    # Procedural DO blocks remain visible for manual review. Definite violations fail.
+    unanalyzableSql: advise
 - name: generated UUIDv7 timestamps are not query predicates
   rule: postgres-generated-column-predicates
   scope: repository
@@ -347,7 +372,7 @@
       - backend/data-stores/psql/migrations/**/*.sql
       - backend/data-stores/psql/views/**/*.sql
       - backend/data-stores/psql/config-driven/**/*.sql
-    include: *a1
+    include: *backendSources
     exclude:
       - '**/*.test.*'
       - '**/*-fixture.mts'
@@ -359,7 +384,7 @@
       - join
       - order-by
     unanalyzableSql: fail
-- name: runtime DML omits trigger-maintained updated_at
+- name: runtime DML omits generated columns
   rule: postgres-no-generated-column-writes
   scope: repository
   severity: error
@@ -375,7 +400,11 @@
       - QueryOptions
     sqlInclude:
       - backend/data-stores/psql/migrations/**/*.sql
-    include: *a1
+    include:
+      - backend/**/*.{ts,mts,tsx,js,sql}
+      - integration-tests/**/*.{ts,mts,tsx,js,sql}
+      - playwright/**/*.{ts,mts,tsx,js,sql}
+      - web/**/*.{ts,mts,tsx,js,sql}
 - name: tables are read and returned with explicit columns
   rule: postgres-explicit-columns
   scope: repository
@@ -388,7 +417,7 @@
       - QueryExecutor
       - PoolClient
       - QueryOptions
-    include: *a1
+    include: *backendSources
     exclude:
       - '**/*.test.*'
       - '**/*-fixture.mts'
@@ -410,13 +439,19 @@
       - QueryExecutor
       - PoolClient
       - QueryOptions
-    include: *a1
+    include: *backendSources
     exclude:
       - '**/*.test.*'
       - '**/*-fixture.mts'
     unanalyzableSql: fail
     schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
     partitionKeys: require
+- name: configuration SQL does not contain schema DDL
+  rule: postgres-sql-statement-policy
+  scope: repository
+  options:
+    sqlInclude:
+      - backend/data-stores/psql/config-driven/**/*.sql
 - name: executed INSERTs stay replay-safe
   rule: postgres-idempotent-insert
   scope: repository
@@ -451,7 +486,7 @@
       - PoolClient
       - QueryOptions
     schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
-    include: *a1
+    include: *backendSources
     exclude:
       - '**/*.test.*'
       - '**/*-fixture.mts'

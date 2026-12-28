@@ -26,7 +26,7 @@
     "db:catalog": "no-mistakes postgres catalog --connection-env DATABASE_URL --schema public --current-database funraise --coverage complete --output backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json",
     "build:edge": "bun build cloudflare-worker/index.ts --target browser --outdir dist/edge",
     "format": "oxfmt --check",
-    "standards": "bun dev/check-standards.mts",
+    "standards": "bun test ./dev/check-standards.test.mts && bun dev/check-standards.mts",
     "quality": "bun run format && bun run standards && bun dev/verify-supply-chain.mts && bun run licenses && no-mistakes --lock-timeout 180 check && no-mistakes --lock-timeout 180 playwright check && bun run lint && bun run ast-grep && bun run dependencies && bun run duplicates && bun run unused && bun run knip:production-exports",
     "commitlint": "commitlint",
     "licenses": "bun dev/check-licenses.mts"

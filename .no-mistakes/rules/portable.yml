@@ -7,7 +7,7 @@
 - rule: unconstructed-error-class
   scope: repository
   options:
-    testFiles: ['**/*.test.*', '**/*.spec.*']
+    testFiles: ['**/*.test.*', '**/*.spec.*', 'test-helpers/**', '**/test-helpers/**']
 - rule: query-reached-per-item
   scope: repository
   exclude: ['**/*.test.*', '**/*.spec.*', '**/*-fixture.mts']
@@ -60,11 +60,13 @@
     normalizeIdentifiers: true
     normalizeRaise: true
 - rule: postgres-sql-fragment-escape
+  severity: error
   scope: repository
   exclude: ['**/*.test.*']
   options:
     trustedSqlTags: [{ module: sql-template-strings, name: default }]
 - rule: postgres-column-requires-trigger
+  severity: error
   scope: repository
   options:
     schemaCatalogPath: *catalog
@@ -76,6 +78,7 @@
         forEachRow: true
         allowColumnList: false
 - rule: postgres-json-relation-ids
+  severity: error
   scope: repository
   options:
     importSpecifier: '../../data-stores/psql/index.mts'
@@ -85,10 +88,25 @@
     idKeyPattern: '(^id$|Id$|_id$)'
     include: ['backend/**/*.{ts,mts,js}']
     exclude: ['**/*.test.*']
-    sqlInclude: ['backend/data-stores/psql/migrations/**/*.sql']
+    sqlInclude:
+      [
+        'backend/data-stores/psql/migrations/**/*.sql',
+        'backend/data-stores/psql/config-driven/**/*.sql',
+      ]
 - rule: forbidden-lint-suppressions
   scope: repository
   options:
-    files: ['web/app/**/*.{ts,tsx}', 'web/components/**/*.{ts,tsx}', 'web/lib/**/*.{ts,tsx}']
+    files:
+      - 'web/app/**/*.{js,jsx,mjs,mts,ts,tsx}'
+      - 'web/components/**/*.{js,jsx,mjs,mts,ts,tsx}'
+      - 'web/hooks/**/*.{js,jsx,mjs,mts,ts,tsx}'
+      - 'web/lib/**/*.{js,jsx,mjs,mts,ts,tsx}'
     rulePrefixes: [react-hooks-js/, react/]
     banBlanketDisable: true
+- rule: forbidden-lint-suppressions
+  scope: repository
+  options:
+    files: ['**/*.{test,spec}.{ts,mts,cts,tsx}', '**/__tests__/**/*.{ts,mts,cts,tsx}']
+    ruleIds: [max-lines, eslint/max-lines]
+    banBlanketDisable: true
+    message: Split the test or extract shared helpers instead of disabling the line limit.

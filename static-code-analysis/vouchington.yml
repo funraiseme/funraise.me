@@ -1,4 +1,11 @@
 revision: 45dcfb94f543a0dbadf92366e6b5e09b7956cac6
+advisory: [postgres-grouping-not-aggregation, postgres-no-transformed-uuid-predicates]
+upstreamAdvisory:
+  - postgres-column-check-constraints
+  - postgres-grouping-not-aggregation
+  - postgres-materialized-view-shape
+  - postgres-no-transformed-uuid-predicates
+  - test-no-live-repository-scan
 differences:
   - reason: Bun checks cooldown and bans overrides in dev/verify-supply-chain.mts.
     rules: [pnpm-overrides-ban, pnpm-release-age-policy]
@@ -12,7 +19,9 @@ differences:
         package-json-workspace-coverage,
         workspace-package-cycles,
       ]
-  - reason: Bun discovers the backend and edge tests. dev/check-coverage.mts checks LCOV for unloaded files. The Vitest project and mock selectors do not run here.
+  - reason:
+      Bun discovers the backend and edge tests. dev/check-coverage.mts checks LCOV for unloaded
+      files. The Vitest project and mock selectors do not run here.
     rules:
       [
         github-actions-vitest-project-selection,
@@ -23,7 +32,9 @@ differences:
         vitest-project-policy,
         vitest-test-correspondence,
       ]
-  - reason: No native contract coverage producers, Storybook components, backend agents or local skill packages exist.
+  - reason:
+      No native contract coverage producers, Storybook components, backend agents or local skill
+      packages exist.
     rules:
       [
         coverage-producer-assertion-owner,
@@ -34,7 +45,9 @@ differences:
       ]
   - reason: The web project uses relative imports without TypeScript path aliases.
     rules: [tsconfig-alias-folder-mapping]
-  - reason: No AWS setup actions, workflow cache steps, publishing scripts or image composite actions. Direct build steps have timeouts.
+  - reason:
+      No AWS setup actions, workflow cache steps, publishing scripts or image composite actions.
+      Direct build steps have timeouts.
     rules:
       [
         github-actions-action-timeout-pair,
@@ -42,18 +55,15 @@ differences:
         github-actions-cache-setup-policy,
         github-actions-run-command-policy,
       ]
-  - reason: No Zsh scripts.
-    rules: [zsh-readonly-parameter]
-referenceRules:
+  - { reason: No Zsh scripts., rules: [zsh-readonly-parameter] }
+# Rules with repository-specific declarations or documented differences.
+otherRules:
   - agents-md-max-size
-  - ast-grep-ignore-freshness
   - banned-paths
   - banned-renamed-files
   - bash-empty-array-nounset
-  - complexity
   - config-path-references
   - coverage-producer-assertion-owner
-  - dependabot-cooldown-policy
   - doc-consistency
   - file-extension-policy
   - finite-set-consistency
@@ -66,109 +76,39 @@ referenceRules:
   - github-actions-action-timeout-pair
   - github-actions-cache-key-policy
   - github-actions-cache-setup-policy
-  - github-actions-checkout-credentials
-  - github-actions-composite-step-schema
-  - github-actions-consistent-action-pins
-  - github-actions-docker-host-ports
-  - github-actions-download-integrity
-  - github-actions-env-policy
-  - github-actions-job-permissions
   - github-actions-job-timeouts
-  - github-actions-local-action-checkout
-  - github-actions-max-inline-script-lines
-  - github-actions-no-poll-wait-job
   - github-actions-no-required-pr-path-filters
   - github-actions-pinned-hash
-  - github-actions-pr-diff-range
-  - github-actions-reusable-workflow-permissions
   - github-actions-run-command-policy
   - github-actions-runner-policy
   - github-actions-script-expressions
-  - github-actions-secret-allowlist
-  - github-actions-step-timeouts
-  - github-actions-test-timeout-literals
   - github-actions-vitest-project-selection
   - github-actions-workflow-script-paths
-  - integration-test-no-mocks
   - lockfile-allowlist
   - markdown-child-links
-  - markdown-eval-tests
-  - markdown-link-display-text
-  - markdown-mermaid-validation
-  - markdown-reachability
-  - markdown-structure-budget
   - nextjs-no-api-routes
-  - nextjs-no-caching
-  - nextjs-redirect-destinations
   - no-empty-or-comments-only-files
-  - no-git-identity-mutation
-  - no-mistakes-config
   - no-placeholder-never-type-reexports
-  - no-single-enqueue-in-loop
-  - no-sparse-checkout
   - no-test-git-sha
-  - package-json-export-target-prefix
   - package-json-nested-workspace-coverage
   - package-json-registry-only
   - package-json-required-fields
   - package-json-workspace-coverage
-  - playwright-coverage
-  - playwright-no-serial
-  - playwright-prefer-test-id-locators
-  - playwright-unique-html-ids
-  - playwright-unique-test-ids
   - pnpm-overrides-ban
   - pnpm-release-age-policy
-  - postgres-array-columns
-  - postgres-bounded-statements
   - postgres-catalog-counts
-  - postgres-column-check-constraints
   - postgres-column-naming
   - postgres-column-requires-trigger
-  - postgres-conflict-ordering
-  - postgres-constraint-validate
-  - postgres-duplicate-function-body
-  - postgres-explain-write-rollback
-  - postgres-explicit-columns
-  - postgres-finite-text-columns
-  - postgres-fk-index
   - postgres-generated-column-predicates
-  - postgres-grouping-not-aggregation
   - postgres-held-client-imported-calls
-  - postgres-idempotent-insert
-  - postgres-identifier-length
-  - postgres-json-relation-ids
-  - postgres-key-column-types
-  - postgres-lock-inventory
   - postgres-lock-ordering
-  - postgres-lock-reason
-  - postgres-lock-written-rows-only
-  - postgres-materialized-view-shape
-  - postgres-no-add-column
   - postgres-no-generated-column-writes
-  - postgres-no-mutable-sql-registry
-  - postgres-no-offset
-  - postgres-no-test-state-mutation
-  - postgres-no-transformed-uuid-predicates
-  - postgres-no-unbounded-sql-identifier
-  - postgres-object-naming
-  - postgres-polymorphic-target
-  - postgres-redundant-index
-  - postgres-relational-storage
-  - postgres-require-fk-on-delete
-  - postgres-require-named-constraints
   - postgres-require-query-annotation
-  - postgres-required-comments
   - postgres-required-predicates
-  - postgres-sql-fragment-escape
   - postgres-sql-shape-policy
   - postgres-sql-statement-policy
-  - postgres-status-with-lifecycle-timestamps
   - postgres-table-shape
   - production-dependency-declarations
-  - production-exports-only-used-by-tests
-  - query-reached-per-item
-  - queue-rate-limit-error-delay
   - react-no-nested-buttons-and-links
   - require-files-in-subdirs
   - require-storybook-stories
@@ -177,12 +117,7 @@ referenceRules:
   - required-entrypoint-reachability
   - required-local-docs
   - server-route-client-boundary
-  - shellcheck-runner
-  - strict-package-layout
   - structured-config-policy
-  - test-email-domain-policy
-  - test-fixture-size-cap
-  - test-no-dependency-pins
   - test-no-duplicate-bodies
   - test-no-live-repository-scan
   - test-no-retries
@@ -198,6 +133,465 @@ referenceRules:
   - vitest-project-mapping
   - vitest-project-policy
   - vitest-test-correspondence
-  - workflow-topology-policy
   - workspace-package-cycles
   - zsh-readonly-parameter
+# Settings from the pinned reference used for offline comparison.
+exact:
+  ast-grep-ignore-freshness: { scope: repository }
+  github-actions-checkout-credentials:
+    scope: repository
+    options: { defaultBranch: main, unanalyzable: report }
+  github-actions-composite-step-schema: { scope: repository }
+  github-actions-consistent-action-pins: { scope: repository }
+  github-actions-docker-host-ports: { scope: repository }
+  github-actions-env-policy: { scope: repository, options: { required: { BASH_ENV: /dev/null } } }
+  github-actions-job-permissions: { scope: repository }
+  github-actions-local-action-checkout: { scope: repository }
+  github-actions-max-inline-script-lines: { scope: repository, options: { maxLines: 3 } }
+  github-actions-no-poll-wait-job:
+    scope: repository
+    options: { pollCommands: [gh api, gh run view, gh run list, gh pr checks] }
+  github-actions-pr-diff-range: { scope: repository }
+  github-actions-reusable-workflow-permissions: { scope: repository }
+  github-actions-step-timeouts: { scope: repository, options: { maxMinutes: 30 } }
+  github-actions-test-timeout-literals: { scope: repository, options: { allow: [] } }
+  markdown-eval-tests: { scope: repository, options: { include: ['**/*.test.mts'] } }
+  markdown-link-display-text: { scope: repository, include: ['**/*.md'] }
+  markdown-mermaid-validation: { scope: repository, include: ['**/*.md'] }
+  nextjs-no-caching: { projects: [web] }
+  nextjs-redirect-destinations:
+    scope: repository
+    options:
+      configPath: web/next.config.ts
+      appRoot: web/app
+      includeRewrites: false
+      trackedRoutesOnly: true
+  no-git-identity-mutation: { scope: repository }
+  no-mistakes-config: { scope: repository }
+  no-sparse-checkout: { scope: repository }
+  package-json-export-target-prefix:
+    { scope: repository, include: [package.json, '**/package.json'] }
+  playwright-coverage: { projects: [web] }
+  playwright-prefer-test-id-locators: { projects: [web], tests: { playwright: [chromium] } }
+  playwright-unique-html-ids: { projects: [web] }
+  playwright-unique-test-ids: { projects: [web] }
+  postgres-constraint-validate:
+    scope: repository
+    options: { sqlInclude: [backend/data-stores/psql/migrations/**/*.sql] }
+  postgres-duplicate-function-body:
+    scope: repository
+    options:
+      schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+      minClusterSize: 2
+      minTokens: 1
+      normalizeIdentifiers: true
+      normalizeRaise: true
+  postgres-fk-index:
+    scope: repository
+    options:
+      sqlInclude: [backend/data-stores/psql/migrations/**/*.sql]
+      allowDirective: fk-index-guard-allow
+      allowedColumns: []
+      allowedTables: []
+  postgres-identifier-length:
+    scope: repository
+    options:
+      sqlInclude:
+        - backend/data-stores/psql/migrations/**/*.sql
+        - backend/data-stores/psql/views/**/*.sql
+        - backend/data-stores/psql/config-driven/**/*.sql
+      maxBytes: 63
+  postgres-no-add-column:
+    scope: repository
+    options:
+      sqlInclude: [backend/data-stores/psql/migrations/**/*.sql]
+      allowedMigrations: []
+  postgres-require-named-constraints:
+    scope: repository
+    options: { sqlInclude: [backend/data-stores/psql/migrations/**/*.sql] }
+  postgres-status-with-lifecycle-timestamps:
+    scope: repository
+    options:
+      schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+      statusColumns: [status, state]
+      lifecycleVerbs:
+        - approved
+        - rejected
+        - claimed
+        - leased
+        - paid
+        - bounced
+        - completed
+        - cancelled
+        - canceled
+        - failed
+        - started
+        - finished
+        - sent
+        - delivered
+        - published
+        - archived
+        - revoked
+        - expired
+        - resolved
+        - dismissed
+        - processed
+        - dispatched
+        - ignored
+        - blocked
+        - stale
+        - exchanged
+        - acknowledged
+      minLifecycleColumns: 2
+  queue-rate-limit-error-delay:
+    scope: repository
+    include: [backend/**/*.mts]
+    options:
+      targets:
+        - module: glide-mq
+          export: Worker.RateLimitError
+          instanceDelayProperty: delayMs
+        - module: glide-mq
+          export: BroadcastWorker.RateLimitError
+          instanceDelayProperty: delayMs
+        - { module: glide-mq, export: GroupRateLimitError, delayArgument: 0 }
+  strict-package-layout:
+    scope: repository
+    options:
+      testFilePatterns: ['*.test.mts', '*.spec.mts', '*.generated.test.mts']
+      testDirName: __tests__
+      packages:
+        - root: backend/queues
+          sourceExtension: .mts
+          allowedRootFiles:
+            - package.json
+            - config.mts
+            - maintenance-config.mts
+            - queue-names.mts
+            - types.mts
+            - queues.mts
+            - enqueues.mts
+          allowedSubdirs: [enqueues, payload]
+        - root: backend/workers
+          sourceExtension: .mts
+          allowedRootFiles:
+            - package.json
+            - types.mts
+            - workers.mts
+            - processors.mts
+            - work-limits.mts
+            - test-support.mts
+          allowedSubdirs: [workers, processors]
+  test-no-dependency-pins: { scope: repository }
+sharedOptions:
+  complexity: { max: 30, fileMax: 48 }
+  dependabot-cooldown-policy: { minimumDays: 7 }
+  github-actions-download-integrity: { strictSequencing: true, skipAnnotationScope: line }
+  github-actions-secret-allowlist: { builtInExemptions: [] }
+  integration-test-no-mocks: { forbiddenModules: [msw, nock, sinon] }
+  markdown-reachability: { rootFilenames: [AGENTS.md], maxDepth: 3 }
+  markdown-structure-budget: { maxLines: 180, maxChars: 12000, maxTables: 1, maxMermaid: 1 }
+  no-single-enqueue-in-loop: { singleExportPattern: '^enqueue[A-Z]', bulkExportPattern: Bulk }
+  playwright-no-serial: { allowlist: [] }
+  postgres-array-columns:
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    neverAllowElementTypes: [uuid]
+    allowEnumElements: true
+  postgres-bounded-statements:
+    materializedBodies: report
+    maxDomainRows: 5000
+    executorTypeNames: [TransactionQuery, QueryExecutor, PoolClient, QueryOptions]
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    include: ['backend/**/*.{ts,mts,js}']
+  postgres-column-check-constraints:
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    columns:
+      - pattern: '*_count'
+        types: [smallint, integer, bigint]
+        require: non-negative
+  postgres-conflict-ordering:
+    executorTypeNames: [TransactionQuery, QueryExecutor, PoolClient, QueryOptions]
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    sqlInclude: [backend/data-stores/psql/config-driven/**/*.sql]
+    safeDirective: deadlock-safe
+  postgres-explain-write-rollback:
+    sqlInclude: [backend/**/*.sql, ci/**/*.sql]
+    executorTypeNames: [TransactionQuery, QueryExecutor, PoolClient, QueryOptions]
+  postgres-explicit-columns:
+    executorTypeNames: [TransactionQuery, QueryExecutor, PoolClient, QueryOptions]
+    include: ['backend/**/*.{ts,mts,js}']
+    sqlInclude: [backend/data-stores/psql/views/**/*.sql]
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    maxColumns: 0
+    checkReturning: true
+  postgres-finite-text-columns:
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    columnTypes: [text, character varying]
+    namePatterns: [(^|_)(status|state|kind|type|source|category|mode|channel)$]
+  postgres-grouping-not-aggregation:
+    executorTypeNames: [TransactionQuery, QueryExecutor, PoolClient, QueryOptions]
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    include: ['backend/**/*.{ts,mts,js}']
+  postgres-idempotent-insert:
+    executorTypeNames: [TransactionQuery, QueryExecutor, PoolClient, QueryOptions]
+    sqlInclude: [backend/data-stores/psql/config-driven/**/*.sql]
+    include: ['backend/data-stores/psql/config-driven/**/*.{ts,mts,js,sql}']
+    scanEmbedded: true
+  postgres-json-relation-ids:
+    executorTypeNames: [TransactionQuery, QueryExecutor, PoolClient, QueryOptions]
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    idKeyPattern: (^id$|Id$|_id$)
+    include: ['backend/**/*.{ts,mts,js}']
+  postgres-key-column-types:
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    allowedTypes:
+      - uuid
+      - bigint
+      - boolean
+      - bytea
+      - integer
+      - numeric(5,4)
+      - smallint
+      - timestamp with time zone
+    allowEnumTypes: true
+  postgres-lock-inventory:
+    executorTypeNames: [TransactionQuery, QueryExecutor, PoolClient, QueryOptions]
+    sqlInclude: [backend/services/**/*.sql]
+    baselineUnanalyzed: true
+  postgres-lock-reason:
+    executorTypeNames: [TransactionQuery, QueryExecutor, PoolClient, QueryOptions]
+    sqlInclude: [backend/services/**/*.sql]
+    maxUnmarked: 0
+  postgres-lock-written-rows-only:
+    executorTypeNames: [TransactionQuery, QueryExecutor, PoolClient, QueryOptions]
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    include:
+      - backend/**/*.{ts,mts,js}
+      - backend/data-stores/psql/migrations/**/*.sql
+    sqlInclude: [backend/data-stores/psql/migrations/**/*.sql]
+    checks:
+      share-lock-then-write: fail
+      redundant-prelock: advise
+      redundant-subquery-lock: advise
+      prelock-to-read-prior-value: advise
+      guard-exists-lock: advise
+      row-lock-in-trigger-function: fail
+  postgres-materialized-view-shape:
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    minAdditionalIndexes: 1
+    windowFunctions: [fn_min_uuidv7]
+  postgres-no-mutable-sql-registry:
+    unanalyzable: advise
+    executorTypeNames: [TransactionQuery, QueryExecutor, PoolClient, QueryOptions]
+  postgres-no-offset:
+    executorTypeNames: [TransactionQuery, QueryExecutor, PoolClient, QueryOptions]
+    sqlInclude:
+      - backend/data-stores/psql/views/**/*.sql
+      - backend/data-stores/psql/migrations/**/*.sql
+      - backend/data-stores/psql/config-driven/**/*.sql
+  postgres-no-test-state-mutation:
+    executorTypeNames:
+      - TransactionQuery
+      - QueryExecutor
+      - PoolClient
+      - QueryOptions
+      - OwnedTransaction
+      - Pool
+    testGlobs:
+      - '**/*.test.{ts,tsx,mts}'
+      - '**/*.spec.{ts,tsx,mts}'
+      - '**/vitest.setup*.{ts,mts}'
+    helperRoots: ['**/test-helpers/**/*.{ts,mts}']
+    unanalyzable: advise
+  postgres-no-transformed-uuid-predicates:
+    executorTypeNames: [TransactionQuery, QueryExecutor, PoolClient, QueryOptions]
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    include: ['backend/**/*.{ts,mts,js}']
+  postgres-no-unbounded-sql-identifier:
+    effort: low
+    executorTypeNames: [TransactionQuery, QueryExecutor, PoolClient, QueryOptions]
+    include: ['backend/**/*.{ts,mts,js}']
+  postgres-object-naming:
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    patterns:
+      index: ^idx_{table}__[a-z0-9_]+$
+      uniqueIndex: ^(idx|uq)_{table}__[a-z0-9_]+$
+      trigger: ^trigger_[a-z0-9_]+$
+      function: ^fn_[a-z0-9_]+$
+      triggerFunction: ^fn_(reject|update|project|create|lock|register|ensure)_[a-z0-9_]+$
+      view: ^view_[a-z0-9_]+$
+      materializedView: ^mv_[a-z0-9_]+$
+      table: ^[a-z][a-z0-9_]*$
+      column: ^[a-z][a-z0-9_]*$
+      enum: ^[a-z][a-z0-9_]*$
+    checkConstraintBackedIndexes: false
+    tableMinWords: 2
+    abbreviations: { enabled: true, minLetters: 3 }
+    deniedTokens:
+      - { token: ap, replacement: activitypub }
+      - { token: og, replacement: open_graph }
+      - { token: mod, replacement: moderator }
+      - { token: mipr, replacement: membership_ineligible_purchase_reversal }
+      - { token: op, replacement: operation }
+      - { token: ack, replacement: acknowledgment }
+      - { token: pct, replacement: percent }
+      - { token: ms, replacement: milliseconds }
+      - { token: hn, replacement: hacker_news }
+      - { token: lang, replacement: language }
+      - { token: config, replacement: configuration }
+      - { token: cfg, replacement: configuration }
+      - { token: rel, replacement: relation }
+      - { token: uid, replacement: user_id }
+      - { token: pos, replacement: positive }
+      - { token: pub, replacement: published }
+      - { token: conv, replacement: conversation }
+      - { token: msg, replacement: message }
+      - { token: uniq, replacement: unique }
+      - { token: fk, replacement: foreign_key }
+      - { token: ses, replacement: amazon_ses }
+    spelling:
+      acknowledgement: acknowledgment
+      blacklist: blocklist
+      whitelist: allowlist
+    doubleUnderscore:
+      allowPattern: ^(retained_relation__[a-z0-9]+(_[a-z0-9]+)*__[a-z0-9]+(_[a-z0-9]+)*__[a-z0-9]+(_[a-z0-9]+)*|relation__[a-z0-9]+(_[a-z0-9]+)*__[a-z0-9]+(_[a-z0-9]+)*__[a-z0-9]+(_[a-z0-9]+)*(__votes)?)$
+  postgres-polymorphic-target:
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+  postgres-redundant-index: { allowDirective: redundant-index-guard-allow }
+  postgres-relational-storage:
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    checkSharedPrimaryKeys: true
+    checkCompositePrimaryKeys: true
+    checkGeneratedCompositePrimaryKeys: true
+  postgres-require-fk-on-delete: { sqlInclude: [backend/data-stores/psql/migrations/**/*.sql] }
+  postgres-required-comments:
+    schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
+    objects: [table, view, materialized-view, column]
+  postgres-sql-fragment-escape:
+    { trustedSqlTags: [{ module: sql-template-strings, name: default }] }
+  production-exports-only-used-by-tests: { ignoreExportsUsedInFile: true }
+  query-reached-per-item: { exemptCappedCursorPageReads: true, effects: [postgres, valkey] }
+  shellcheck-runner: { shebangDirs: [.], trackedOnly: true }
+  test-email-domain-policy:
+    extensions:
+      - .cjs
+      - .css
+      - .csv
+      - .cts
+      - .html
+      - .js
+      - .json
+      - .jsonc
+      - .md
+      - .mjs
+      - .mts
+      - .sql
+      - .ts
+      - .tsx
+      - .txt
+      - .xml
+      - .yml
+      - .yaml
+  test-fixture-size-cap:
+    threshold: 1000
+    eachCalls: [it.each, test.each]
+    eachTableMode: all-elements
+  workflow-topology-policy:
+    forbiddenEvents: [pull_request_target]
+    forbidSecretsInherit: true
+    forbiddenActivityTypes: [{ types: [ready_for_review, converted_to_draft] }]
+    forbidConcurrencyGroupCollisions: true
+# Local declarations default to a single repository-wide check.
+# Multiple applications and narrower top-level file/project scopes are listed here.
+localScopes:
+  test-no-duplicate-bodies:
+    - scope: repository
+      include: ['**/*.test.*', '**/*.spec.*', '**/tests/**']
+  banned-renamed-files: [repository, repository]
+  complexity:
+    - scope: repository
+      include: ['**/*.{js,mts,jsx,ts,tsx}']
+      exclude: ['**/*.test.*', '**/*.spec.*']
+  forbidden-calls:
+    - { scope: repository, exclude: ['**/*.test.*', '**/*-fixture.mts'] }
+    - repository
+    - repository
+    - repository
+    - repository
+  forbidden-dependencies: [repository, repository]
+  forbidden-lint-suppressions: [repository, repository]
+  integration-test-no-mocks:
+    - scope: repository
+      include:
+        - playwright/**/*.ts
+        - backend/api/**/*.test.mts
+        - backend/api/**/*-fixture.mts
+  markdown-reachability: [{ scope: repository, include: ['**/*.md'] }]
+  markdown-structure-budget: [{ scope: repository, include: ['**/*.md'] }]
+  nextjs-no-api-routes: [{ projects: [web] }]
+  no-placeholder-never-type-reexports: [{ scope: repository, include: ['**/*.{ts,tsx,mts,cts}'] }]
+  no-single-enqueue-in-loop:
+    - scope: repository
+      include: [backend/**/*.mts]
+      exclude: ['**/*.test.mts']
+  no-test-git-sha:
+    - scope: repository
+      include:
+        - '**/*.test.*'
+        - '**/*.spec.*'
+        - '**/tests/**'
+        - '**/*-fixture.*'
+        - backend/services/preview/fixtures.mts
+        - playwright/**
+  postgres-catalog-counts:
+    - scope: repository
+      include: ['backend/services/**/*.{ts,mts,js,sql}']
+      exclude: ['**/*.test.*', '**/*-fixture.mts']
+    - repository
+  postgres-column-naming: [repository, repository]
+  postgres-held-client-imported-calls:
+    - scope: repository
+      include: ['backend/**/*.{mts,ts}']
+      exclude: ['**/*.test.*']
+  postgres-lock-inventory:
+    - scope: repository
+      include: ['backend/services/**/*.{ts,mts,js,sql}']
+      exclude: ['**/*.test.*']
+  postgres-lock-reason:
+    - scope: repository
+      include: ['backend/services/**/*.{ts,mts,js,sql}']
+      exclude: ['**/*.test.*']
+  postgres-require-fk-on-delete:
+    - exclude: [backend/data-stores/psql/migrations/0070-00-00-posts.sql]
+      scope: repository
+  postgres-sql-fragment-escape: [{ scope: repository, exclude: ['**/*.test.*'] }]
+  postgres-sql-shape-policy: [repository, repository]
+  postgres-sql-statement-policy:
+    - repository
+    - scope: repository
+      include: ['backend/**/*.{ts,mts,sql}']
+      exclude: ['**/*.test.*']
+    - repository
+  query-reached-per-item:
+    - scope: repository
+      exclude: ['**/*.test.*', '**/*.spec.*', '**/*-fixture.mts']
+  react-no-nested-buttons-and-links: [{ scope: repository, include: [web/**/*.tsx] }]
+  required-entrypoint-reachability: [repository, repository]
+  server-route-client-boundary:
+    [{ scope: repository, projects: [backend], exclude: ['**/*.test.*'] }]
+  test-email-domain-policy:
+    - scope: repository
+      include:
+        - '**/*.test.*'
+        - '**/*.spec.*'
+        - '**/*-fixture.*'
+        - backend/services/preview/fixtures.mts
+        - playwright/**
+  unique-exports: [{ projects: [web] }]
+  version-pin-consistency:
+    - repository
+    - repository
+    - repository
+    - repository
+    - repository
+    - repository

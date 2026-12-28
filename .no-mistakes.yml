@@ -22,4 +22,7 @@ tests:
       chromium:
         include: ['playwright/**/*.spec.ts']
     coverage: { routes: true, selectors: true }
-    selectors: { testIds: [data-pw], htmlIds: false }
+    selectors:
+      testIds: [data-pw, data-testid]
+      componentTestIds: { dataPw: data-pw }
+      htmlIds: false
