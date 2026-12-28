@@ -31,6 +31,9 @@ reject() {
   if ( "$@" ) >/dev/null 2>&1; then echo "Unexpected success: $1" >&2; exit 1; fi
 }
 CONFIRMATION=invalid reject validate
+CONFIG=$(jq '.environment="production"' <<< "$CONFIG") reject validate
+CONFIG=$(jq 'del(.repositories.migrate)' <<< "$CONFIG") reject validate
+CONFIG=$(jq '.repositories.api=.repositories.web' <<< "$CONFIG") reject validate
 CONFIG=$(jq '.web_upstream=.web_origin' <<< "$CONFIG") reject validate
 GITHUB_REF=refs/heads/topic reject validate
 OPERATION=rollback CONFIRMATION="rollback staging" reject validate
@@ -52,9 +55,13 @@ plan aws_ecs_service api '["create"]' | reject guard_plan bootstrap
 plan aws_iam_role worker '["update"]' | reject guard_plan services
 plan aws_ecs_service api '["update"]' | guard_plan services
 recovery_filter() {
-  plan aws_cloudwatch_log_metric_filter heartbeat "$1" | jq '.resource_changes[0].name="payment_recovery"'
+  plan aws_cloudwatch_log_metric_filter "${2:-heartbeat}" "$1" | jq '.resource_changes[0].name="payment_recovery"'
 }
 recovery_filter '["create"]' | guard_plan services
+recovery_filter '["create"]' statement | guard_plan services
+recovery_filter '["update"]' statement | guard_plan services
+recovery_filter '["delete"]' statement | reject guard_plan services
+recovery_filter '["create"]' unknown | reject guard_plan services
 recovery_filter '["update"]' | reject guard_plan migrate
 recovery_filter '["delete"]' | reject guard_plan services
 plan aws_cloudwatch_log_metric_filter heartbeat '["create"]' | reject guard_plan services

@@ -21,12 +21,16 @@ and the beneficiary UUID for each movement.
 
 For settlements prepend `settlement:` to the processor sale ID. For `refund`, `fee`,
 `dispute` and `payout` prepend `adjustment:` to the original stable allocation reference.
-Use the processor credit ID for a refund. Duplicate references and more than 250
-movements on either side prevent comparison. Never split a larger petition into
-partial statements, as each comparison covers the full ledger.
+Use the processor credit ID for a refund. Paste or upload up to 10,000 unique
+movements (3 MiB request limit). Each comparison covers the full petition ledger.
+Never split the statement. Review differences in pages of 250. Each page resubmits
+the same statement. Restart if a movement is recorded while you review.
 
 The report flags missing rows on either side and mismatched amounts, movement types
-and beneficiaries. Comparison runs on demand, writes nothing and sends no messages.
+and beneficiaries. Comparison runs on demand without writing to the ledger.
+On the first page of a comparison with differences the API logs a fixed signal
+without statement details. In a deployed environment the CloudWatch alarm notifies
+the configured SNS topic when it enters alarm. There is no scheduled provider fetch.
 Investigate each discrepancy with the provider before recording a verified adjustment.
 Use the [refund review process](PAYMENTS.md#release-a-refund-hold) for a quarantined sale.
 

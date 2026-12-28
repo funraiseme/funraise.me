@@ -45,12 +45,20 @@ test('read the fulfillment terms and switch languages while discussing petitions
 test('pledges to different charities on the same petition stay separate across languages', async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 320, height: 720 })
   await navigateTo(page, '/')
   const repair = page.getByRole('article', { name: /Pine & Peak/ })
   await expect(repair.getByText(/Your donation goes to Funraise/)).toBeVisible()
   await expect(repair.getByTestId('beneficiary')).toHaveCount(2)
-  await repair.getByRole('radio', { name: /Repair Together/ }).check()
+  const review = repair.getByTestId('pledge-review')
   await repair.getByTestId('pledge-amount').fill('17.53')
+  await expect(review).toContainText('Choose a charity')
+  await repair.getByRole('radio', { name: /Evergreen Trails/ }).check()
+  await expect(review).toHaveText('Your pledge · $17.53 · Evergreen Trails')
+  await repair.getByRole('radio', { name: /Repair Together/ }).check()
+  await expect(repair.getByTestId('pledge-confirm')).toHaveAccessibleDescription(
+    'Your pledge · $17.53 · Repair Together',
+  )
   const submitted = page.waitForRequest('**/api/v1/petitions/*/pledges')
   await repair.getByTestId('pledge-confirm').click()
   const request = await submitted
@@ -63,11 +71,16 @@ test('pledges to different charities on the same petition stay separate across l
   await expect(repair.getByRole('radio', { name: /Repair Together/ })).toBeDisabled()
   await expect(repair.getByText(/Your test pledge/)).toContainText('$17.53')
   await expect(repair.getByRole('radio', { name: /Evergreen Trails/ })).toBeEnabled()
+  await expect(review).toContainText('Choose a charity')
+  await expect(repair.getByTestId('pledge-amount')).toHaveValue('')
   await page.getByTestId('language').click()
   await expect(page).toHaveURL('/es')
   await expect(repair.getByRole('radio', { name: /Repair Together/ })).toBeDisabled()
   await repair.getByRole('radio', { name: /Evergreen Trails/ }).check()
+  await expect(repair.getByTestId('pledge-amount')).toHaveAttribute('placeholder', '25,00')
   await repair.getByTestId('pledge-amount').fill('9,25')
+  await expect(review).toHaveText(/Tu compromiso · 9,25.* · Evergreen Trails/)
+  expect(await repair.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
   await repair.getByTestId('pledge-confirm').click()
   await expect(repair.getByRole('status')).toContainText('Compromiso guardado')
   await expect(repair.getByTestId('pledge-confirm')).toHaveCount(0)
@@ -87,7 +100,13 @@ test('a zero-dollar pledge leaves the single charity available', async ({ page }
   await coast.getByTestId('pledge-confirm').click()
   await expect(coast.getByRole('alert')).toContainText('Check the charity and amount')
   await expect(coast.getByTestId('pledge-confirm')).toBeEnabled()
+  await expect(coast.getByTestId('pledge-amount')).toBeFocused()
+  await expect(coast.getByTestId('pledge-amount')).toHaveAccessibleDescription(/at least \$0.01/)
   await coast.getByTestId('pledge-amount').fill('0.01')
+  await expect(coast.getByRole('alert')).toHaveCount(0)
+  await expect(coast.getByTestId('pledge-review')).toHaveText(
+    'Your pledge · $0.01 · The Blue Bay Fund',
+  )
   await coast.getByTestId('pledge-confirm').click()
   await expect(coast.getByText(/Your test pledge/)).toContainText('$0.01')
   await expect(coast.getByTestId('pledge-confirm')).toHaveCount(0)

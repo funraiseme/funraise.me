@@ -1,3 +1,4 @@
+import { statementFits } from './statement-limit.mts'
 import { expect, test } from 'bun:test'
 import { approveCompletion } from '../petitions/completion.mts'
 import { pledgeCard } from '../petitions/pledge.mts'
@@ -78,7 +79,7 @@ test('a statement matches exact settlement and adjustment references and reports
   expect(await paymentAccounting(petition)).toEqual(before)
 })
 
-test('a ledger above 250 entries never returns a partial comparison', async () => {
+test('comparison pages a full ledger and rejects changes between pages', async () => {
   const chargeId = await settle()
   const fees = Array.from({ length: 250 }, (_, i) => ({
     chargeId,
@@ -87,5 +88,34 @@ test('a ledger above 250 entries never returns a partial comparison', async () =
     eventReference: `fee-${i}`,
   }))
   await recordDeduction(admin, file(...fees))
-  expect(await compareStatement(petition, [])).toBe('oversized')
+  const report = await compareStatement(petition, [])
+  if (typeof report === 'string' || !('nextCursor' in report))
+    throw new Error('Expected a second page')
+  expect(report.totalDiscrepancies).toBe(251)
+  expect(report.discrepancies).toHaveLength(250)
+  const cursor = report.nextCursor
+  expect(await compareStatement(petition, [], cursor)).toMatchObject({
+    totalDiscrepancies: 251,
+    nextCursor: null,
+    discrepancies: [{ eventReference: `settlement:preview-${chargeId}` }],
+  })
+  const rows = Array.from({ length: 600 }, (_, i) => ({
+    charityId: charity,
+    kind: 'fee',
+    usdCents: 1,
+    eventReference: `adjustment:fee-${i}`,
+  }))
+  expect(await compareStatement(petition, rows)).toMatchObject({
+    matched: 250,
+    totalDiscrepancies: 351,
+  })
+  expect(await compareStatement(petition, [...rows, rows[0]])).toBe('invalid')
+  expect(await compareStatement(petition, rows, cursor)).toBe('stale')
+  await recordDeduction(admin, file({ ...fees[0], eventReference: 'later' }))
+  expect(await compareStatement(petition, [], cursor)).toBe('stale')
+})
+
+test('the statement size limit includes the ten thousandth movement', () => {
+  expect(statementFits(10_000)).toBe(true)
+  expect(statementFits(10_001)).toBe(false)
 })

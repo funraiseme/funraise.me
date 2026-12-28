@@ -2,6 +2,11 @@ locals {
   # The worker emits one outcome every minute even without donations. An explicit
   # failure counts as liveness so an outage produces only the failure alert.
   recovery_signals = {
+    statement = {
+      metric      = "PaymentStatementDiscrepancies"
+      pattern     = "%^Payment\\sstatement\\sdiscrepancies\\s*$%"
+      description = "An administrator found statement discrepancies. Review the comparison with the operator before recording adjustments."
+    }
     backlog = {
       metric      = "PaymentReviewBacklog"
       pattern     = "%^Payment\\sreview\\sbacklog\\s*$%"
@@ -23,7 +28,7 @@ locals {
 resource "aws_cloudwatch_log_metric_filter" "payment_recovery" {
   for_each       = var.enable_services ? local.recovery_signals : {}
   name           = "${local.name}-payment-recovery-${each.key}"
-  log_group_name = aws_cloudwatch_log_group.task["worker"].name
+  log_group_name = aws_cloudwatch_log_group.task[each.key == "statement" ? "api" : "worker"].name
   pattern        = each.value.pattern
 
   metric_transformation {
@@ -43,8 +48,8 @@ resource "aws_cloudwatch_metric_alarm" "payment_recovery" {
   alarm_actions       = [var.alarm_topic_arn]
   comparison_operator = each.key == "heartbeat" ? "LessThanThreshold" : "GreaterThanOrEqualToThreshold"
   threshold           = 1
-  evaluation_periods  = 5
-  datapoints_to_alarm = each.key == "heartbeat" ? 5 : 3
+  evaluation_periods  = each.key == "statement" ? 1 : 5
+  datapoints_to_alarm = each.key == "statement" ? 1 : each.key == "heartbeat" ? 5 : 3
   treat_missing_data  = "notBreaching"
 
   metric_query {

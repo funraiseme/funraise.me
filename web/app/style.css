@@ -333,6 +333,10 @@ button:disabled {
   background: #eef6ee;
   border-color: var(--green);
 }
+.beneficiary:has(:focus-visible) {
+  outline: 3px solid var(--rust);
+  outline-offset: 2px;
+}
 .beneficiary:has(:disabled) {
   cursor: default;
 }
@@ -351,6 +355,19 @@ button:disabled {
   width: 42%;
   text-align: right;
   margin: 0;
+}
+.amount input[aria-invalid='true'] {
+  border-color: var(--rust);
+}
+.pledge-review {
+  padding: 10px 12px;
+  background: #eef6ee;
+  border-radius: 8px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.pledge-review + small {
+  margin: 12px 0;
 }
 fieldset > small {
   display: block;
@@ -406,11 +423,22 @@ output:not(:empty) {
     padding: 6px 10px;
   }
   .beneficiary {
+    grid-template-columns: auto 1fr;
     padding-inline: 9px;
-    gap: 6px;
+    gap: 2px 10px;
   }
   .beneficiary span {
+    grid-column: 2;
     font-size: 13px;
+  }
+  .amount {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .amount input {
+    width: 100%;
+    text-align: start;
   }
   .panel,
   .content {

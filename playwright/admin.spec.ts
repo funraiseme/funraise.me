@@ -83,6 +83,29 @@ test('only authorized staff approve evidence and an admin collects each benefici
   await page.getByTestId('statement-compare').click()
   await expect(page.getByTestId('statement-result')).toContainText('Discrepancies · 2')
   await expect(page.getByTestId('statement-result')).toContainText('Missing from statement')
+  await page.getByTestId('statement-entries').fill('')
+  const movements = Array.from({ length: 600 }, (_, i) => ({
+    eventReference: `adjustment:fee-${String(i).padStart(4, '0')}`,
+    charityId: charityIds[0],
+    kind: 'fee',
+    usdCents: 1,
+  }))
+  await page.getByTestId('statement-file').setInputFiles({
+    name: 'fees.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(movements)),
+  })
+  await page.getByTestId('statement-compare').click()
+  const result = page.getByTestId('statement-result')
+  await expect(result).toContainText('Discrepancies · 602')
+  await expect(result).toContainText('adjustment:fee-0249')
+  await page.getByTestId('statement-next').click()
+  await expect(result).toContainText('adjustment:fee-0250')
+  await expect(result).not.toContainText('adjustment:fee-0249')
+  await page.getByTestId('statement-next').click()
+  await expect(result).toContainText('Missing from statement')
+  await expect(page.getByTestId('statement-next')).toHaveCount(0)
+
   async function selectFilter(label: string) {
     const tab = page.getByTestId('payment-filter').filter({ hasText: label })
     await tab.click()

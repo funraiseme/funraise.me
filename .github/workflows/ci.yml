@@ -103,6 +103,11 @@ jobs:
           bunx --no-install playwright install-deps chromium && node "$PROBE"
       - run: bun run e2e
         timeout-minutes: 5
+      - name: Rehearse PostgreSQL restore with preview data
+        timeout-minutes: 2
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash ci/restore.sh
 
   containers:
     runs-on: ubuntu-24.04-arm
@@ -152,11 +157,12 @@ jobs:
       - name: Check workflow syntax and shell commands
         run: mise exec actionlint@1.7.12 shellcheck@0.11.0 -- actionlint
         timeout-minutes: 3
-      - name: Test staging release safeguards
+      - name: Test staging and restore safeguards
         timeout-minutes: 1
         run: |
-          mise exec shellcheck@0.11.0 -- shellcheck ci/staging*.sh
+          mise exec shellcheck@0.11.0 -- shellcheck ci/staging*.sh ci/restore*.sh
           bash ci/staging.test.sh
+          bash ci/restore.test.sh
       - name: Check workflow security
         run: mise exec zizmor@1.26.1 -- zizmor --offline --min-severity high --min-confidence high .
         timeout-minutes: 3

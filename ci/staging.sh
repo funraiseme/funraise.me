@@ -86,7 +86,7 @@ guard_plan() {
       elif $phase=="services" then
         (.type=="aws_ecs_service" or .type=="aws_cloudwatch_metric_alarm" or
           (.type=="aws_cloudwatch_log_metric_filter" and .name=="payment_recovery" and
-            (.index=="failure" or .index=="backlog" or .index=="heartbeat"))) and
+            (.index=="failure" or .index=="backlog" or .index=="heartbeat" or .index=="statement"))) and
         (.change.actions==["create"] or .change.actions==["update"])
       else false end)
   ' >/dev/null || fail "unexpected infrastructure change during $1"

@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Use the pinned service's own PostgreSQL tools in Actions.
+postgres_tool() {
+  if [[ -n ${PG_CONTAINER:-} ]]; then
+    docker exec -i -u postgres "$PG_CONTAINER" "$@"
+  else
+    "$@"
+  fi
+}
+
+payment_snapshot() {
+  postgres_tool psql -XqAt --set=ON_ERROR_STOP=1 --dbname="$1" <<'SQL'
+SET TIME ZONE 'UTC';
+WITH records AS (
+  SELECT 'charges' AS kind, to_jsonb(t)::text AS payload FROM payment_charges t
+  UNION ALL SELECT 'entries', to_jsonb(t)::text FROM payment_entries t
+  UNION ALL SELECT 'grants', to_jsonb(t)::text FROM grant_requests t
+  UNION ALL SELECT 'disputes', to_jsonb(t)::text FROM dispute_releases t
+  UNION ALL SELECT 'refunds', to_jsonb(t)::text FROM refund_releases t
+  UNION ALL SELECT 'reviews', to_jsonb(t)::text FROM payment_notice_reviews t
+  UNION ALL SELECT 'deliveries', to_jsonb(t)::text FROM payment_notification_deliveries t
+)
+SELECT kind, count(*), encode(sha256(convert_to(string_agg(payload, E'\n' ORDER BY payload COLLATE "C"), 'UTF8')), 'hex')
+FROM records GROUP BY kind ORDER BY kind;
+SQL
+}
+
+verify_catalog() (
+  local scratch
+  scratch=$(mktemp -d "${TMPDIR:-/var/tmp}/restore-catalog.XXXXXX")
+  trap 'rm -rf "$scratch"' EXIT
+  bunx --no-install no-mistakes postgres catalog --connection-env DATABASE_URL --schema public \
+    --current-database funraise --coverage complete --output "$scratch/catalog.json"
+  cmp backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json "$scratch/catalog.json"
+)
+
+rehearse() (
+  local pattern='^postgres(ql)?://(postgres:postgres@)?(localhost|127\.0\.0\.1)(:[0-9]{1,5})?/(voucha-tmp-[a-zA-Z0-9_-]{1,52})$'
+  if [[ ! ${DATABASE_URL:-} =~ $pattern ]]; then
+    echo 'Restore requires a disposable local voucha-tmp- database' >&2
+    exit 1
+  fi
+  local source_name=${BASH_REMATCH[5]} target_name="voucha-tmp-restore-$$-$RANDOM"
+  local target_url="${DATABASE_URL%/*}/$target_name" before after
+  local source_db=$DATABASE_URL target_db=$target_url
+  unset PGHOSTADDR PGSERVICE PGSERVICEFILE
+  if [[ ${PG_CONTAINER+x} ]]; then
+    [[ $PG_CONTAINER =~ ^[a-f0-9]{12,64}$ ]] || exit 1
+    local port=${DATABASE_URL%/*}
+    [[ $DATABASE_URL == "postgres://postgres:postgres@127.0.0.1:${port##*:}/voucha-tmp-funraise-ci" ]] || exit 1
+    docker port "$PG_CONTAINER" 5432/tcp | grep -Fx -e "0.0.0.0:${port##*:}" -e "127.0.0.1:${port##*:}" >/dev/null
+    source_db=$source_name
+    target_db=$target_name
+  fi
+
+  before=$(payment_snapshot "$source_db")
+  if [[ $(wc -l <<< "$before") -ne 7 ]]; then
+    echo 'Run the complete preview browser suite before restoring. Missing payment fixtures.' >&2
+    exit 1
+  fi
+  postgres_tool createdb --maintenance-db="$source_db" --template=template0 "$target_name"
+  # Arm cleanup only after successful creation. A name collision must never drop an existing database.
+  trap 'postgres_tool dropdb --maintenance-db="$source_db" "$target_name"' EXIT
+  postgres_tool pg_dump --format=custom --no-owner --no-acl --dbname="$source_db" |
+    postgres_tool pg_restore --single-transaction --no-owner --no-acl --dbname="$target_db"
+  export DATABASE_URL="$target_url"
+  bun run db:migrate
+  bun run db:migrate
+  verify_catalog
+  after=$(payment_snapshot "$target_db")
+  if [[ $before != "$after" ]]; then
+    echo 'Restored payment data differs from the source' >&2
+    exit 1
+  fi
+  echo 'Restored and verified seven payment tables'
+)
+
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then rehearse; fi

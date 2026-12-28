@@ -8,11 +8,18 @@ const limiter = new RateLimiter({
   client: sessionValkeyClient,
   ttlSeconds: 60,
 })
+// Valkyries refuses the request that reaches the threshold. Allow 40 statement
+// pages plus 20 retries per administrator without bypassing the shared IP cap.
+const thresholds = new Map([
+  ['mail', 5],
+  ['auth', 31],
+  ['statement', 61],
+])
 const check = createRouteRateLimiter({
   getBackend: () => limiter,
-  hashedDimensions: new Set(['ip', 'email']),
+  hashedDimensions: new Set(['ip', 'email', 'userId']),
   resolvePolicy: route => ({
-    threshold: route === 'mail' ? 5 : route === 'auth' ? 31 : 601,
+    threshold: thresholds.get(route) ?? 601,
     ttlSeconds: 60,
     failClosed: true,
   }),
@@ -20,6 +27,11 @@ const check = createRouteRateLimiter({
 
 export function limitEmail(email: string) {
   return check('mail', { email }, undefined)
+}
+
+export function limitStatement(userId: string) {
+  // Consume atomically so refused uploads don't extend the retry delay.
+  return check('statement', { userId }, undefined, { cost: 1 })
 }
 
 export function guard(handler: RequestListener, preview: boolean): RequestListener {

@@ -72,6 +72,20 @@ See [payment recovery](PAYMENTS.md) for refunds and receipts. Use the
 
 ## Restore rehearsal
 
+CI runs [the restore rehearsal](../ci/restore.sh) after Playwright using the PostgreSQL
+18 service container. To repeat it locally, stop the preview services after the full
+browser suite, put PostgreSQL 18 tools on your path and run the following against
+the populated fixture database with a role that can create databases.
+
+```sh
+DATABASE_URL=postgres://localhost/voucha-tmp-preview bash ci/restore.sh
+```
+
+The script streams the dump into a new disposable database, replays migrations twice,
+checks the committed catalog and compares counts and ordered digests for seven populated
+payment tables. It drops only the database it created. Run `bash ci/restore.test.sh`
+for offline safety checks.
+
 Restore backups into an isolated database with no running workers or outbound email.
 Use a disposable PostgreSQL 18 database for synthetic fixtures. Restore a custom-format
 dump in a single transaction with ownership and ACL restoration disabled. Replay migrations
