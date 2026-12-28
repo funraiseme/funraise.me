@@ -67,7 +67,19 @@ docker build --platform linux/arm64 --target web --build-arg API_ORIGIN="${API_O
    restore the previous running revision. For a manual rollback, verify schema compatibility
    and restore known-good image digests using current roles and configuration.
 
-See [payment recovery](PAYMENTS.md) for refund reconciliation, receipts and adjustment imports.
+See [payment recovery](PAYMENTS.md) for refunds and receipts. Use the
+[reconciliation guide](RECONCILIATION.md) for statement comparisons, grants and imports.
+
+## Restore rehearsal
+
+Restore backups into an isolated database with no running workers or outbound email.
+Use a disposable PostgreSQL 18 database for synthetic fixtures. Restore a custom-format
+dump in a single transaction with ownership and ACL restoration disabled. Replay migrations
+twice, then compare the catalog and ordered row contents with the source snapshot for charges,
+entries, grants and decision records. Reconcile any provider events since the snapshot before
+allowing workers to run. Do not replay ambiguous sales or email deliveries. Verify queue
+isolation before starting a restored worker. A local restore checks the database only.
+Exercise managed backups and task recovery separately in staging.
 
 ## Staging releases
 

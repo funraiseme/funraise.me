@@ -15,7 +15,7 @@ async function lookup(reference: string) {
 export async function refundEvidence(
   row: RefundSale,
   holdForDispute?: (sale: RefundSale) => Promise<void>,
-  confirmEmpty?: () => void,
+  observation?: (() => void) | 'release',
 ): Promise<RefundCredit[] | 'sale' | 'credits'> {
   if (paymentProvider() !== 'braintree_sandbox') throw new Error('Refund lookup requires sandbox')
   const sale = await lookup(row.provider_reference)
@@ -30,7 +30,17 @@ export async function refundEvidence(
     if (!holdForDispute) return 'sale'
     await holdForDispute(row)
   }
-  if (Array.isArray(sale.disputes) && sale.disputes.length === 0) confirmEmpty?.()
+  if (
+    typeof observation === 'function' &&
+    Array.isArray(sale.disputes) &&
+    sale.disputes.length === 0
+  )
+    observation()
+  if (
+    observation === 'release' &&
+    (sale.refundIds === undefined || sale.gatewayRejectionReason === 'duplicate')
+  )
+    return 'sale'
   const ids = sale.refundIds === undefined ? [] : sale.refundIds
   if (
     !Array.isArray(ids) ||
@@ -40,6 +50,14 @@ export async function refundEvidence(
   ) {
     return 'credits'
   }
+  return verifyCredits(row, ids, observation === 'release')
+}
+
+async function verifyCredits(
+  row: RefundSale,
+  ids: string[],
+  release: boolean,
+): Promise<RefundCredit[] | 'credits'> {
   const refunds = await Promise.all(ids.map(lookup))
   let total = 0n
   const credits: RefundCredit[] = []
@@ -47,7 +65,7 @@ export async function refundEvidence(
     if (
       !refund ||
       refund.id !== ids[index] ||
-      refund.refundedTransactionId !== sale.id ||
+      refund.refundedTransactionId !== row.provider_reference ||
       refund.type !== 'credit' ||
       refund.currencyIsoCode !== 'USD' ||
       typeof refund.amount !== 'string' ||
@@ -56,6 +74,7 @@ export async function refundEvidence(
       return 'credits'
     const cents = BigInt(refund.amount.replace('.', ''))
     if (cents <= 0n || cents > BigInt(row.usd_minor_units)) return 'credits'
+    if (release && refund.status !== 'settled') return 'credits'
     if (
       [
         'submitted_for_settlement',

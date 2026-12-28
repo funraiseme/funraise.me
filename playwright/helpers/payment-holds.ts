@@ -1,13 +1,13 @@
 import { createPsql } from '@vouchington/postgres'
 import sql from 'sql-template-strings'
 
-// Preview has no processor to report a dispute and later confirm it has cleared.
-export async function seedClearedDispute(petitionId: string, charityId: string) {
+// Seed overlapping holds on one preview donation to test their independent release.
+export async function seedPaymentHolds(petitionId: string, charityId: string) {
   const connectionString = process.env.DATABASE_URL
   if (!connectionString) throw new Error('Set DATABASE_URL for the preview fixture')
   const db = createPsql({ connectionString, migrationExtensions: [] })
   try {
-    const result = await db.write(sql`/* seedClearedPreviewDispute */
+    const result = await db.write(sql`/* seedPreviewPaymentHolds */
       WITH held AS (
       INSERT INTO payment_dispute_reviews (charge_id)
       SELECT c.id FROM payment_charges c
@@ -16,6 +16,12 @@ export async function seedClearedDispute(petitionId: string, charityId: string) 
       WHERE current_database() LIKE 'voucha-tmp-%' AND m.provider = 'preview'
         AND c.petition_id = ${petitionId} AND c.charity_id = ${charityId} AND c.state = 'settled'
       ORDER BY c.id RETURNING charge_id
+      ), notice AS (
+        UPDATE payment_notification_deliveries SET claimed_at = now() - interval '20 minutes', attempts = 1
+        WHERE charge_id IN (SELECT charge_id FROM held) AND sent_at IS NULL
+      ), refund AS (
+        INSERT INTO payment_refund_reviews (charge_id, reason)
+        SELECT charge_id, 'sale' FROM held ORDER BY charge_id
       )
       INSERT INTO dispute_observations (charge_id, cleared_at)
       SELECT charge_id, now() FROM held ORDER BY charge_id

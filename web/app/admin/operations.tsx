@@ -1,4 +1,6 @@
-import { Dispute } from './dispute'
+import { Statement } from './statement'
+import { NoticeReview } from './notice-review'
+import { HoldRelease } from './hold-release'
 import { Grant } from './grant'
 import { calendar } from '../dates'
 import Link from 'next/link'
@@ -40,6 +42,7 @@ export async function Operations({
   const date = calendar[locale].minute
   return (
     <>
+      <Statement es={es} />
       <nav className='row'>
         {Object.keys(states).map(key => (
           <Link
@@ -80,11 +83,6 @@ export async function Operations({
           <p>
             {label(row.state)} · {row.provider} · {date.format(new Date(row.requestedAt))} UTC
           </p>
-          {row.refundReview && (
-            <strong>
-              {label('refunds')} · {row.refundReview}
-            </strong>
-          )}
           {row.refundedCents !== '0' && (
             <p>
               {es ? 'Reembolsado' : 'Refunded'} · {money(row.refundedCents)}
@@ -111,7 +109,7 @@ export async function Operations({
             </p>
           ) : (
             row.attempts !== null &&
-            row.provider !== 'preview' && (
+            (row.provider !== 'preview' || row.noticeReviewable) && (
               <p>
                 {row.noticeClaimedAt
                   ? es
@@ -124,8 +122,27 @@ export async function Operations({
               </p>
             )
           )}
+          {row.noticeReviewable && row.noticeClaimedAt && row.attempts !== null && (
+            <NoticeReview
+              key={row.noticeClaimedAt}
+              chargeId={row.id}
+              claimedAt={row.noticeClaimedAt}
+              attempt={row.attempts}
+              es={es}
+              retry={row.noticeRetryAvailable}
+            />
+          )}
+          {row.refundReview && (
+            <HoldRelease
+              key={row.refundRequest?.id ?? 'refund'}
+              es={es}
+              chargeId={row.id}
+              review={{ reason: row.refundReview, request: row.refundRequest }}
+              own={row.refundRequest?.requestedBy === userId}
+            />
+          )}
           {row.disputeReview && (
-            <Dispute
+            <HoldRelease
               key={row.disputeReview.request?.id ?? row.disputeReview.id}
               es={es}
               chargeId={row.id}

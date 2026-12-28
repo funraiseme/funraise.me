@@ -38,6 +38,12 @@
         "payout"
       ]
     },
+    "notice_review_decisions": {
+      "values": [
+        "accepted",
+        "retry"
+      ]
+    },
     "payment_providers": {
       "values": [
         "preview",
@@ -4331,6 +4337,280 @@
       "varcharOperators": {},
       "visibleVarcharComparison": false
     },
+    "payment_notice_reviews": {
+      "checkConstraints": {
+        "ck_payment_notice_reviews__attempt": {
+          "definition": "CHECK (((attempt >= 1) AND (attempt <= 5)))",
+          "validated": true
+        },
+        "ck_payment_notice_reviews__decision": {
+          "definition": "CHECK (((decision = 'accepted'::notice_review_decisions) OR ((decision = 'retry'::notice_review_decisions) AND (attempt < 5))))",
+          "validated": true
+        },
+        "ck_payment_notice_reviews__reference": {
+          "definition": "CHECK ((verification_reference ~ '^[a-zA-Z0-9][a-zA-Z0-9:._-]{0,127}$'::text))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "attempt": {
+          "collation": null,
+          "comment": "Exact delivery attempt under review before any manual retry.",
+          "dataType": "smallint",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        },
+        "charge_id": {
+          "collation": null,
+          "comment": "Payment whose receipt or decline email was reviewed.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "claimed_at": {
+          "collation": null,
+          "comment": "Original worker claim time at database precision.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 4
+        },
+        "decision": {
+          "collation": null,
+          "comment": "Verified SES acceptance or authorization for one worker retry after verified nonacceptance.",
+          "dataType": "notice_review_decisions",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 5
+        },
+        "id": {
+          "collation": null,
+          "comment": "UUIDv7 review identifier.",
+          "dataType": "uuid",
+          "defaultExpression": "uuidv7()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "reviewed_at": {
+          "collation": null,
+          "comment": "Time of the review decision.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "now()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 8
+        },
+        "reviewed_by_user_id": {
+          "collation": null,
+          "comment": "Administrator who verified the provider evidence.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 7
+        },
+        "verification_reference": {
+          "collation": null,
+          "comment": "Private evidence record ID. Omit recipient, message and payment details.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 6
+        }
+      },
+      "comment": "Private administrator decisions for stale payment email claims. Each charge permits at most one manual retry.",
+      "foreignKeys": {
+        "fk_payment_notice_reviews__charge_id": {
+          "columns": [
+            "charge_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (charge_id) REFERENCES payment_charges(id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "payment_charges",
+          "validated": true
+        },
+        "fk_payment_notice_reviews__reviewed_by_user_id": {
+          "columns": [
+            "reviewed_by_user_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (reviewed_by_user_id) REFERENCES users(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "idx_payment_notice_reviews__reviewed_by_user_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_payment_notice_reviews__reviewed_by_user_id ON public.payment_notice_reviews USING btree (reviewed_by_user_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "reviewed_by_user_id",
+              "descending": false,
+              "expression": "reviewed_by_user_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "pk_payment_notice_reviews": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_payment_notice_reviews ON public.payment_notice_reviews USING btree (id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        },
+        "uq_payment_notice_reviews__charge_id_attempt": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX uq_payment_notice_reviews__charge_id_attempt ON public.payment_notice_reviews USING btree (charge_id, attempt)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "charge_id",
+              "descending": false,
+              "expression": "charge_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "attempt",
+              "descending": false,
+              "expression": "attempt",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.int2_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        },
+        "uq_payment_notice_reviews__retry": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE UNIQUE INDEX uq_payment_notice_reviews__retry ON public.payment_notice_reviews USING btree (charge_id) WHERE (decision = 'retry'::notice_review_decisions)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "charge_id",
+              "descending": false,
+              "expression": "charge_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": "(decision = 'retry'::notice_review_decisions)",
+          "primary": false,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "id"
+        ],
+        "definition": "PRIMARY KEY (id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {
+        "uq_payment_notice_reviews__charge_id_attempt": {
+          "columns": [
+            "charge_id",
+            "attempt"
+          ],
+          "definition": "UNIQUE (charge_id, attempt)"
+        }
+      },
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
     "payment_notification_deliveries": {
       "checkConstraints": {
         "ck_payment_notification_deliveries__attempts": {
@@ -6127,6 +6407,402 @@
           "topic_id"
         ],
         "definition": "PRIMARY KEY (topic_id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "refund_releases": {
+      "checkConstraints": {
+        "ck_refund_releases__amount": {
+          "definition": "CHECK ((refund_minor_units >= 0))",
+          "validated": true
+        },
+        "ck_refund_releases__approval": {
+          "definition": "CHECK ((((approved_by_user_id IS NULL) = (approved_at IS NULL)) AND (approved_by_user_id <> requested_by_user_id)))",
+          "validated": true
+        },
+        "ck_refund_releases__cancellation": {
+          "definition": "CHECK ((((cancelled_by_user_id IS NULL) = (cancelled_at IS NULL)) AND ((cancelled_at IS NULL) OR (approved_at IS NULL))))",
+          "validated": true
+        },
+        "ck_refund_releases__digest": {
+          "definition": "CHECK ((evidence_digest ~ '^[a-f0-9]{64}$'::text))",
+          "validated": true
+        },
+        "ck_refund_releases__reference": {
+          "definition": "CHECK ((verification_reference ~ '^[a-zA-Z0-9][a-zA-Z0-9:._-]{0,127}$'::text))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "approved_at": {
+          "collation": null,
+          "comment": "Time the active hold was removed.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 11
+        },
+        "approved_by_user_id": {
+          "collation": null,
+          "comment": "Independent administrator who approved release.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 10
+        },
+        "cancelled_at": {
+          "collation": null,
+          "comment": "Time of withdrawal.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 13
+        },
+        "cancelled_by_user_id": {
+          "collation": null,
+          "comment": "Administrator who withdrew the proposal.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 12
+        },
+        "charge_id": {
+          "collation": null,
+          "comment": "Settled donation under review.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "evidence_digest": {
+          "collation": null,
+          "comment": "SHA-256 of the verified sale identity and ordered refund references and amounts, checked again on approval.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 5
+        },
+        "held_at": {
+          "collation": null,
+          "comment": "First observation of the refund conflict for this hold.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        },
+        "id": {
+          "collation": null,
+          "comment": "UUIDv7 decision request identifier.",
+          "dataType": "uuid",
+          "defaultExpression": "uuidv7()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "reason": {
+          "collation": null,
+          "comment": "Original reason for the refund hold.",
+          "dataType": "refund_review_reasons",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 4
+        },
+        "refund_minor_units": {
+          "collation": null,
+          "comment": "Total settled refunds on the sale in USD cents including previously recorded credits.",
+          "dataType": "bigint",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 6
+        },
+        "requested_at": {
+          "collation": null,
+          "comment": "Time of proposal.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "now()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 9
+        },
+        "requested_by_user_id": {
+          "collation": null,
+          "comment": "Administrator who checked the processor and ledger.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 8
+        },
+        "verification_reference": {
+          "collation": null,
+          "comment": "Private case record identifier only.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 7
+        }
+      },
+      "comment": "Permanent record of proposed, cancelled and approved refund hold releases. Approval reconciles already settled credits.",
+      "foreignKeys": {
+        "fk_refund_releases__approved_by_user_id": {
+          "columns": [
+            "approved_by_user_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (approved_by_user_id) REFERENCES users(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        },
+        "fk_refund_releases__cancelled_by_user_id": {
+          "columns": [
+            "cancelled_by_user_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (cancelled_by_user_id) REFERENCES users(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        },
+        "fk_refund_releases__charge_id": {
+          "columns": [
+            "charge_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (charge_id) REFERENCES payment_charges(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "payment_charges",
+          "validated": true
+        },
+        "fk_refund_releases__requested_by_user_id": {
+          "columns": [
+            "requested_by_user_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (requested_by_user_id) REFERENCES users(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "idx_refund_releases__approved_by_user_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_refund_releases__approved_by_user_id ON public.refund_releases USING btree (approved_by_user_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "approved_by_user_id",
+              "descending": false,
+              "expression": "approved_by_user_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_refund_releases__cancelled_by_user_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_refund_releases__cancelled_by_user_id ON public.refund_releases USING btree (cancelled_by_user_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "cancelled_by_user_id",
+              "descending": false,
+              "expression": "cancelled_by_user_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_refund_releases__charge_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_refund_releases__charge_id ON public.refund_releases USING btree (charge_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "charge_id",
+              "descending": false,
+              "expression": "charge_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_refund_releases__requested_by_user_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_refund_releases__requested_by_user_id ON public.refund_releases USING btree (requested_by_user_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "requested_by_user_id",
+              "descending": false,
+              "expression": "requested_by_user_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "pk_refund_releases": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_refund_releases ON public.refund_releases USING btree (id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        },
+        "uq_refund_releases__open": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE UNIQUE INDEX uq_refund_releases__open ON public.refund_releases USING btree (charge_id) WHERE ((cancelled_at IS NULL) AND (approved_at IS NULL))",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "charge_id",
+              "descending": false,
+              "expression": "charge_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": "((cancelled_at IS NULL) AND (approved_at IS NULL))",
+          "primary": false,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "id"
+        ],
+        "definition": "PRIMARY KEY (id)"
       },
       "relationKind": "table",
       "rowSecurity": {

@@ -58,11 +58,19 @@ export type Charge = {
     clear: boolean
     request: { id: string; requestedBy: string; verificationReference: string } | null
   } | null
-  refundReview: string | null
+  refundReview: 'sale' | 'credits' | 'ledger' | null
+  refundRequest: {
+    id: string
+    requestedBy: string
+    verificationReference: string
+    refundCents: string
+  } | null
   refundedCents: string
   requestedAt: string
   claimedAt: string | null
   reference: string | null
+  noticeReviewable: boolean
+  noticeRetryAvailable: boolean
   noticeClaimedAt: string | null
   sentAt: string | null
   attempts: number | null

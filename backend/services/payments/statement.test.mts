@@ -1,0 +1,91 @@
+import { expect, test } from 'bun:test'
+import { approveCompletion } from '../petitions/completion.mts'
+import { pledgeCard } from '../petitions/pledge.mts'
+import { paymentAccounting } from './accounting.mts'
+import { attachCard } from './cards.mts'
+import { collectionFixture } from './collection-fixture.mts'
+import { recordDeduction } from './import.mts'
+import { compareStatement } from './statement.mts'
+
+const { admin, owner, charity, other, petition, dispatch, findCharge, file, approvedGrant } =
+  collectionFixture()
+
+async function settle() {
+  const card = await attachCard(owner, 'fake-valid-nonce')
+  await pledgeCard(owner, card, petition, charity, 1000)
+  await approveCompletion(admin, petition, 'Verified')
+  await dispatch(1)
+  return findCharge()
+}
+
+test('a statement matches exact settlement and adjustment references and reports differences in both directions', async () => {
+  const chargeId = await settle()
+  const grantId = await approvedGrant(chargeId, 100)
+  const adjustments = [
+    { chargeId, kind: 'refund', usdCents: 200, eventReference: 'credit-1' },
+    { chargeId, kind: 'fee', usdCents: 50, eventReference: 'fee-1' },
+    { chargeId, kind: 'dispute', usdCents: 10, eventReference: 'case-1' },
+    { chargeId, kind: 'payout', usdCents: 100, eventReference: 'payout-1', grantId },
+  ]
+  await recordDeduction(admin, file(...adjustments))
+  const settlement = {
+    charityId: charity,
+    kind: 'settlement',
+    usdCents: 1000,
+    eventReference: `settlement:preview-${chargeId}`,
+  }
+  const entries = adjustments.map(({ kind, usdCents, eventReference }) => ({
+    charityId: charity,
+    kind,
+    usdCents,
+    eventReference: `adjustment:${eventReference}`,
+  }))
+  const before = await paymentAccounting(petition)
+  expect(await compareStatement(petition, [...entries, settlement])).toEqual({
+    matched: 5,
+    discrepancies: [],
+  })
+  const report = await compareStatement(petition, [
+    settlement,
+    entries[2],
+    entries[3],
+    { ...entries[0], charityId: other, kind: 'fee', usdCents: 210 },
+    { ...entries[1], eventReference: 'adjustment:fee-2' },
+  ])
+  expect(report).toEqual({
+    matched: 3,
+    discrepancies: [
+      {
+        eventReference: 'adjustment:credit-1',
+        issues: ['amount', 'kind', 'beneficiary'],
+        statement: { charityId: other, kind: 'fee', usdCents: 210 },
+        ledger: { charityId: charity, kind: 'refund', usdCents: 200 },
+      },
+      {
+        eventReference: 'adjustment:fee-1',
+        issues: ['unexpected'],
+        statement: null,
+        ledger: { charityId: charity, kind: 'fee', usdCents: 50 },
+      },
+      {
+        eventReference: 'adjustment:fee-2',
+        issues: ['missing'],
+        ledger: null,
+        statement: { charityId: charity, kind: 'fee', usdCents: 50 },
+      },
+    ],
+  })
+  expect(await paymentAccounting(petition)).toEqual(before)
+})
+
+test('a ledger above 250 entries never returns a partial comparison', async () => {
+  const chargeId = await settle()
+  const fees = Array.from({ length: 250 }, (_, i) => ({
+    chargeId,
+    kind: 'fee',
+    usdCents: 1,
+    eventReference: `fee-${i}`,
+  }))
+  await recordDeduction(admin, file(...fees))
+  expect(await compareStatement(petition, [])).toBe('oversized')
+})

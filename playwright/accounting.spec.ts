@@ -1,3 +1,4 @@
+import { json } from 'node:stream/consumers'
 import { navigateTo } from './helpers/hydration'
 import { test } from './helpers/test'
 import { expect } from '@playwright/test'
@@ -71,6 +72,44 @@ test('the public ledger itemizes payments for each charity without donor identit
   await expect(
     page.getByRole('article', { name: 'Repair Together' }).getByRole('definition'),
   ).toHaveCount(10)
+  const downloadLink = page.getByTestId('download-accounting')
+  await expect(downloadLink).toHaveAccessibleName('Download report (JSON)')
+  const petitionId = new URL(page.url()).searchParams.get('id')
+  const ready = page.waitForEvent('download')
+  await downloadLink.click()
+  const download = await ready
+  expect(download.suggestedFilename()).toBe(`funraise-${petitionId}.json`)
+  const report = await json(await download.createReadStream())
+  const amounts = {
+    pledgedCents: expect.stringMatching(/^\d+$/u),
+    pendingCents: '0',
+    declinedCents: '0',
+    uncertainCents: '0',
+    settledCents: '0',
+    feesCents: '0',
+    refundsCents: '0',
+    disputesCents: '0',
+    payoutsCents: '0',
+    balanceCents: '0',
+  }
+  expect(report).toStrictEqual({
+    petitionId,
+    currency: 'USD',
+    testLedger: true,
+    totals: amounts,
+    charities: [
+      {
+        charityId: '019d1100-0000-7000-8000-000000000002',
+        charityName: 'Evergreen Trails',
+        ...amounts,
+      },
+      {
+        charityId: '019d1100-0000-7000-8000-000000000003',
+        charityName: 'Repair Together',
+        ...amounts,
+      },
+    ],
+  })
   await expect(page.getByTestId('all-accounts')).toHaveAttribute('href', '/accounting')
   await page.getByTestId('accounted-post').click()
   await expect(page.getByRole('heading', { name: /Pine & Peak/ })).toBeVisible()
@@ -80,4 +119,5 @@ test('the public ledger itemizes payments for each charity without donor identit
   await expect(page.getByRole('heading', { name: 'Cuentas de la petición' })).toBeVisible()
   await expect(first.getByText('Subvenciones pagadas')).toBeVisible()
   await expect(first.getByText('Saldo restante')).toBeVisible()
+  await expect(downloadLink).toHaveAccessibleName('Descargar informe (JSON)')
 })

@@ -1,3 +1,4 @@
+import { paymentFields, reportUrl } from './report'
 import Link from 'next/link'
 import { allPledges, petitionLedger } from '../../lib/api/server/accounting'
 import { accountState } from '../../lib/api/server/account'
@@ -47,18 +48,6 @@ const labels = {
   },
 }
 
-const fields = [
-  'pendingCents',
-  'declinedCents',
-  'uncertainCents',
-  'settledCents',
-  'feesCents',
-  'refundsCents',
-  'disputesCents',
-  'payoutsCents',
-  'balanceCents',
-] as const
-
 async function Detail({ id, locale }: { id: string; locale: Locale }) {
   const ledger = await petitionLedger(id)
   const money = formatUSD(locale)
@@ -74,7 +63,17 @@ async function Detail({ id, locale }: { id: string; locale: Locale }) {
       >
         ← {text.back}
       </Link>
-      <h1 className='page-title'>{text.detail}</h1>
+      <div className='row between'>
+        <h1 className='page-title'>{text.detail}</h1>
+        <a
+          className='quiet'
+          data-pw='download-accounting'
+          download={`funraise-${id}.json`}
+          href={reportUrl(id, ledger)}
+        >
+          {locale === 'es' ? 'Descargar informe (JSON)' : 'Download report (JSON)'}
+        </a>
+      </div>
       <Link
         href={href(`/posts/${id}`, locale)}
         data-pw='accounted-post'
@@ -98,7 +97,7 @@ async function Detail({ id, locale }: { id: string; locale: Locale }) {
                 <dt>{words[locale].pledgeTotal}</dt>
                 <dd>{money(pledgedCents)}</dd>
               </div>
-              {fields.map(field => (
+              {paymentFields.map(field => (
                 <div key={field}>
                   <dt>{text[field]}</dt>
                   <dd>{money(payment[field])}</dd>

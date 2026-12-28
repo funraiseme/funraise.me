@@ -17,7 +17,7 @@ async function lockSale(tx: TransactionQuery, row: RefundSale) {
 
 // Commit the hold before fetching credits. Neither a failed lookup nor a rejected import
 // should release funds once the verified sale signals a dispute.
-async function holdForDispute(row: RefundSale) {
+export async function holdForDispute(row: RefundSale) {
   await using tx = await beginTransaction()
   if (!(await lockSale(tx, row))) throw new Error('Disputed sale changed')
   await tx(sql`/* holdDisputedCharge */
@@ -57,7 +57,7 @@ export async function verifyImportedRefunds(adminId: string, ids: string[]) {
 export async function agreesWithLedger(
   tx: TransactionQuery,
   evidence: Evidence[],
-  requireAll: boolean,
+  mode: 'proposal' | 'import' | 'complete',
 ) {
   if (!evidence.length) return true
   const ids = evidence.map(row => row.id)
@@ -69,14 +69,17 @@ export async function agreesWithLedger(
       SELECT * FROM jsonb_to_recordset(${JSON.stringify(credits)}::jsonb)
         AS rows(charge_id uuid, event_reference text, usd_minor_units bigint)
     )
-    SELECT charge_id FROM payment_refund_reviews WHERE charge_id = ANY(${ids}::uuid[])
+    SELECT charge_id FROM payment_refund_reviews WHERE charge_id = ANY(${ids}::uuid[]) AND ${mode !== 'proposal'}
+    UNION ALL
+    SELECT x.charge_id FROM expected x JOIN payment_entries e USING (event_reference)
+    WHERE e.charge_id <> x.charge_id OR e.kind <> 'refund' OR e.usd_minor_units <> x.usd_minor_units
     UNION ALL
     SELECT e.charge_id FROM payment_entries e
     WHERE e.kind = 'refund' AND e.charge_id = ANY(${ids}::uuid[])
       AND NOT EXISTS (SELECT 1 FROM expected x WHERE x.charge_id = e.charge_id
         AND x.event_reference = e.event_reference AND x.usd_minor_units = e.usd_minor_units)
     UNION ALL
-    SELECT x.charge_id FROM expected x WHERE ${requireAll} AND NOT EXISTS (
+    SELECT x.charge_id FROM expected x WHERE ${mode === 'complete'} AND NOT EXISTS (
       SELECT 1 FROM payment_entries e WHERE e.event_reference = x.event_reference
         AND e.kind = 'refund' AND e.charge_id = x.charge_id AND e.usd_minor_units = x.usd_minor_units
     )
@@ -85,9 +88,11 @@ export async function agreesWithLedger(
   return !conflict.rowCount
 }
 
-async function applyCredits(row: RefundSale, credits: RefundCredit[], started: string | null) {
-  await using tx = await beginTransaction()
-  if (!(await lockSale(tx, row))) return false
+export async function recordCredits(
+  tx: TransactionQuery,
+  row: RefundSale,
+  credits: RefundCredit[],
+) {
   if (credits.length) {
     await tx(sql`/* addVerifiedRefunds */
       INSERT INTO payment_entries (charge_id, kind, usd_minor_units, event_reference)
@@ -96,7 +101,13 @@ async function applyCredits(row: RefundSale, credits: RefundCredit[], started: s
       ORDER BY event_reference ON CONFLICT (event_reference) DO NOTHING
     `)
   }
-  if (!(await agreesWithLedger(tx, [{ id: row.id, credits }], true))) return false
+  return agreesWithLedger(tx, [{ id: row.id, credits }], 'complete')
+}
+
+async function applyCredits(row: RefundSale, credits: RefundCredit[], started: string | null) {
+  await using tx = await beginTransaction()
+  if (!(await lockSale(tx, row))) return false
+  if (!(await recordCredits(tx, row, credits))) return false
   if (started) {
     await tx(sql`/* confirmDisputeAbsence */
       INSERT INTO dispute_observations (charge_id, observed_at, cleared_at)

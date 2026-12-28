@@ -1,4 +1,4 @@
-import { seedClearedDispute } from './helpers/dispute'
+import { seedPaymentHolds } from './helpers/payment-holds'
 import { navigateTo, reloadPage } from './helpers/hydration'
 import { test } from './helpers/test'
 import { expect, type Page } from '@playwright/test'
@@ -75,8 +75,14 @@ test('only authorized staff approve evidence and an admin collects each benefici
         .toSorted((a, b) => a.localeCompare(b))
     })
     .toStrictEqual(['1000', '1001'])
-  await seedClearedDispute(id, charityIds[1])
+  await seedPaymentHolds(id, charityIds[1])
   await page.getByTestId('admin-tab').filter({ hasText: 'Payments' }).click()
+  await page.getByTestId('statement-toggle').click()
+  await page.getByTestId('statement-petition').fill(id)
+  await page.getByTestId('statement-entries').fill('[]')
+  await page.getByTestId('statement-compare').click()
+  await expect(page.getByTestId('statement-result')).toContainText('Discrepancies · 2')
+  await expect(page.getByTestId('statement-result')).toContainText('Missing from statement')
   async function selectFilter(label: string) {
     const tab = page.getByTestId('payment-filter').filter({ hasText: label })
     await tab.click()
@@ -84,18 +90,33 @@ test('only authorized staff approve evidence and an admin collects each benefici
   }
   await selectFilter('Review queue')
   await selectFilter('Disputes')
-  const dispute = page.getByRole('article').filter({
+  const charge = page.getByRole('article').filter({
     has: page.locator(`a[href="/accounting?id=${id}"]`),
   })
-  await expect(dispute.getByTestId('grant-amount')).toHaveCount(0)
-  await dispute.getByTestId('dispute-verification').fill('case-draft')
-  await dispute.getByTestId('dispute-request').click()
-  await expect(dispute.getByTestId('dispute-reference')).toHaveText('case-draft')
-  await expect(dispute.getByTestId('dispute-approve')).toHaveCount(0)
-  await dispute.getByTestId('dispute-cancel').click()
-  await dispute.getByTestId('dispute-verification').fill('case-reviewed')
-  await dispute.getByTestId('dispute-request').click()
-  await expect(dispute.getByTestId('dispute-reference')).toHaveText('case-reviewed')
+  await expect(charge.getByTestId('grant-amount')).toHaveCount(0)
+  async function requestRelease(name: string, reference: string) {
+    const hold = charge.getByRole('region', { name })
+    await hold.getByTestId('release-verification').fill(reference)
+    await hold.getByTestId('release-request').click()
+    await expect(hold.getByTestId('release-reference')).toHaveText(reference)
+    await expect(hold.getByTestId('release-approve')).toHaveCount(0)
+    return hold
+  }
+  await charge.getByTestId('notice-decision').selectOption('accepted')
+  await charge.getByTestId('notice-verification').fill('verified-acceptance')
+  await charge.getByTestId('notice-confirm').click()
+  await expect(charge).toContainText('Email accepted')
+  const dispute = await requestRelease('Dispute hold', 'case-draft')
+  await dispute.getByTestId('release-cancel').click()
+  await requestRelease('Dispute hold', 'case-reviewed')
+  await selectFilter('Refund review')
+  const draft = await requestRelease('Refund hold', 'refund-draft')
+  await draft.getByTestId('release-cancel').click()
+  const refund = await requestRelease('Refund hold', 'refund-reviewed')
+  await expect(refund.getByTestId('verified-refunds')).toContainText('$0.00')
+  const totals = await donor.request.get(`/api/v1/payments/accounting/${id}`)
+  expect(totals.ok()).toBe(true)
+  expect(await totals.text()).not.toMatch(/case-reviewed|refund-reviewed/u)
   await selectFilter('Settled')
   await expect(page.getByTestId('payment-public').first()).toBeVisible()
   await expect(page.getByTestId('payment-next')).toHaveCount(0)
@@ -137,10 +158,17 @@ test('only authorized staff approve evidence and an admin collects each benefici
     .filter({
       has: page.locator(`a[href="/accounting?id=${id}&lang=es"]`),
     })
-  await expect(held.getByTestId('dispute-reference')).toHaveText('case-reviewed')
-  await held.getByTestId('dispute-approve').click()
+  const pendingRefund = held.getByRole('region', { name: 'Retención por reembolso' })
+  await expect(pendingRefund.getByTestId('release-reference')).toHaveText('refund-reviewed')
+  await expect(pendingRefund.getByTestId('verified-refunds')).toContainText('0,00')
+  await pendingRefund.getByTestId('release-approve').click()
+  await expect(pendingRefund).toHaveCount(0)
+  await expect(held.getByTestId('grant-amount')).toHaveCount(0)
+  const pendingDispute = held.getByRole('region', { name: 'Retención por disputa' })
+  await expect(pendingDispute.getByTestId('release-reference')).toHaveText('case-reviewed')
+  await pendingDispute.getByTestId('release-approve').click()
   await expect(held.getByTestId('grant-amount')).toBeVisible()
-  await expect(held.getByTestId('dispute-reference')).toHaveCount(0)
+  await expect(pendingDispute).toHaveCount(0)
   const reviewed = page.getByRole('article').filter({ hasText: grantId })
   await reviewed.getByTestId('grant-approve').click()
   await expect(reviewed.getByTestId('grant-approved')).toBeVisible()

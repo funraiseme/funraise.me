@@ -169,9 +169,10 @@ original order to recover missing transaction references. Administrators can inv
 `GET /api/v1/payments/accounting/:id` separates pending, declined, uncertain and settled
 amounts from deductions and balances for each charity. An unpaid pledge is never a settlement.
 The sandbox worker reconciles settled refunds against the original Braintree sale.
-Conflicting evidence appears under **Staff → Payments → Refund review**. Other fees,
+Two administrators can [review refund conflicts](infra/PAYMENTS.md#release-a-refund-hold)
+and record missing verified credits in **Staff → Payments → Refund review**. Other fees,
 disputes and payouts require verified reports through the operator import.
-[Grant allocations](infra/PAYMENTS.md#review-grant-allocations) require a private
+[Grant allocations](infra/RECONCILIATION.md#review-grant-allocations) require a private
 verification record and approval by a second administrator. Only an imported payment
 changes the public grant total. There is no automated
 charity disbursement or live gateway. Do not use these totals as evidence of real transfers.

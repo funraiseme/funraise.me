@@ -5,19 +5,36 @@ import { useState, useTransition, type SubmitEvent } from 'react'
 import { TextButton } from '../../components/text-button'
 import { clientApi } from '../../lib/api/client/instance'
 import type { Charge } from '../../lib/api/server/admin'
+import { formatUSD } from '../money'
+
+const refundReasons = {
+  sale: ['Sale mismatch', 'Discrepancia en la venta'],
+  credits: ['Refund mismatch', 'Discrepancia en los reembolsos'],
+  ledger: ['Ledger mismatch', 'Discrepancia en la contabilidad'],
+}
 
 type Props = {
   es: boolean
   chargeId: string
-  review: NonNullable<Charge['disputeReview']>
+  review:
+    | NonNullable<Charge['disputeReview']>
+    | {
+        reason: NonNullable<Charge['refundReview']>
+        request: Charge['refundRequest']
+      }
   own: boolean
 }
 
-export function Dispute({ es, chargeId, review, own }: Props) {
+export function HoldRelease({ es, chargeId, review, own }: Props) {
   const router = useRouter()
   const [busy, start] = useTransition()
   const [failed, setFailed] = useState(false)
-  const { request, clear } = review
+  const { request } = review
+  const refund = 'reason' in review
+  const clear = refund || review.clear
+  const title = (
+    refund ? ['Refund hold', 'Retención por reembolso'] : ['Dispute hold', 'Retención por disputa']
+  )[es ? 1 : 0]
 
   function save(
     change:
@@ -28,10 +45,17 @@ export function Dispute({ es, chargeId, review, own }: Props) {
     setFailed(false)
     start(async () => {
       try {
-        await clientApi.post(`/api/v1/admin/payments/${encodeURIComponent(chargeId)}/disputes`, {
-          reviewId: review.id,
-          ...change,
-        })
+        if (refund) {
+          await clientApi.post(
+            `/api/v1/admin/payments/${encodeURIComponent(chargeId)}/refunds`,
+            change,
+          )
+        } else {
+          await clientApi.post(`/api/v1/admin/payments/${encodeURIComponent(chargeId)}/disputes`, {
+            reviewId: review.id,
+            ...change,
+          })
+        }
       } catch {
         setFailed(true)
       }
@@ -45,9 +69,27 @@ export function Dispute({ es, chargeId, review, own }: Props) {
   }
 
   return (
-    <section className='stack'>
-      <strong>{es ? 'Retención por disputa' : 'Dispute hold'}</strong>
-      {clear ? (
+    <section
+      className='stack'
+      aria-label={title}
+    >
+      <strong>{title}</strong>
+      {refund ? (
+        <>
+          <p>{refundReasons[review.reason][es ? 1 : 0]}</p>
+          {review.request && (
+            <p data-pw='verified-refunds'>
+              {es ? 'Total de reembolsos verificados' : 'Verified refund total'} ·{' '}
+              {formatUSD(es ? 'es' : 'en')(review.request.refundCents)}
+            </p>
+          )}
+          <small>
+            {es
+              ? 'Compara los reembolsos del procesador con la contabilidad. Al aprobar, se verifican de nuevo y se registran los reembolsos liquidados que faltan. No se envía dinero.'
+              : 'Compare processor refunds with the ledger. Approval rechecks the evidence and records missing settled refunds. It never initiates a refund.'}
+          </small>
+        </>
+      ) : clear ? (
         <small>
           {es
             ? 'El procesador ya no indica disputas. Verifica el caso y registra los débitos confirmados antes de levantar la retención. Esta acción no transfiere dinero.'
@@ -70,7 +112,7 @@ export function Dispute({ es, chargeId, review, own }: Props) {
         <>
           <p>
             {es ? 'Referencia de verificación' : 'Verification reference'} ·{' '}
-            <code data-pw='dispute-reference'>{request.verificationReference}</code>
+            <code data-pw='release-reference'>{request.verificationReference}</code>
           </p>
           {own && clear && (
             <small>
@@ -82,7 +124,7 @@ export function Dispute({ es, chargeId, review, own }: Props) {
           <div className='row'>
             {clear && !own && (
               <TextButton
-                data-pw='dispute-approve'
+                data-pw='release-approve'
                 type='button'
                 className='compact'
                 label={es ? 'Aprobar el levantamiento' : 'Approve release'}
@@ -91,7 +133,7 @@ export function Dispute({ es, chargeId, review, own }: Props) {
               />
             )}
             <TextButton
-              data-pw='dispute-cancel'
+              data-pw='release-cancel'
               type='button'
               className='compact quiet'
               label={es ? 'Cancelar solicitud' : 'Cancel release request'}
@@ -109,11 +151,9 @@ export function Dispute({ es, chargeId, review, own }: Props) {
             onSubmit={propose}
           >
             <label>
-              {es
-                ? 'Referencia privada de verificación de la disputa'
-                : 'Private dispute verification reference'}
+              {es ? 'Referencia privada de verificación' : 'Private verification reference'}
               <input
-                data-pw='dispute-verification'
+                data-pw='release-verification'
                 name='verification'
                 required
                 maxLength={128}
@@ -126,7 +166,7 @@ export function Dispute({ es, chargeId, review, own }: Props) {
                 : 'Enter only the case record ID. Omit personal and payment details.'}
             </small>
             <TextButton
-              data-pw='dispute-request'
+              data-pw='release-request'
               className='compact'
               label={es ? 'Solicitar el levantamiento de la retención' : 'Request hold release'}
               busy={busy}
@@ -137,8 +177,8 @@ export function Dispute({ es, chargeId, review, own }: Props) {
       {failed && (
         <p role='alert'>
           {es
-            ? 'Comprueba el estado de la disputa y tus permisos antes de volver a intentarlo.'
-            : 'Check dispute status and permissions before trying again.'}
+            ? 'Comprueba los datos del procesador, la contabilidad y tus permisos. Si los datos cambiaron, cancela la solicitud y vuelve a verificar el caso.'
+            : 'Check processor evidence, ledger entries and permissions. If the evidence changed, cancel the request and verify the case again.'}
         </p>
       )}
     </section>

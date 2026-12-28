@@ -94,10 +94,25 @@ the same charge lock and unique ledger reference.
 Connection failures are retried on the next visit. Missing transactions, mismatched
 evidence, duplicate IDs, more than eight credits, unsupported statuses or conflicting
 ledger entries put the charge in `payment_refund_reviews`. The worker skips these sales
-and the CLI blocks further refund imports for them. Inspect the sale, credits and
-ledger together. In particular, an older manual reference may differ from the actual
-refund ID. Resolve that discrepancy through an audited correction before releasing
-the hold. No automatic correction or review release is provided.
+and the CLI blocks further refund imports for them.
+
+### Release a refund hold
+
+1. In **Staff → Payments → Refund review**, compare the sale, credits and ledger.
+   Enter only the private verification record ID. The API checks the original sale and
+   requires an explicit list of up to eight refunds, all settled. Missing or conflicting
+   records keep the charge on hold. Preview uses only synthetic sales with no refunds.
+2. A different administrator checks the verified total, including credits already in the
+   ledger, against the processor report and approves. The API repeats the lookups and
+   checks the same sale, refund identities and amounts. If evidence changed, cancel the
+   proposal and repeat the review. Cancellation requires no processor access.
+3. Approval records missing settled credits and releases only the refund hold in one
+   transaction. A conflict rolls back both changes. Dispute holds still block grants.
+   The private audit keeps the reason, reference, amount, evidence digest and decisions.
+
+This process cannot issue a refund or replace a ledger entry. An older manual reference
+that differs from the processor ID requires separate investigation and an audited
+correction. Never enter a second allocation to force the totals to agree.
 
 ## Payment receipts and declines
 
@@ -114,102 +129,20 @@ The sandbox can send actual email. Use approved test recipients. Preview workers
 never send these messages, and preview payment methods are always excluded. Missing
 `EMAIL_FROM` or a missing verified address leaves a notice pending.
 
-Inspect unsent claims older than the expected delivery interval in the restricted database.
+## Resolve an unconfirmed notice
 
-```sql
-SELECT charge_id, attempts, claimed_at
-FROM payment_notification_deliveries
-WHERE sent_at IS NULL AND claimed_at < now() - interval '15 minutes'
-ORDER BY claimed_at LIMIT 100;
-```
+In **Staff → Payments → Review queue**, investigate a claim older than 15 minutes
+against SES records. Acceptance means SES accepted the request. It does not prove
+inbox delivery. For an unknown outcome leave the claim in place. Never replay a charge
+to recover a message.
 
-`sent_at` means SES accepted the send request. Explicit throttling schedules up to
-four retries after 1, 2, 4 and 8 minutes. A lost response, interrupted process, other
-failure or exhausted retry budget leaves the claim in place. Investigate SES delivery
-records before considering a manual resend. Never replay a charge to recover a message.
+- For confirmed acceptance, record the outcome and the private verification record ID.
+  The delivery timestamp reflects when the administrator recorded the confirmation.
+- Only after confirming nonacceptance, authorize one retry. The worker handles delivery
+  on its next pass. No second manual retry is allowed. Attempt five exhausts the budget.
+  An administrator may still confirm acceptance at that point.
+- Explicit throttling before a manual retry uses automatic backoff at 1, 2, 4 and 8
+  minutes. An interrupted attempt or ambiguous response stays claimed for review.
+  Refresh the queue if another worker or administrator has already acted.
 
-## Review grant allocations
-
-Provision two distinct administrator accounts. In local preview use `admin@example.test`
-and `reviewer@example.test`. Keep the CLI and API on the same release. Retire any
-older copies of the import tool before processing grants.
-
-1. In **Staff → Payments → Settled**, confirm the charity and its bank destination
-   independently. Enter only the private verification record ID and the allocation
-   amount. One charge can have one unpaid, uncancelled request. Split larger grants
-   across settled charges and review each allocation separately.
-2. A different administrator checks the record, beneficiary, amount and available
-   funds before approving. Requests and approvals leave public balances unchanged.
-   A revocation, new verification, unresolved refund or insufficient balance blocks
-   payment recording. Cancel stale requests and start again after review.
-3. Confirm approval and current eligibility immediately before any external transfer.
-   Coordinate with the operator so a sent or pending transfer is never cancelled or
-   repeated. Neither the console nor the import tool initiates a transfer. If funds
-   moved but the import fails, investigate the discrepancy before taking further action.
-4. Match the completed transfer evidence against the approved allocation. Include
-   `grantId` from the console for each new `payout` and supply the exact charge and
-   approved amount. Keep the original transfer reference stable across retries.
-   A replay of a historical payout predating approvals retains its original format.
-   Other adjustment kinds must omit `grantId`.
-
-The following example records a verified $2.50 allocation using placeholder IDs.
-
-```json
-[
-  {
-    "chargeId": "019d0300-0000-7000-8000-000000000123",
-    "grantId": "019d0300-0000-7000-8000-000000000124",
-    "kind": "payout",
-    "usdCents": 250,
-    "eventReference": "transfer-432-allocation-1"
-  }
-]
-```
-
-## Import verified sandbox adjustments
-
-Use this CLI from a trusted operator checkout connected to the sandbox database. It records
-completed external movements only. It cannot create settlements, issue refunds, move funds,
-or instruct the processor to pay a charity. Database access is the trust boundary. The CLI
-checks that the supplied administrator ID is active but does not authenticate the person at
-the keyboard. Restrict this command and database credentials to authorized operators.
-
-Compare the gateway report to the original charge and beneficiary before importing. Keep the
-source file in restricted storage outside the repository. Supply a UTF-8 JSON array of one
-to 250 adjustments, at most 1 MiB. The example uses a placeholder internal charge UUID.
-
-```json
-[
-  {
-    "chargeId": "019d0300-0000-7000-8000-000000000123",
-    "kind": "fee",
-    "usdCents": 15,
-    "eventReference": "sandbox-fee-0001"
-  }
-]
-```
-
-Use `fee`, `refund`, `dispute` or `payout` and a positive whole number of USD cents. For each
-external adjustment allocation, supply a stable unique reference of up to 128 characters.
-Start with a letter or digit and use only ASCII letters, digits, periods, underscores,
-colons and hyphens. Split a multi-charge payout into allocations with distinct references.
-For a Braintree sandbox refund, use the exact Braintree refund transaction ID as
-`eventReference`. Supply one row per credit, with its full amount. Both worker and CLI
-store `adjustment:<refund transaction ID>`. Braintree sandbox credentials are required
-for these refund imports. The CLI checks the provider evidence and accepts at most two
-sandbox sales with refunds per file. An already reconciled credit counts as a duplicate.
-Exclude donor details, credentials and card data. The importer rejects extra fields.
-
-After independently verifying the report, run from the repository root with `DATABASE_URL`
-already set in the trusted environment.
-
-```sh
-bun backend/entrypoints/import-payments/index.mts --admin-id "${ADMIN_ID:?}" --file "${INPUT_FILE:?}" --verified
-```
-
-Success prints a SHA-256 digest and inserted and duplicate counts. Replaying an identical event
-preserves its original audit row. A conflicting reference, a duplicate within one file, an
-unsettled charge or a payout exceeding the remaining balance rejects the entire batch.
-The `payment_imports` table links each new ledger entry to the administrator, source digest
-and import timestamp. A refund or dispute after payout can leave a negative balance that
-requires operator review. Investigate errors against the ledger before resubmitting.
+See [statement comparison, grants and adjustment imports](RECONCILIATION.md) for ledger checks.

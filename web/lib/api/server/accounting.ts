@@ -46,6 +46,8 @@ export const petitionLedger = cache(async function petitionLedger(id: string) {
       serverApi.get<{ accounting: Pledges }>(`/api/v1/accounting/${id}`),
       serverApi.get<{ accounting: Payments }>(`/api/v1/payments/accounting/${id}`),
     ])
+    if (pledges.accounting.currency !== 'USD' || payments.accounting.currency !== 'USD')
+      throw new Error('Unexpected accounting currency')
     const amounts = new Map(
       pledges.accounting.charities.map(item => [item.charityId, item.pledgedCents]),
     )
@@ -55,7 +57,11 @@ export const petitionLedger = cache(async function petitionLedger(id: string) {
       return { payment, pledgedCents }
     })
     if (charities.length !== amounts.size) throw new Error('Missing payment totals')
-    return { pledgedCents: pledges.accounting.pledgedCents, charities }
+    return {
+      currency: pledges.accounting.currency,
+      pledgedCents: pledges.accounting.pledgedCents,
+      charities,
+    }
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) notFound()
     throw err

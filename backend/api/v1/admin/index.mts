@@ -1,4 +1,6 @@
-import { requestRelease, decideRelease } from '../../../services/payments/disputes.mts'
+import { registerStatementRoute } from './statement.mts'
+import { registerNoticeRoute } from './notice.mts'
+import { registerReleaseRoutes } from './releases.mts'
 import { requestGrant, decideGrant } from '../../../services/payments/grants.mts'
 import { paymentOperations } from '../../../services/admin/payments.mts'
 import { petitionError } from '../../petition-error.mts'
@@ -18,6 +20,7 @@ import {
 } from '../../../services/petitions/completion.mts'
 
 export function registerAdminRoutes(app: Application) {
+  registerStatementRoute(app)
   app.route('/api/v1/admin/payments').get(async ctx => {
     await requireStaff(ctx, true)
     ctx.set('Cache-Control', 'private, no-store')
@@ -40,28 +43,8 @@ export function registerAdminRoutes(app: Application) {
     }
     return ctx.json(await paymentOperations(state, cursor(ctx)))
   })
-  app.route('/api/v1/admin/payments/:id/disputes').post(async ctx => {
-    const user = await requireStaff(ctx, true)
-    const chargeId = uuid(ctx, ctx.params.id)
-    const body = await json(ctx)
-    const reviewId = uuid(ctx, body.reviewId)
-    const fields = Object.keys(body).length
-    if (body.verificationReference !== undefined) {
-      const reference = text(ctx, body.verificationReference, 128)
-      if (fields !== 2 || !/^[a-zA-Z0-9][a-zA-Z0-9:._-]{0,127}$/u.test(reference))
-        return ctx.throw(422, 'Invalid verification reference')
-      const id = await requestRelease(user.id, chargeId, reviewId, reference)
-      if (!id) return ctx.throw(409, 'Dispute release unavailable')
-      return ctx.json({ id })
-    }
-    const requestId = uuid(ctx, body.requestId)
-    const { action } = body
-    if (fields !== 3 || (action !== 'approve' && action !== 'cancel'))
-      return ctx.throw(422, 'Invalid decision')
-    if (!(await decideRelease(user.id, chargeId, reviewId, requestId, action)))
-      return ctx.throw(409, 'Dispute hold unchanged')
-    return ctx.json({ ok: true })
-  })
+  registerNoticeRoute(app)
+  registerReleaseRoutes(app)
   app.route('/api/v1/admin/payments/:id/grants').post(async ctx => {
     const user = await requireStaff(ctx, true)
     const chargeId = uuid(ctx, ctx.params.id)

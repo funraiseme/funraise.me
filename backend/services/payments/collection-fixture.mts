@@ -125,6 +125,8 @@ async function cleanPetition(target: string) {
   await write(sql`/* cleanPaymentDecisions */
     WITH charges AS (
       SELECT id FROM payment_charges WHERE petition_id = ${target}
+    ), refunds AS (
+      DELETE FROM refund_releases WHERE charge_id IN (SELECT id FROM charges)
     ), releases AS (
       DELETE FROM dispute_releases WHERE charge_id IN (SELECT id FROM charges)
     )

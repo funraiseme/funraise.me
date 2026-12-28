@@ -58,19 +58,21 @@ async function deliver(row: Notice) {
       err instanceof Error &&
       ['Throttling', 'TooManyRequestsException'].includes(err.name)
     ) {
-      await write(sql`/* reschedulePaymentNotice */
+      const scheduled = await write(sql`/* reschedulePaymentNotice */
         UPDATE payment_notification_deliveries
         SET claimed_at = NULL, next_attempt_at = now() + interval '1 minute' * (2 ^ (attempts - 1))
         WHERE charge_id = ${row.charge_id} AND attempts = ${row.attempts} AND sent_at IS NULL
+          AND claimed_at IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM payment_notice_reviews r WHERE r.charge_id = ${row.charge_id} AND r.decision = 'retry')
       `)
-      return
+      if (scheduled.rowCount) return
     }
     console.error('Payment notification requires review')
     return
   }
   await write(sql`/* acknowledgePaymentNotice */
     UPDATE payment_notification_deliveries SET sent_at = now()
-    WHERE charge_id = ${row.charge_id} AND attempts = ${row.attempts} AND sent_at IS NULL
+    WHERE charge_id = ${row.charge_id} AND attempts = ${row.attempts} AND sent_at IS NULL AND claimed_at IS NOT NULL
   `)
 }
 

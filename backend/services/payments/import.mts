@@ -109,7 +109,7 @@ export async function recordDeduction(adminId: string, bytes: Uint8Array) {
       payouts.map(entry => entry.id),
     )
   await verifyEntries(tx, json, entries.length, ids)
-  if (!(await agreesWithLedger(tx, evidence, false)))
+  if (!(await agreesWithLedger(tx, evidence, 'import')))
     throw new Error('Unverified refund reference or amount')
   await tx.commit()
   return { digest, inserted: rows.length, duplicates: entries.length - rows.length }

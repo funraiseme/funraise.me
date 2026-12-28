@@ -26,10 +26,18 @@ type Charge = {
     request: { id: string; requestedBy: string; verificationReference: string } | null
   } | null
   refundReview: string | null
+  refundRequest: {
+    id: string
+    requestedBy: string
+    verificationReference: string
+    refundCents: string
+  } | null
   refundedCents: string
   requestedAt: Date
   claimedAt: Date | null
   reference: string | null
+  noticeReviewable: boolean
+  noticeRetryAvailable: boolean
   noticeClaimedAt: Date | null
   sentAt: Date | null
   attempts: number | null
@@ -58,10 +66,18 @@ export async function paymentOperations(state?: string, cursor?: string) {
           'id', dr.id, 'requestedBy', dr.requested_by_user_id,
           'verificationReference', dr.verification_reference) END) END AS "disputeReview",
       review.reason AS "refundReview",
+      CASE WHEN rr.id IS NOT NULL THEN jsonb_build_object(
+        'id', rr.id, 'requestedBy', rr.requested_by_user_id,
+        'verificationReference', rr.verification_reference,
+        'refundCents', rr.refund_minor_units::text) END AS "refundRequest",
       (SELECT COALESCE(SUM(e.usd_minor_units), 0)::text FROM payment_entries e
         WHERE e.charge_id = c.id AND e.kind = 'refund') AS "refundedCents",
       m.provider, c.state, o.requested_at AS "requestedAt", c.claimed_at AS "claimedAt",
       c.provider_reference AS reference, n.claimed_at AS "noticeClaimedAt",
+      COALESCE(n.sent_at IS NULL AND n.claimed_at < now() - interval '15 minutes',false) AS "noticeReviewable",
+      COALESCE(n.attempts < 5 AND NOT EXISTS (
+        SELECT 1 FROM payment_notice_reviews nr WHERE nr.charge_id = c.id AND nr.decision = 'retry'
+      ),false) AS "noticeRetryAvailable",
       n.sent_at AS "sentAt", n.attempts
     FROM payment_charges c
     JOIN card_pledges p USING (owner_user_id, petition_id, charity_id)
@@ -75,6 +91,7 @@ export async function paymentOperations(state?: string, cursor?: string) {
     LEFT JOIN dispute_observations obs ON obs.charge_id = d.charge_id
     LEFT JOIN dispute_releases dr ON dr.charge_id = d.charge_id AND dr.cancelled_at IS NULL AND dr.approved_at IS NULL
     LEFT JOIN payment_refund_reviews review ON review.charge_id = c.id
+    LEFT JOIN refund_releases rr ON rr.charge_id = review.charge_id AND rr.cancelled_at IS NULL AND rr.approved_at IS NULL
     LEFT JOIN view_collectible_charges eligible ON eligible.charge_id = c.id
     LEFT JOIN payment_notification_deliveries n ON n.charge_id = c.id
     WHERE (${filter}::charge_states IS NULL OR c.state = ${filter})

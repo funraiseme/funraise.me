@@ -201,3 +201,77 @@ test('dispute releases require an administrator, an unambiguous request and an a
   await request(path, admin, 409, proposal)
   await request(path, admin, 409, decision)
 })
+
+test('refund releases reject non-admins, mixed decisions, supplied amounts and missing holds', async () => {
+  const path = `/payments/${petitionId}/refunds`
+  const proposal = { verificationReference: 'refund-123' }
+  const decision = { requestId: Bun.randomUUIDv7(), action: 'approve' }
+  await request(path, null, 401, proposal)
+  await request(path, member, 403, decision)
+  await request(path, reviewer, 403, proposal)
+  await request('/payments/invalid/refunds', admin, 422, proposal)
+  await request(path, admin, 422, { verificationReference: 'private notes' })
+  await request(path, admin, 422, { ...proposal, refundCents: 100 })
+  await request(path, admin, 422, { ...proposal, ...decision })
+  await request(path, admin, 422, { ...decision, requestId: 'invalid' })
+  await request(path, admin, 422, { ...decision, action: 'refund' })
+  await request(path, admin, 422, { ...decision, reviewId: petitionId })
+  await request(path, admin, 409, proposal)
+  await request(path, admin, 409, decision)
+  await request(path, admin, 409, { ...decision, action: 'cancel' })
+})
+
+test('statement comparison accepts only bounded, normalized administrator statements', async () => {
+  const path = '/payments/statement'
+  const empty = { petitionId, entries: [] }
+  const row = { charityId, kind: 'fee', usdCents: 10, eventReference: 'adjustment:fee-1' }
+  await request(path, null, 401, empty)
+  await request(path, member, 403, empty)
+  await request(path, reviewer, 403, empty)
+  await request(path, admin, 422, { ...empty, petitionId: 'bad' })
+  await request(path, admin, 422, { ...empty, notes: 'extra' })
+  await request(path, admin, 404, { ...empty, petitionId: charityId })
+  await request(path, admin, 422, { petitionId, entries: {} })
+  await request(path, admin, 422, { petitionId, entries: [row, row] })
+  const invalidRows = [
+    null,
+    { ...row, donor: 'extra' },
+    { ...row, charityId: 'bad' },
+    { ...row, kind: 'wrong' },
+    { ...row, usdCents: 0 },
+    { ...row, usdCents: 0.1 },
+    { ...row, usdCents: Number.MAX_SAFE_INTEGER + 1 },
+    { ...row, eventReference: 'fee-1' },
+    { ...row, eventReference: `adjustment:${'a'.repeat(129)}` },
+  ]
+  await Promise.all(
+    invalidRows.map(invalid => request(path, admin, 422, { petitionId, entries: [invalid] })),
+  )
+  const entries = Array.from({ length: 250 }, (_, i) => ({
+    ...row,
+    eventReference: `adjustment:${i}`,
+  }))
+  const report = await request(path, admin, 200, { petitionId, entries })
+  expect(report.matched).toBe(0)
+  expect(report.discrepancies).toHaveLength(250)
+  await request(path, admin, 422, { petitionId, entries: [...entries, row] })
+  expect(await request(path, admin, 200, empty)).toEqual({ matched: 0, discrepancies: [] })
+})
+
+test('notice decisions require an administrator and the exact delivery attempt', async () => {
+  const path = `/payments/${petitionId}/notice`
+  const decision = {
+    attempt: 1,
+    claimedAt: '2026-12-28T00:00:00.000Z',
+    decision: 'accepted',
+    verificationReference: 'case-7',
+  }
+  await request(path, null, 401, decision)
+  await request(path, member, 403, decision)
+  await request(path, reviewer, 403, decision)
+  await request(path, admin, 422, { ...decision, decision: 'resend' })
+  await request(path, admin, 422, { ...decision, attempt: 0 })
+  await request(path, admin, 422, { ...decision, claimedAt: 'yesterday' })
+  await request(path, admin, 422, { ...decision, address: 'unexpected' })
+  await request(path, admin, 409, decision)
+})
