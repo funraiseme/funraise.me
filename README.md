@@ -22,7 +22,12 @@ topic's `should_allow_reviews` flag. Its taxonomy migration defaults that flag t
 Reusing that check alone would allow reviews of an unclassified person. Both the editor and
 the server need to apply the public figure rule.
 
-## From pledge to payout
+## From pledge to grant
+
+Funraise is the intended donation recipient. The supporter chooses the charity
+for a subsequent grant from Funraise. A donation settlement and a grant payment
+are separate events. Direct processing for a charity is a possible future model
+and is outside the current implementation.
 
 See [collection jobs](backend/queues/payments/README.md) for worker retries and reconciliation.
 
@@ -39,21 +44,22 @@ See [collection jobs](backend/queues/payments/README.md) for worker retries and 
    another attempt. A failed charge contributes nothing to collected funds.
 4. Anyone can trace funds by petition and charity. Show pledged amounts separately from
    pending charges and settled donations. Reconcile settled donations against fees, refunds,
-   chargebacks, payouts and the remaining balance. Keep payment credentials and donor
+   chargebacks, grants paid and the remaining balance. Keep payment credentials and donor
    identifiers out of the public accounts.
 
 ## Processor eligibility
 
-The key question is whether the nonprofit accepts donations itself and makes grants or
-processes payments on behalf of other charities. Confirm the actual funds flow and terms
-for delayed charges with the processor before accepting cards.
+Before accepting live cards, obtain written processor confirmation for conditional,
+delayed charges to Funraise and subsequent grants to donor-selected charities.
+Review the [funds flow and approval questions](infra/PAYMENTS.md) with counsel and the
+processor. Sandbox support alone does not establish eligibility.
 
 - [Adyen supports unscheduled token payments](https://docs.adyen.com/online-payments/tokenization/make-token-payments).
   Its [business restrictions](https://www.adyen.com/legal/list-restricted-prohibited)
   classify crowdfunding as restricted for merchants and platforms.
 - [Braintree supports unscheduled sales using vaulted cards](https://developer.paypal.com/braintree/docs/reference/request/transaction/sale/java).
   Its [US acceptable use policy](https://securepayments.paypal.com/us/legalhub/braintree/acceptable-use-policy?country.x=US&locale.x=en_US)
-  prohibits aggregation. Whether that covers this arrangement depends on the funds flow.
+  prohibits aggregation. Ask Braintree to classify this grant model explicitly.
 
 ## Engineering
 

@@ -27,8 +27,8 @@ export function paymentMessage(row: Notice) {
       subject: settled ? 'Recibo de pago de prueba' : 'Pago de prueba rechazado',
       text: [
         settled
-          ? `Se completó el pago de prueba de ${amount} para ${charity}.`
-          : `No se completó el pago de prueba de ${amount} para ${charity}.`,
+          ? `Funraise recibió el pago de prueba de ${amount} para una subvención a ${charity}. La subvención se registra por separado.`
+          : `No se completó el pago de prueba de ${amount} a Funraise para una subvención a ${charity}.`,
         `Fecha de registro (UTC) — ${date}`,
         `Referencia — ${charge_id}`,
         'No se transfirió dinero real. Este mensaje no es un recibo fiscal.',
@@ -39,8 +39,8 @@ export function paymentMessage(row: Notice) {
     subject: settled ? 'Sandbox payment receipt' : 'Sandbox payment declined',
     text: [
       settled
-        ? `Your sandbox payment of ${amount} for ${charity} settled.`
-        : `Your sandbox payment of ${amount} for ${charity} did not go through.`,
+        ? `Funraise received your sandbox payment of ${amount} for a grant to ${charity}. The grant is recorded separately.`
+        : `Your sandbox payment of ${amount} to Funraise for a grant to ${charity} did not go through.`,
       `Recorded (UTC) — ${date}`,
       `Reference — ${charge_id}`,
       'No real money moved. This message is not a tax receipt.',

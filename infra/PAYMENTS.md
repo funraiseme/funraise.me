@@ -8,6 +8,33 @@ from a settled credit when comparing [public totals](../backend/services/payment
 with gateway reports. Adjustments are recorded through trusted internal ledger functions.
 Fees, disputes and payouts still require verified imports.
 
+## Donation and grant approval
+
+Funraise plans to accept a donation after verified completion. The supporter
+chooses one charity per pledge. An expired, unapproved pledge results in no charge.
+A settled charge credits the selected charity’s balance in Funraise’s ledger.
+Only a separate, verified grant payment reduces that balance as a `payout`.
+The importer records evidence of payment and cannot send money. Sandbox emails
+document simulated payment outcomes and do not acknowledge tax-deductible gifts.
+
+Before launch, send the following description to the processor for written review.
+
+> We plan to vault a card with consent for a specific amount and charity. We may
+> charge it later, only after staff verify a petition condition and an administrator
+> requests collection. Funraise would receive the donation and later make a grant
+> to the selected charity. We do not offer donor withdrawals. Can you approve this
+> model, including pledges without a fixed collection date? What consent, renewal,
+> statement descriptor, authentication and dispute requirements apply?
+
+Have nonprofit counsel review restrictions on gifts, who controls grants, the
+treatment of a charity that becomes ineligible and any
+[donor-advised fund implications](https://www.irs.gov/charities-non-profits/charitable-organizations/donor-advised-funds).
+Confirm the legal name, recognition status and
+[donation acknowledgment requirements](https://www.irs.gov/charities-non-profits/charitable-organizations/charitable-contributions-written-acknowledgments)
+before issuing live receipts. Record charity and bank verification independently
+of topic moderation. Direct-to-charity processing would need separate approval,
+onboarding and reconciliation.
+
 ## Sandbox refund reconciliation
 
 On startup and every minute the worker scans up to two settled Braintree sandbox sales

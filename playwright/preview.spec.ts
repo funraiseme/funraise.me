@@ -30,6 +30,9 @@ test('read the fulfillment terms and switch languages while discussing petitions
     .getByTestId('proof-details')
     .click()
   await expect(page.getByText(/Cada ferry/)).toBeVisible()
+  await expect(
+    page.getByRole('article', { name: /Bayline Ferries/ }).getByText(/Funraise recibe tu donación/),
+  ).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   )
@@ -44,6 +47,7 @@ test('pledges to different charities on the same petition stay separate across l
 }) => {
   await navigateTo(page, '/')
   const repair = page.getByRole('article', { name: /Pine & Peak/ })
+  await expect(repair.getByText(/Your donation goes to Funraise/)).toBeVisible()
   await expect(repair.getByTestId('beneficiary')).toHaveCount(2)
   await repair.getByRole('radio', { name: /Repair Together/ }).check()
   await repair.getByTestId('pledge-amount').fill('17.53')

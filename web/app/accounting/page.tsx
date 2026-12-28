@@ -14,7 +14,7 @@ const labels = {
     back: 'All petitions',
     detail: 'Petition accounting',
     intro:
-      'Pledges are promises. Only settled charges count as money received. All amounts are in USD.',
+      'This test ledger shows donations received by Funraise and grants paid to charities in USD. Pledges count as donations only after settlement.',
     pendingCents: 'Pending',
     declinedCents: 'Declined',
     uncertainCents: 'Awaiting reconciliation',
@@ -22,17 +22,17 @@ const labels = {
     feesCents: 'Fees',
     refundsCents: 'Refunds',
     disputesCents: 'Disputes',
-    payoutsCents: 'Paid to charity',
+    payoutsCents: 'Grants paid',
     balanceCents: 'Remaining balance',
     explanation:
-      'The remaining balance is the settled amount less fees, refunds, disputes and charity payouts.',
+      'The remaining balance is the settled amount less fees, refunds, disputes and grants paid.',
   },
   es: {
     title: 'Contabilidad pública',
     back: 'Todas las peticiones',
     detail: 'Cuentas de la petición',
     intro:
-      'Los compromisos son promesas. Solo se consideran recibidos los cobros liquidados. Importes en USD.',
+      'Este registro de prueba muestra las donaciones recibidas por Funraise y las subvenciones pagadas en USD. Solo se contabilizan como donaciones los cobros liquidados.',
     pendingCents: 'Pendiente',
     declinedCents: 'Rechazado',
     uncertainCents: 'Por conciliar',
@@ -40,10 +40,10 @@ const labels = {
     feesCents: 'Comisiones',
     refundsCents: 'Reembolsos',
     disputesCents: 'Disputas',
-    payoutsCents: 'Pagado a la organización',
+    payoutsCents: 'Subvenciones pagadas',
     balanceCents: 'Saldo restante',
     explanation:
-      'El saldo es el importe liquidado menos las comisiones, reembolsos, disputas y pagos a la organización.',
+      'El saldo es el importe liquidado menos las comisiones, reembolsos, disputas y subvenciones pagadas.',
   },
 }
 

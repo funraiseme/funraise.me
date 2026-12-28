@@ -107,7 +107,9 @@ test('a supporter publishes a petition and another user follows their pledge act
   await page.getByTestId('pledges').click()
   await expect(page).toHaveURL('/?view=pledges')
   await expect(page.getByTestId('pledged-petition')).toHaveText(title)
-  await expect(page.getByText(/pledged to/)).toContainText('pledged to Repair Together')
+  await expect(page.getByText(/pledged to/)).toContainText(
+    'pledged to Funraise for a grant to Repair Together',
+  )
   await expect(page.getByText(/6\.72/)).toHaveCount(0)
   await page.getByTestId('pledged-petition').click()
   await page.getByTestId('reply-body').fill('Please include the south trail.')

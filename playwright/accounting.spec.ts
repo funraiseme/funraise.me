@@ -65,7 +65,7 @@ test('the public ledger itemizes payments for each charity without donor identit
     'Fees',
     'Refunds',
     'Disputes',
-    'Paid to charity',
+    'Grants paid',
     'Remaining balance',
   ])
   await expect(
@@ -78,5 +78,6 @@ test('the public ledger itemizes payments for each charity without donor identit
   await expect(page).toHaveURL(/\/accounting\?id=[0-9a-f-]+$/)
   await page.getByTestId('language').click()
   await expect(page.getByRole('heading', { name: 'Cuentas de la petición' })).toBeVisible()
+  await expect(first.getByText('Subvenciones pagadas')).toBeVisible()
   await expect(first.getByText('Saldo restante')).toBeVisible()
 })

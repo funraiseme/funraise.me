@@ -50,8 +50,8 @@ export function AccountForm({ es, name, preview, saved }: Props) {
             <>
               <p>
                 {es
-                  ? 'Solo se cobra si se aprueba la petición cumplida.'
-                  : 'Your card is charged only after the action is completed and approved.'}
+                  ? 'Usa una tarjeta de prueba. Funraise solo simula el cobro cuando se confirma la acción.'
+                  : 'Use a test card. Funraise simulates the charge only after staff verify the action.'}
               </p>
               {preview ? (
                 <TextButton

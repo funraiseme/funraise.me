@@ -31,11 +31,11 @@ export async function pledgeConfirmation(
   if (locale === 'es') {
     return {
       subject: 'Confirmación de tu compromiso',
-      text: `Te has comprometido a donar ${amount} a ${pledge.charity_name}. No hemos cobrado nada. Solo cobraremos si se confirma que se cumplió la petición «${pledge.requested_action}».`,
+      text: `Te has comprometido a donar ${amount} a Funraise para una subvención a ${pledge.charity_name}. No hemos cobrado nada. El cobro de prueba solo se simula si se confirma que se cumplió la petición «${pledge.requested_action}».`,
     }
   }
   return {
     subject: 'Your pledge confirmation',
-    text: `You pledged ${amount} to ${pledge.charity_name}. We have not charged your card. We’ll only charge it if we verify that the request “${pledge.requested_action}” was fulfilled.`,
+    text: `You pledged ${amount} to Funraise for a grant to ${pledge.charity_name}. We have not charged your card. We’ll only simulate a charge if we verify that the request “${pledge.requested_action}” was fulfilled.`,
   }
 }

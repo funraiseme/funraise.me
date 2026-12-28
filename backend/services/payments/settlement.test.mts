@@ -78,7 +78,7 @@ test('submitted sandbox payments require exact, final provider evidence and surv
     const sent = JSON.stringify(send.mock.calls[0])
     expect(sent).toContain('payments@example.test')
     expect(sent).toContain('Recibo de pago de prueba')
-    expect(sent).toContain('1,07 USD para Water')
+    expect(sent).toContain('1,07 USD para una subvención a Water')
     expect(sent).toContain(id)
     expect(sent).not.toContain('sandbox-one')
     expect(await sendPaymentNotices()).toBe(0)

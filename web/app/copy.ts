@@ -3,7 +3,7 @@ export const copy = {
     preview: 'Preview · Sample data only',
     title: 'Give when change happens.',
     intro:
-      'Ask someone to act. Pledge to a charity. Your card is charged only after staff verify the action.',
+      'Ask someone to act. Choose a charity. Funraise collects donations only after staff verify the action.',
     petitions: 'Petitions',
     discussions: 'Discussions',
     language: 'Español',
@@ -16,6 +16,8 @@ export const copy = {
     yourPledge: 'Your test pledge',
     saved: 'Pledge saved. No charge was made.',
     failed: 'We couldn’t save this pledge. Check the charity and amount.',
+    recipient:
+      'Your donation goes to Funraise. Funraise then makes a grant to your chosen charity.',
     previewOnly: 'Test only · No charge',
     details: 'What counts as complete?',
     question: 'How can we tell whether a repair program is working?',
@@ -33,7 +35,7 @@ export const copy = {
     preview: 'Vista previa · Datos de ejemplo',
     title: 'Dona cuando haya un cambio.',
     intro:
-      'Pide una acción y comprométete a donar a una organización benéfica. Solo se cobrará a tu tarjeta cuando el equipo confirme la acción.',
+      'Pide una acción y elige una organización. Funraise solo cobra las donaciones cuando el equipo confirma que se cumplió la petición.',
     petitions: 'Peticiones',
     discussions: 'Debates',
     language: 'English',
@@ -47,6 +49,8 @@ export const copy = {
     yourPledge: 'Tu compromiso de prueba',
     saved: 'Compromiso guardado. No se ha realizado ningún cobro.',
     failed: 'No se pudo guardar el compromiso. Revisa la organización y el importe.',
+    recipient:
+      'Funraise recibe tu donación y después otorga una subvención a la organización que elijas.',
     previewOnly: 'Solo una prueba · Sin cargos',
     details: '¿Cuándo se da por cumplida?',
     question: '¿Cómo sabemos si funciona un programa de reparaciones?',

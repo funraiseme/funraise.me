@@ -115,6 +115,7 @@ export function PledgeForm({ id, locale, petition, preview, guest, needsCard }: 
                 pattern='[0-9]+([.,][0-9]{1,2})?'
               />
             </label>
+            <small>{text.recipient}</small>
             <TextButton
               data-pw='pledge-confirm'
               type='submit'
