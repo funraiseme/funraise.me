@@ -113,3 +113,13 @@
     ruleIds: [max-lines, eslint/max-lines]
     banBlanketDisable: true
     message: Split the test or extract shared helpers instead of disabling the line limit.
+- rule: postgres-no-duplicate-keyed-lookups
+  scope: repository
+  severity: advisory
+  options:
+    unanalyzable: advise
+    importSpecifier: '../../data-stores/psql/index.mts'
+    executorFactoryNames: [beginTransaction]
+    executorTypeNames: [TransactionQuery, QueryExecutor, PoolClient, Pool, QueryOptions]
+    include: ['backend/services/**/*.{ts,mts,js}']
+    exclude: ['**/*.test.*', '**/__tests__/**', '**/test-helpers/**']

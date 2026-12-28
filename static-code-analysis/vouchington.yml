@@ -1,12 +1,22 @@
-revision: 4665ca793e559ab0d6128f8ce148b7fa6abe7e05
-advisory: [postgres-grouping-not-aggregation, postgres-no-transformed-uuid-predicates]
+revision: 673524a85e87741785f6ec21aab9d2f9609fa741
+advisory:
+  [
+    postgres-grouping-not-aggregation,
+    postgres-no-duplicate-keyed-lookups,
+    postgres-no-transformed-uuid-predicates,
+  ]
 upstreamAdvisory:
   - postgres-column-check-constraints
   - postgres-grouping-not-aggregation
   - postgres-materialized-view-shape
+  - postgres-no-duplicate-keyed-lookups
   - postgres-no-transformed-uuid-predicates
   - test-no-live-repository-scan
 differences:
+  - reason: A single package has no cross-workspace imports. Dependency Cruiser checks service boundaries.
+    rules: [no-cross-package-relative-imports]
+  - reason: Funraise uses PostgreSQL and Valkey and has no DynamoDB access.
+    rules: [dynamodb-access-safety]
   - reason: Bun checks cooldown and bans overrides in dev/verify-supply-chain.mts.
     rules: [pnpm-overrides-ban, pnpm-release-age-policy]
   - reason: Dependency Cruiser checks runtime dependencies for the single root manifest.
@@ -109,6 +119,8 @@ otherRules:
   - postgres-sql-shape-policy
   - postgres-sql-statement-policy
   - postgres-table-shape
+  - dynamodb-access-safety
+  - no-cross-package-relative-imports
   - production-dependency-declarations
   - react-no-nested-buttons-and-links
   - require-files-in-subdirs
@@ -172,6 +184,12 @@ exact:
   no-sparse-checkout: { scope: repository }
   package-json-export-target-prefix:
     { scope: repository, include: [package.json, '**/package.json'] }
+  playwright-consistent-component-attribute:
+    scope: repository
+    include: ['web/**/*.tsx']
+    options:
+      canonicalAttribute: data-pw
+      selectorAttributes: [data-testid, data-pw]
   playwright-coverage: { projects: [web] }
   playwright-prefer-test-id-locators: { projects: [web], tests: { playwright: [chromium] } }
   playwright-unique-html-ids: { projects: [web] }
@@ -396,6 +414,10 @@ sharedOptions:
       - '**/vitest.setup*.{ts,mts}'
     helperRoots: ['**/test-helpers/**/*.{ts,mts}']
     unanalyzable: advise
+  postgres-no-duplicate-keyed-lookups:
+    unanalyzable: advise
+    include: ['backend/services/**/*.{ts,mts,js}']
+    exclude: ['**/*.test.*', '**/__tests__/**', '**/test-helpers/**']
   postgres-no-transformed-uuid-predicates:
     executorTypeNames: [TransactionQuery, QueryExecutor, PoolClient, QueryOptions]
     schemaCatalogPath: backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json
@@ -736,6 +758,8 @@ reviews:
         [F_T4Y2Acsx2QOu1GrZxXBpstTXhiIY_BSKfN-vHvTmY, bF088azAcbnF8sJaPR-Fq5G_x8mDu7L-WPogrLHqEzo]
       postgres-no-test-state-mutation:
         [RgH3nWP57zPAgmPqETHp9fT1v_uzmSmpkOLA9UrVzRY, b-72fho1bS6geLX5jhBCHplWj9njdVfYo8TLZD08uCI]
+      postgres-no-duplicate-keyed-lookups:
+        [Lh_A215h05pcGiMkDlSAzQ7taW_fP0YKHzLR160v1KQ, L6u20JRWJo1iU4AMZNyhKYM58t9OA8Vb8GMOIjWPVVM]
       postgres-no-transformed-uuid-predicates:
         [GlTgIE8ALQlELn2o0yK7rbYhEQMWv9p9wo6110fYI6E, ivwV0yL0C4PkJnl9dCBlsOqSiI4CPpR41fOqMN7fPmU]
       postgres-no-unbounded-sql-identifier:
@@ -767,7 +791,7 @@ reviews:
       postgres-lock-written-rows-only:
         [dFgN9fKm2VKVKj5KjP7696eozTKfb_GKiQAcj8aMtd0, 0hQqEF-udevZoHdI1IlOjD6zf-UtpGfhQ3nNnbqtp14]
       query-reached-per-item:
-        [ez74vgaECXJ_MxDu8cgJDLCpdGCsaW81higO8Ran5Mw, 06A_7LOviOJEDdsCYDf-R-2bSHIDJWz0CucKVcugFbw]
+        [ez74vgaECXJ_MxDu8cgJDLCpdGCsaW81higO8Ran5Mw, xZSy8XOnZdwDRgFaVcbJx8qknzuXXtWWMVy2mdDBGoQ]
   - reason: The catalog contains petition and charity tables, a processor ledger and a private image key. Foreign-key and schema rules have their own reviewed exceptions.
     rules:
       postgres-array-columns:

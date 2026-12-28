@@ -37,15 +37,15 @@ and checks the two beneficiaries through the Next.js API rewrite.
 
 ## How the checks map to Vouchington
 
-The reference is Vouchington main at `4665ca793e559ab0d6128f8ce148b7fa6abe7e05`.
+The reference is Vouchington main at `673524a85e87741785f6ec21aab9d2f9609fa741`.
 Run `bun run standards` to check the [rule inventory](static-code-analysis/vouchington.yml).
-It tracks 131 shared rule IDs and explains the other 25. Run
+It tracks 133 shared rule IDs and explains the other 27. Run
 `bun run standards ../vouchington` with a reference checkout to detect changes
-to the upstream inventory and shared settings. The offline check compares 37
-complete declarations and common options on 41 other rules. It checks advisory
+to the upstream inventory and shared settings. The offline check compares 38
+complete declarations and common options on 42 other rules. It checks advisory
 levels, top-level file and project scopes, and declaration counts across the
 local policy. Display names are ignored and an omitted severity means error.
-For the other 94 declarations (including the 41 with shared options), the
+For the other 95 rule IDs (including the 42 with shared options), the
 inventory records why local settings differ and pins each side separately.
 The local check catches drift without needing access to Vouchington. Supply its
 checkout to check both sides. A matching fingerprint means the reviewed

@@ -38,3 +38,9 @@
   tests:
     playwright: [chromium]
   severity: error
+- rule: playwright-consistent-component-attribute
+  scope: repository
+  include: ['web/**/*.tsx']
+  options:
+    canonicalAttribute: data-pw
+    selectorAttributes: [data-testid, data-pw]
