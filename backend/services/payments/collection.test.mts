@@ -1,10 +1,12 @@
+import { openPaymentDispatcher } from '../../queues/payments/enqueues.mts'
 import { SESClient } from '@aws-sdk/client-ses'
 import { expect, spyOn, test } from 'bun:test'
 import sql from 'sql-template-strings'
 import { write } from '../../data-stores/psql/index.mts'
-import { openPaymentQueue } from '../../queues/payments/index.mts'
-import { openPaymentWorker } from '../../workers/payments/index.mts'
-import { approveCompletion } from '../petitions/completion.mts'
+import { createPaymentQueue } from '../../queues/payments/queues.mts'
+import { PAYMENT_QUEUE } from '../../queues/payments/config.mts'
+import { openPaymentWorker } from '../../workers/payments/workers.mts'
+import { approveCompletion, requestCollection } from '../petitions/completion.mts'
 import { pledgeCard } from '../petitions/pledge.mts'
 import { paymentAccounting } from './accounting.mts'
 import { attachCard } from './cards.mts'
@@ -105,7 +107,7 @@ test('ambiguous attempts remain frozen until matched to a verified settlement', 
 })
 
 test('worker failures and queue errors never expose gateway details', async () => {
-  const queue = openPaymentQueue()
+  const queue = createPaymentQueue(PAYMENT_QUEUE)
   const worker = openPaymentWorker()
   const database = process.env.DATABASE_URL
   try {
@@ -117,7 +119,11 @@ test('worker failures and queue errors never expose gateway details', async () =
     rejectOnFailure(worker, failure)
     const rejected = expect(failure.promise).rejects.toBeInstanceOf(Error)
     process.env.DATABASE_URL = 'postgres://localhost/production'
-    await queue.add('collectPledge', { chargeId: petition }, { attempts: 1, removeOnFail: true })
+    await queue.add(
+      'collectPledge',
+      { chargeId: petition },
+      { attempts: 1, removeOnFail: true, removeOnComplete: true },
+    )
     await rejected
     expect(log.mock.calls).toEqual([
       ['Payment queue connection failed'],
@@ -127,5 +133,38 @@ test('worker failures and queue errors never expose gateway details', async () =
   } finally {
     process.env.DATABASE_URL = database
     await Promise.all([worker.close(), queue.close()])
+  }
+})
+
+test('a lost queued job is recoverable from the same ready charge after five minutes', async () => {
+  const card = await attachCard(owner, 'fake-valid-nonce')
+  await pledgeCard(owner, card, petition, charity, 775)
+  await approveCompletion(admin, petition, 'Verified')
+  await requestCollection(admin, petition)
+  const { queue, dispatchCollections } = openPaymentDispatcher()
+  try {
+    expect(await dispatchCollections()).toBe(1)
+    const id = await findCharge()
+    const key = `charge-${id}`
+    const original = await queue.getJob(key)
+    if (!original) throw new Error('Missing collection job')
+    expect(original.data).toEqual({ chargeId: id })
+    await original.remove()
+    expect(await dispatchCollections()).toBe(0)
+    await write(sql`/* expireCollectionHandoff */
+      UPDATE payment_charges SET enqueued_at = now() - interval '6 minutes'
+      WHERE id = ${id} AND state = 'ready'
+    `)
+    expect(await dispatchCollections()).toBe(1)
+    const recovered = await queue.getJob(key)
+    if (!recovered) throw new Error('Missing recovered collection job')
+    expect(recovered.data).toEqual(original.data)
+    await recovered.remove()
+    await collectPledge(id)
+    await collectPledge(id)
+    expect(await dispatchCollections()).toBe(0)
+    expect((await paymentAccounting(petition))?.charities[0].settledCents).toBe('775')
+  } finally {
+    await queue.close()
   }
 })

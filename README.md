@@ -24,6 +24,8 @@ the server need to apply the public figure rule.
 
 ## From pledge to payout
 
+See [collection jobs](backend/queues/payments/README.md) for worker retries and reconciliation.
+
 1. The supporter agrees to an amount, beneficiary and fulfillment condition. The payment
    processor stores the card and returns a token. Signing triggers no donation charge.
 2. Authorized staff record evidence when approving completion. If the action never happens,

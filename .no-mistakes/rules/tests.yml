@@ -46,3 +46,8 @@
       - terminal: waitForTimeout
       - moduleExport: { module: node:timers, export: setTimeout }
       - moduleExport: { module: node:timers/promises, export: setTimeout }
+- rule: test-no-live-repository-scan
+  scope: repository
+  options:
+    roots:
+      - glob: ['backend/**/*.test.mts', 'cloudflare-worker/**/*.test.ts', 'playwright/**/*.spec.ts']

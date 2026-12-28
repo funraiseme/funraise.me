@@ -2,11 +2,10 @@ import { reconcileRefunds } from '../../services/payments/refunds.mts'
 import { sendPaymentNotices } from '../../services/payments/notifications.mts'
 import { reconcileSubmitted } from '../../services/payments/reconcile.mts'
 import { psql } from '../../data-stores/psql/index.mts'
-import { dispatchCollections } from '../../queues/payments/enqueues.mts'
-import { openPaymentQueue } from '../../queues/payments/index.mts'
-import { openPaymentWorker } from '../../workers/payments/index.mts'
+import { openPaymentDispatcher } from '../../queues/payments/enqueues.mts'
+import { openPaymentWorker } from '../../workers/payments/workers.mts'
 
-const queue = openPaymentQueue()
+const { queue, dispatchCollections } = openPaymentDispatcher()
 const worker = openPaymentWorker()
 const stop = Promise.withResolvers<void>()
 function shutdown() {
@@ -17,7 +16,7 @@ process.once('SIGTERM', shutdown)
 
 let dispatch: Promise<void> | undefined
 function sweep() {
-  dispatch ??= dispatchCollections(queue)
+  dispatch ??= dispatchCollections()
     .then(() => undefined)
     .catch(() => console.error('Payment dispatch failed'))
     .finally(() => {

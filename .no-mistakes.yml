@@ -1,7 +1,12 @@
 reportUnusedDisableDirectives: report
 reportUnusedAllowEntries: report
 queues:
+  unboundedJobRetention: true
+  jobStateAsRecord: true
   factories:
+    queue: [{ callee: createPaymentQueue, name: 0 }]
+    enqueue: [{ callee: createChargeBatch, queue: 0, job: 1, options: 2 }]
+    worker: [{ callee: createPaymentWorker, name: 0, processor: 1 }]
     enqueueAndWaitPatterns: ['^enqueue\w*AndWait$']
     forbidEnqueueAndWaitDeclarations: true
 reactTraits:

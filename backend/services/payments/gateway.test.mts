@@ -2,7 +2,7 @@ import { refundEvidence } from './refund-evidence.mts'
 import { afterEach, expect, spyOn, test } from 'bun:test'
 import braintree from 'braintree'
 import { chargeCard, clientToken, paymentProvider, vaultCard } from './gateway.mts'
-import { paymentQueueOptions } from '../../queues/payments/index.mts'
+import { PAYMENT_QUEUE, paymentQueueOptions } from '../../queues/payments/config.mts'
 
 const keys = [
   'FUNRAISE_PREVIEW',
@@ -41,9 +41,9 @@ test('synthetic charging is unavailable outside a local scratch database', async
 
 test('queue requires a supported URL and preserves TLS and password credentials', () => {
   Object.assign(process.env, { VALKEY_URL: 'https://localhost', FUNRAISE_PREVIEW: '0' })
-  expect(() => paymentQueueOptions()).toThrow()
+  expect(() => paymentQueueOptions(PAYMENT_QUEUE)).toThrow()
   process.env.VALKEY_URL = 'rediss://user:example@localhost:6379'
-  expect(paymentQueueOptions().connection).toMatchObject({
+  expect(paymentQueueOptions(PAYMENT_QUEUE).connection).toMatchObject({
     useTLS: true,
     credentials: { username: 'user', password: 'example' },
   })

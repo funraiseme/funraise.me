@@ -1,8 +1,8 @@
-import type { Queue } from 'glide-mq'
+import { PAYMENT_QUEUE } from './config.mts'
 import sql from 'sql-template-strings'
 import { write } from '../../data-stores/psql/index.mts'
 import { paymentProvider } from '../../services/payments/gateway.mts'
-import type { ChargeJob } from './index.mts'
+import { createChargeBatch, createPaymentQueue } from './queues.mts'
 
 async function prepareCharges() {
   await write(sql`/* prepareCharges */
@@ -37,9 +37,18 @@ async function markDispatched() {
   `)
 }
 
-export async function dispatchCollections(queue: Queue<ChargeJob, void>) {
-  await prepareCharges()
-  const { rows } = await write<{ id: string }>(sql`/* readyCharges */
+export function openPaymentDispatcher() {
+  const queue = createPaymentQueue(PAYMENT_QUEUE)
+  const enqueueBatch = createChargeBatch(queue, 'collectPledge', {
+    attempts: 3,
+    backoff: { type: 'exponential', delay: 1000 },
+    ordering: { key: 'payment-provider', concurrency: 4, rateLimit: { max: 10, duration: 1000 } },
+    removeOnComplete: true,
+    removeOnFail: true,
+  })
+  async function dispatchCollections() {
+    await prepareCharges()
+    const { rows } = await write<{ id: string }>(sql`/* readyCharges */
     SELECT c.id FROM payment_charges AS c
     JOIN view_collectible_charges eligible ON eligible.charge_id = c.id
     JOIN card_pledges AS p USING (owner_user_id, petition_id, charity_id)
@@ -48,30 +57,15 @@ export async function dispatchCollections(queue: Queue<ChargeJob, void>) {
       AND (c.enqueued_at IS NULL OR c.enqueued_at < now() - interval '5 minutes')
     ORDER BY c.enqueued_at NULLS FIRST, c.id LIMIT 100
   `)
-  if (rows.length) {
-    await queue.addBulk(
-      rows.map(row => ({
-        name: 'collectPledge',
-        data: { chargeId: row.id },
-        opts: {
-          jobId: `charge-${row.id}`,
-          attempts: 3,
-          backoff: { type: 'exponential', delay: 1000 },
-          ordering: {
-            key: 'payment-provider',
-            concurrency: 4,
-            rateLimit: { max: 10, duration: 1000 },
-          },
-          removeOnComplete: true,
-          removeOnFail: true,
-        },
-      })),
-    )
-    const ids = rows.map(row => row.id)
-    await write(sql`/* rememberEnqueue */
+    if (rows.length) {
+      const ids = rows.map(row => row.id)
+      await enqueueBatch(ids)
+      await write(sql`/* rememberEnqueue */
       UPDATE payment_charges SET enqueued_at = now() WHERE id = ANY(${ids}::uuid[])
     `)
+    }
+    await markDispatched()
+    return rows.length
   }
-  await markDispatched()
-  return rows.length
+  return { queue, dispatchCollections }
 }

@@ -59,3 +59,12 @@ changed paths for the local command inventory.
 
 Rules specific to pnpm workspaces, Vitest projects, Storybook, native clients and
 Vouchington-only services are outside this repository's current build.
+
+## Queue checks
+
+[Collection jobs](backend/queues/payments/README.md) describes delivery, replay and recovery.
+Run `bunx --no-install no-mistakes queues edges` to trace the producer through
+`collectPledge` to the worker. The analyzer resolves the registered factories. With
+`--include-diagnostics`, it also reports the underlying constructor's dynamic queue
+name and the bulk adapter's computed options. The factory call itself must specify
+bounded retention for both completion and failure.

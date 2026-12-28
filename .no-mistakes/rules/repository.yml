@@ -136,7 +136,7 @@
 - rule: required-entrypoint-reachability
   scope: repository
   options:
-    sourceGlobs: ['backend/workers/*/index.mts', 'backend/queues/*/enqueues.mts']
+    sourceGlobs: ['backend/workers/*/workers.mts', 'backend/queues/*/enqueues.mts']
     entrypoints: [backend/entrypoints/worker/index.mts]
     maxDepth: 2
 - rule: production-exports-only-used-by-tests
@@ -158,3 +158,16 @@
       ]
 - rule: tsconfig-gate-coverage
   scope: repository
+
+- rule: require-files-in-subdirs
+  scope: repository
+  options:
+    packages:
+      - root: backend/queues
+        requiredFiles: [config.mts, queues.mts, enqueues.mts, types.mts]
+      - root: backend/workers
+        requiredFiles: [workers.mts]
+      - root: backend/entrypoints
+        requiredFiles: [index.mts]
+      - root: backend/api/v1
+        requiredFiles: [index.mts]

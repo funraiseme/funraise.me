@@ -19,7 +19,7 @@
     "unused": "knip --treat-config-hints-as-errors",
     "coverage": "bun test ./backend ./cloudflare-worker --coverage --coverage-reporter=text --coverage-reporter=lcov && bun dev/check-coverage.mts",
     "e2e": "playwright test",
-    "links": "lychee --offline --include-fragments *.md infra/*.md",
+    "links": "lychee --offline --include-fragments *.md infra/*.md backend/queues/*/README.md",
     "db:migrate": "bun backend/data-stores/psql/migrate.mts",
     "start:preview-api": "FUNRAISE_PREVIEW=1 ./dist/api",
     "db:catalog": "no-mistakes postgres catalog --connection-env DATABASE_URL --schema public --current-database funraise --coverage complete --output backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json",

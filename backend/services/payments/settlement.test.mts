@@ -3,8 +3,7 @@ import braintree from 'braintree'
 import { expect, spyOn, test } from 'bun:test'
 import sql from 'sql-template-strings'
 import { beginTransaction, write } from '../../data-stores/psql/index.mts'
-import { dispatchCollections } from '../../queues/payments/enqueues.mts'
-import { openPaymentQueue } from '../../queues/payments/index.mts'
+import { openPaymentDispatcher } from '../../queues/payments/enqueues.mts'
 import { approveCompletion, requestCollection } from '../petitions/completion.mts'
 import { createPetition } from '../petitions/create.mts'
 import { pledgeCard } from '../petitions/pledge.mts'
@@ -201,9 +200,9 @@ test('revoking verification after collection is requested prevents even an alrea
   await write(
     sql`/* revokeBeforeClaim */ DELETE FROM verified_charities WHERE charity_id = ${charity}`,
   )
-  const queue = openPaymentQueue()
+  const { queue, dispatchCollections } = openPaymentDispatcher()
   try {
-    expect(await dispatchCollections(queue)).toBe(0)
+    expect(await dispatchCollections()).toBe(0)
     const id = await findCharge()
     await collectPledge(id)
     const totals = await paymentAccounting(petition)

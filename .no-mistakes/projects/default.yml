@@ -5,6 +5,9 @@ backend:
   type: server
   root: backend
   routes: [api/**]
+  queues:
+    enqueues: [queues/*/enqueues.mts]
+    workers: [workers/*/**]
 cloudflare-worker:
   type: cloudflare-workers
   root: cloudflare-worker

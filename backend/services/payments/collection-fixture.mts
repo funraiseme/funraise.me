@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, expect } from 'bun:test'
 import sql from 'sql-template-strings'
 import { beginTransaction, write } from '../../data-stores/psql/index.mts'
-import { dispatchCollections } from '../../queues/payments/enqueues.mts'
-import { openPaymentQueue } from '../../queues/payments/index.mts'
-import { openPaymentWorker } from '../../workers/payments/index.mts'
+import { openPaymentDispatcher } from '../../queues/payments/enqueues.mts'
+import { openPaymentWorker } from '../../workers/payments/workers.mts'
 import { requestCollection } from '../petitions/completion.mts'
 import { createPetition } from '../petitions/create.mts'
 import { paymentProvider } from './gateway.mts'
@@ -69,7 +68,7 @@ export function collectionFixture() {
   })
 
   async function dispatch(count: number, target = petition) {
-    const queue = openPaymentQueue()
+    const { queue, dispatchCollections } = openPaymentDispatcher()
     const worker = openPaymentWorker()
     const done = Promise.withResolvers<void>()
     try {
@@ -80,11 +79,11 @@ export function collectionFixture() {
         if (completed.size === count) done.resolve()
       })
       rejectOnFailure(worker, done)
-      expect(await dispatchCollections(queue)).toBe(0)
+      expect(await dispatchCollections()).toBe(0)
       await requestCollection(admin, target)
-      expect(await dispatchCollections(queue)).toBe(count)
+      expect(await dispatchCollections()).toBe(count)
       await done.promise
-      expect(await dispatchCollections(queue)).toBe(0)
+      expect(await dispatchCollections()).toBe(0)
     } finally {
       await Promise.all([worker.close(), queue.close()])
     }
