@@ -1,0 +1,146 @@
+'use client'
+
+import { useRouter } from 'next/navigation'
+import { useState, useTransition, type SubmitEvent } from 'react'
+import { TextButton } from '../../components/text-button'
+import { clientApi } from '../../lib/api/client/instance'
+import type { Charge } from '../../lib/api/server/admin'
+
+type Props = {
+  es: boolean
+  chargeId: string
+  review: NonNullable<Charge['disputeReview']>
+  own: boolean
+}
+
+export function Dispute({ es, chargeId, review, own }: Props) {
+  const router = useRouter()
+  const [busy, start] = useTransition()
+  const [failed, setFailed] = useState(false)
+  const { request, clear } = review
+
+  function save(
+    change:
+      | { verificationReference: FormDataEntryValue | null }
+      | { requestId: string; action: 'approve' | 'cancel' },
+  ) {
+    if (busy) return
+    setFailed(false)
+    start(async () => {
+      try {
+        await clientApi.post(`/api/v1/admin/payments/${encodeURIComponent(chargeId)}/disputes`, {
+          reviewId: review.id,
+          ...change,
+        })
+      } catch {
+        setFailed(true)
+      }
+      start(() => router.refresh())
+    })
+  }
+
+  function propose(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+    save({ verificationReference: new FormData(event.currentTarget).get('verification') })
+  }
+
+  return (
+    <section className='stack'>
+      <strong>{es ? 'Retención por disputa' : 'Dispute hold'}</strong>
+      {clear ? (
+        <small>
+          {es
+            ? 'El procesador ya no indica disputas. Verifica el caso y registra los débitos confirmados antes de levantar la retención. Esta acción no transfiere dinero.'
+            : 'The processor now reports no disputes. Verify the case and record any confirmed debits before releasing the hold. Release does not move money.'}
+        </small>
+      ) : request ? (
+        <p>
+          {es
+            ? 'La información de la disputa cambió. Cancela esta solicitud y vuelve a verificar el caso.'
+            : 'The dispute evidence changed. Cancel this request and verify the case again.'}
+        </p>
+      ) : (
+        <p>
+          {es
+            ? 'Espera a que el procesador confirme que no hay disputas.'
+            : 'Wait for the processor to confirm there are no disputes.'}
+        </p>
+      )}
+      {request ? (
+        <>
+          <p>
+            {es ? 'Referencia de verificación' : 'Verification reference'} ·{' '}
+            <code data-pw='dispute-reference'>{request.verificationReference}</code>
+          </p>
+          {own && clear && (
+            <small>
+              {es
+                ? 'Otro administrador debe aprobar la solicitud.'
+                : 'Another administrator must approve this request.'}
+            </small>
+          )}
+          <div className='row'>
+            {clear && !own && (
+              <TextButton
+                data-pw='dispute-approve'
+                type='button'
+                className='compact'
+                label={es ? 'Aprobar el levantamiento' : 'Approve release'}
+                busy={busy}
+                onClick={() => save({ requestId: request.id, action: 'approve' })}
+              />
+            )}
+            <TextButton
+              data-pw='dispute-cancel'
+              type='button'
+              className='compact quiet'
+              label={es ? 'Cancelar solicitud' : 'Cancel release request'}
+              busy={busy}
+              onClick={() => save({ requestId: request.id, action: 'cancel' })}
+            />
+          </div>
+        </>
+      ) : (
+        clear && (
+          <form
+            method='post'
+            autoComplete='off'
+            className='stack'
+            onSubmit={propose}
+          >
+            <label>
+              {es
+                ? 'Referencia privada de verificación de la disputa'
+                : 'Private dispute verification reference'}
+              <input
+                data-pw='dispute-verification'
+                name='verification'
+                required
+                maxLength={128}
+                pattern='[a-zA-Z0-9][a-zA-Z0-9:._\-]{0,127}'
+              />
+            </label>
+            <small>
+              {es
+                ? 'Usa solo el ID del expediente. No incluyas datos personales ni de pago.'
+                : 'Enter only the case record ID. Omit personal and payment details.'}
+            </small>
+            <TextButton
+              data-pw='dispute-request'
+              className='compact'
+              label={es ? 'Solicitar el levantamiento de la retención' : 'Request hold release'}
+              busy={busy}
+            />
+          </form>
+        )
+      )}
+      {failed && (
+        <p role='alert'>
+          {es
+            ? 'Comprueba el estado de la disputa y tus permisos antes de volver a intentarlo.'
+            : 'Check dispute status and permissions before trying again.'}
+        </p>
+      )}
+    </section>
+  )
+}

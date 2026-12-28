@@ -53,6 +53,11 @@ export type Charge = {
   state: string
   held: boolean
   disputeHeld: boolean
+  disputeReview: {
+    id: string
+    clear: boolean
+    request: { id: string; requestedBy: string; verificationReference: string } | null
+  } | null
   refundReview: string | null
   refundedCents: string
   requestedAt: string

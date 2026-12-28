@@ -122,10 +122,13 @@ export function collectionFixture() {
 }
 
 async function cleanPetition(target: string) {
-  await write(sql`/* cleanGrantRequests */
-    DELETE FROM grant_requests WHERE charge_id IN (
+  await write(sql`/* cleanPaymentDecisions */
+    WITH charges AS (
       SELECT id FROM payment_charges WHERE petition_id = ${target}
+    ), releases AS (
+      DELETE FROM dispute_releases WHERE charge_id IN (SELECT id FROM charges)
     )
+    DELETE FROM grant_requests WHERE charge_id IN (SELECT id FROM charges)
   `)
   await write(sql`/* cleanPaymentPetition */
     WITH charges AS (

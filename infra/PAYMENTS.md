@@ -28,8 +28,15 @@ several signals appears once. Use the separate **Disputes** filter to see held d
   The hold retains its first observation even if later responses omit the dispute.
   Review the case in the processor portal. Import only a confirmed debit using a stable
   allocation reference. A hold does not reduce the public balance. Neither an import nor
-  an empty dispute list clears it. Release requires separate operator investigation and
-  a reviewed database change. There is no automatic reinstatement.
+  an empty dispute list releases it automatically.
+- In **Disputes**, wait for the worker to verify an explicit empty dispute list and
+  reconcile refunds. Missing or nonempty lists cannot establish clearance. Compare the
+  case with the ledger, record confirmed debits and submit a private case reference only.
+  A different administrator must independently verify the case and approve the release.
+  Any administrator can cancel a pending request. Renewed evidence invalidates a proposal
+  even if a later search clears it again. Cancel and start a new review in that case.
+  Release removes only the dispute hold. Refund reviews and grant checks still apply.
+  The private dispute_releases audit retains the evidence times, reference and both decisions.
 - Check SES acceptance records before considering a missing email. Check the worker and
   provider connectivity for repeated sweep failures. For a missing recovery heartbeat,
   check task health and CloudWatch log ingestion before investigating individual orders.

@@ -1,3 +1,4 @@
+import { requestRelease, decideRelease } from './disputes.mts'
 import { paymentOperations } from '../admin/payments.mts'
 import { afterEach, expect, spyOn, test } from 'bun:test'
 import sql from 'sql-template-strings'
@@ -140,4 +141,98 @@ test('a malformed dispute hold survives a rejected mixed import and blocks an al
     disputesCents: '0',
     payoutsCents: '0',
   })
+})
+
+async function reviewFor(id: string) {
+  const row = (await paymentOperations('disputes')).items.find(item => item.id === id)
+  if (!row?.disputeReview) throw new Error('Expected a dispute hold')
+  return row.disputeReview
+}
+
+test('only a second administrator can release a verified hold once and the ledger stays unchanged', async () => {
+  const sale = await settledDonation()
+  const id = sale.orderId
+  const before = await paymentAccounting(petition)
+  const history = await pledgeHistory(owner)
+  const open = { ...sale, disputes: [{ status: 'open' }] }
+  const clear = { ...sale, disputes: [] }
+  using find = spyOn(Object.getPrototypeOf(sandbox().transaction), 'find')
+    .mockResolvedValueOnce(open)
+    .mockResolvedValueOnce(sale)
+    .mockResolvedValueOnce(clear)
+    .mockResolvedValueOnce(open)
+  await reconcileRefunds(null)
+  const review = (await reviewFor(id)).id
+  await reconcileRefunds(null)
+  expect(await requestRelease(admin, id, review, 'case-7')).toBeNull()
+  await reconcileRefunds(null)
+  expect(await requestRelease(owner, id, review, 'case-7')).toBeNull()
+  expect(await requestRelease(admin, id, review, 'private details')).toBeNull()
+  expect(await requestRelease(admin, id, petition, 'case-7')).toBeNull()
+  const requests = await Promise.all([
+    requestRelease(admin, id, review, 'case-7'),
+    requestRelease(admin, id, review, 'case-7'),
+  ])
+  const request = requests.find(value => value !== null)
+  if (!request) throw new Error('Expected a release request')
+  expect(requests).toContain(null)
+  expect(await decideRelease(admin, id, review, request, 'approve')).toBe(false)
+  expect(await decideRelease(owner, id, review, request, 'approve')).toBe(false)
+  expect(await decideRelease(reviewer, id, petition, request, 'approve')).toBe(false)
+  expect(await requestGrant(admin, id, 100, 'verification')).toBeNull()
+  const approve = () => decideRelease(reviewer, id, review, request, 'approve')
+  expect((await Promise.all([approve(), approve()])).filter(Boolean)).toHaveLength(1)
+  expect(await heldSince(id)).toBeNull()
+  const record = await write(sql`/* releasedDisputeAudit */
+    SELECT verification_reference FROM dispute_releases
+    WHERE id = ${request} AND charge_id = ${id} AND requested_by_user_id = ${admin}
+      AND approved_by_user_id = ${reviewer} AND approved_at IS NOT NULL AND cancelled_at IS NULL
+  `)
+  expect(record.rows).toEqual([{ verification_reference: 'case-7' }])
+  expect(await paymentAccounting(petition)).toEqual(before)
+  expect(await pledgeHistory(owner)).toEqual(history)
+  expect(await requestGrant(admin, id, 100, 'verification')).not.toBeNull()
+  await reconcileRefunds(null)
+  expect(find).toHaveBeenCalledTimes(4)
+  expect((await reviewFor(id)).id).not.toBe(review)
+  expect(await approve()).toBe(false)
+})
+
+test('a delayed empty response and a later clear observation cannot revive a stale proposal', async () => {
+  const sale = await settledDonation()
+  const id = sale.orderId
+  const open = { ...sale, disputes: [{ status: 'open' }] }
+  const clear = { ...sale, disputes: [] }
+  const started = Promise.withResolvers<void>()
+  const delayed = Promise.withResolvers<typeof clear>()
+  using find = spyOn(Object.getPrototypeOf(sandbox().transaction), 'find')
+    .mockResolvedValueOnce(open)
+    .mockResolvedValueOnce(clear)
+    .mockImplementationOnce(() => {
+      started.resolve()
+      return delayed.promise
+    })
+    .mockResolvedValueOnce(open)
+    .mockResolvedValueOnce(clear)
+  await reconcileRefunds(null)
+  await reconcileRefunds(null)
+  const review = (await reviewFor(id)).id
+  const request = await requestRelease(admin, id, review, 'case-9')
+  if (!request) throw new Error('Expected a release request')
+  const older = reconcileRefunds(null)
+  await started.promise
+  await reconcileRefunds(null)
+  delayed.resolve(clear)
+  await older
+  const result = await write(sql`/* staleDisputeEvidence */
+    SELECT id FROM dispute_observations WHERE charge_id = ${id} AND cleared_at IS NULL
+  `)
+  expect(result.rowCount).toBe(1)
+  await reconcileRefunds(null)
+  expect(find).toHaveBeenCalledTimes(5)
+  expect((await reviewFor(id)).clear).toBe(false)
+  expect(await decideRelease(reviewer, id, review, request, 'approve')).toBe(false)
+  expect(await decideRelease(admin, id, review, request, 'cancel')).toBe(true)
+  expect((await reviewFor(id)).clear).toBe(true)
+  expect(await requestRelease(admin, id, review, 'case-10')).not.toBeNull()
 })

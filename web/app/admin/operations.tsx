@@ -1,3 +1,4 @@
+import { Dispute } from './dispute'
 import { Grant } from './grant'
 import { calendar } from '../dates'
 import Link from 'next/link'
@@ -79,13 +80,6 @@ export async function Operations({
           <p>
             {label(row.state)} · {row.provider} · {date.format(new Date(row.requestedAt))} UTC
           </p>
-          {row.disputeHeld && (
-            <strong>
-              {es
-                ? 'Disputa detectada. Subvenciones en pausa hasta la revisión.'
-                : 'Dispute detected. Grants on hold pending review.'}
-            </strong>
-          )}
           {row.refundReview && (
             <strong>
               {label('refunds')} · {row.refundReview}
@@ -129,6 +123,15 @@ export async function Operations({
                 · {row.attempts}
               </p>
             )
+          )}
+          {row.disputeReview && (
+            <Dispute
+              key={row.disputeReview.request?.id ?? row.disputeReview.id}
+              es={es}
+              chargeId={row.id}
+              review={row.disputeReview}
+              own={row.disputeReview.request?.requestedBy === userId}
+            />
           )}
           {row.state === 'settled' && (
             <Grant

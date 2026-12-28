@@ -15,6 +15,7 @@ async function lookup(reference: string) {
 export async function refundEvidence(
   row: RefundSale,
   holdForDispute?: (sale: RefundSale) => Promise<void>,
+  confirmEmpty?: () => void,
 ): Promise<RefundCredit[] | 'sale' | 'credits'> {
   if (paymentProvider() !== 'braintree_sandbox') throw new Error('Refund lookup requires sandbox')
   const sale = await lookup(row.provider_reference)
@@ -29,6 +30,7 @@ export async function refundEvidence(
     if (!holdForDispute) return 'sale'
     await holdForDispute(row)
   }
+  if (Array.isArray(sale.disputes) && sale.disputes.length === 0) confirmEmpty?.()
   const ids = sale.refundIds === undefined ? [] : sale.refundIds
   if (
     !Array.isArray(ids) ||

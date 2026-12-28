@@ -1,3 +1,4 @@
+import { seedClearedDispute } from './helpers/dispute'
 import { navigateTo, reloadPage } from './helpers/hydration'
 import { test } from './helpers/test'
 import { expect, type Page } from '@playwright/test'
@@ -74,6 +75,7 @@ test('only authorized staff approve evidence and an admin collects each benefici
         .toSorted((a, b) => a.localeCompare(b))
     })
     .toStrictEqual(['1000', '1001'])
+  await seedClearedDispute(id, charityIds[1])
   await page.getByTestId('admin-tab').filter({ hasText: 'Payments' }).click()
   async function selectFilter(label: string) {
     const tab = page.getByTestId('payment-filter').filter({ hasText: label })
@@ -82,6 +84,18 @@ test('only authorized staff approve evidence and an admin collects each benefici
   }
   await selectFilter('Review queue')
   await selectFilter('Disputes')
+  const dispute = page.getByRole('article').filter({
+    has: page.locator(`a[href="/accounting?id=${id}"]`),
+  })
+  await expect(dispute.getByTestId('grant-amount')).toHaveCount(0)
+  await dispute.getByTestId('dispute-verification').fill('case-draft')
+  await dispute.getByTestId('dispute-request').click()
+  await expect(dispute.getByTestId('dispute-reference')).toHaveText('case-draft')
+  await expect(dispute.getByTestId('dispute-approve')).toHaveCount(0)
+  await dispute.getByTestId('dispute-cancel').click()
+  await dispute.getByTestId('dispute-verification').fill('case-reviewed')
+  await dispute.getByTestId('dispute-request').click()
+  await expect(dispute.getByTestId('dispute-reference')).toHaveText('case-reviewed')
   await selectFilter('Settled')
   await expect(page.getByTestId('payment-public').first()).toBeVisible()
   await expect(page.getByTestId('payment-next')).toHaveCount(0)
@@ -117,6 +131,16 @@ test('only authorized staff approve evidence and an admin collects each benefici
   await expect(page.getByTestId('login-name')).toBeVisible()
   await login(page, 'reviewer@example.test')
   await navigateTo(page, '/admin?tab=payments&state=settled&lang=es')
+  const held = page
+    .getByRole('article')
+    .filter({ hasText: 'Repair Together' })
+    .filter({
+      has: page.locator(`a[href="/accounting?id=${id}&lang=es"]`),
+    })
+  await expect(held.getByTestId('dispute-reference')).toHaveText('case-reviewed')
+  await held.getByTestId('dispute-approve').click()
+  await expect(held.getByTestId('grant-amount')).toBeVisible()
+  await expect(held.getByTestId('dispute-reference')).toHaveCount(0)
   const reviewed = page.getByRole('article').filter({ hasText: grantId })
   await reviewed.getByTestId('grant-approve').click()
   await expect(reviewed.getByTestId('grant-approved')).toBeVisible()

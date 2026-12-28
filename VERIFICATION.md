@@ -104,15 +104,17 @@ Vouchington-only services are outside this repository's current build.
 
 ## SQL advisory review
 
-The current scan leaves 34 advisories visible. The UUID predicate, OFFSET and
+The current scan leaves 37 advisories visible. The UUID predicate, OFFSET and
 SQL shape checks each flag the same six procedural migration blocks for enum creation and
 a deferred foreign key. These blocks contain no transformed UUID predicates or
 OFFSET clauses or banned query shapes. Runtime pagination queries still fail
-closed on unresolved SQL. Sixteen more involve transaction helpers or locks across
+closed on unresolved SQL. Nineteen more involve transaction helpers or locks across
 tables. Petition writes share the parent post lock, and payment imports and refunds
 lock the charge before writing entries. Grant requests, decisions and imports lock
 charges in ascending ID order before reading balances. A full update lock also
-serializes the refund review foreign key check. Take shared verification locks
+serializes the refund review foreign key check. Dispute proposals and decisions take
+the same charge lock. The worker locks the charge before recording dispute evidence
+so approval cannot race an invalidation. All processor lookups precede these locks. Take shared verification locks
 in charity ID order after charge locks to keep the beneficiary eligible through
 commit. Cancellation needs only the charge lock so a revoked grant can be closed. Publishing passes the transaction to the
 petition creator. Review these paths when changing transaction boundaries. Removing

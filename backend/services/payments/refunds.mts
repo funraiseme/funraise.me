@@ -6,15 +6,29 @@ import { refundEvidence, type RefundCredit, type RefundSale } from './refund-evi
 // Group provider credits by the local charge whose balance must be locked.
 type Evidence = { id: string; credits: RefundCredit[] }
 
+async function lockSale(tx: TransactionQuery, row: RefundSale) {
+  // lock-reason: prevents: stale evidence or duplicate credits; writer: refund reconciliation, dispute release or adjustment import.
+  const charge = await tx(sql`/* lockRefundSale */
+    SELECT id FROM payment_charges WHERE id = ${row.id} AND state = 'settled'
+      AND provider_reference = ${row.provider_reference} FOR NO KEY UPDATE
+  `)
+  return charge.rowCount === 1
+}
+
 // Commit the hold before fetching credits. Neither a failed lookup nor a rejected import
 // should release funds once the verified sale signals a dispute.
 async function holdForDispute(row: RefundSale) {
-  await write(sql`/* holdDisputedCharge */
-    INSERT INTO payment_dispute_reviews (charge_id)
-    SELECT id FROM payment_charges
-    WHERE id = ${row.id} AND state = 'settled' AND provider_reference = ${row.provider_reference}
-    ORDER BY id ON CONFLICT (charge_id) DO NOTHING
+  await using tx = await beginTransaction()
+  if (!(await lockSale(tx, row))) throw new Error('Disputed sale changed')
+  await tx(sql`/* holdDisputedCharge */
+    INSERT INTO payment_dispute_reviews (charge_id) VALUES (${row.id})
+    ON CONFLICT (charge_id) DO NOTHING
   `)
+  await tx(sql`/* invalidateDisputeClearance */
+    INSERT INTO dispute_observations (charge_id) VALUES (${row.id})
+    ON CONFLICT (charge_id) DO UPDATE SET cleared_at = NULL, observed_at = clock_timestamp()
+  `)
+  await tx.commit()
 }
 
 export async function verifyImportedRefunds(adminId: string, ids: string[]) {
@@ -71,14 +85,9 @@ export async function agreesWithLedger(
   return !conflict.rowCount
 }
 
-async function applyCredits(row: RefundSale, credits: RefundCredit[]) {
+async function applyCredits(row: RefundSale, credits: RefundCredit[], started: string | null) {
   await using tx = await beginTransaction()
-  // lock-reason: prevents: crediting a refund twice; writer: another refund or adjustment import.
-  const charge = await tx(sql`/* lockRefundSale */
-    SELECT id FROM payment_charges WHERE id = ${row.id} AND state = 'settled'
-      AND provider_reference = ${row.provider_reference} FOR NO KEY UPDATE
-  `)
-  if (!charge.rowCount) return false
+  if (!(await lockSale(tx, row))) return false
   if (credits.length) {
     await tx(sql`/* addVerifiedRefunds */
       INSERT INTO payment_entries (charge_id, kind, usd_minor_units, event_reference)
@@ -88,13 +97,27 @@ async function applyCredits(row: RefundSale, credits: RefundCredit[]) {
     `)
   }
   if (!(await agreesWithLedger(tx, [{ id: row.id, credits }], true))) return false
+  if (started) {
+    await tx(sql`/* confirmDisputeAbsence */
+      INSERT INTO dispute_observations (charge_id, observed_at, cleared_at)
+      SELECT charge_id, created_at, clock_timestamp() FROM payment_dispute_reviews
+      WHERE charge_id = ${row.id} AND created_at < ${started}::timestamptz
+      ORDER BY charge_id
+      ON CONFLICT (charge_id) DO UPDATE SET cleared_at = EXCLUDED.cleared_at
+      WHERE dispute_observations.cleared_at IS NULL AND dispute_observations.observed_at < ${started}::timestamptz
+    `)
+  }
   await tx.commit()
   return true
 }
 
-async function reconcileRefund(row: RefundSale) {
-  const evidence = await refundEvidence(row, holdForDispute)
-  if (Array.isArray(evidence) && (await applyCredits(row, evidence))) return
+async function reconcileRefund(row: RefundSale & { started: string }) {
+  let empty = false
+  const evidence = await refundEvidence(row, holdForDispute, () => {
+    empty = true
+  })
+  if (Array.isArray(evidence) && (await applyCredits(row, evidence, empty ? row.started : null)))
+    return
   const reason = Array.isArray(evidence) ? 'ledger' : evidence
   await write(sql`/* quarantineRefund */
     INSERT INTO payment_refund_reviews (charge_id, reason) VALUES (${row.id}, ${reason})
@@ -105,8 +128,8 @@ async function reconcileRefund(row: RefundSale) {
 
 export async function reconcileRefunds(cursor: string | null) {
   if (paymentProvider() !== 'braintree_sandbox') return null
-  const { rows } = await write<RefundSale>(sql`/* sandboxRefundSales */
-    SELECT c.id, c.provider_reference, p.usd_minor_units::text
+  const { rows } = await write<RefundSale & { started: string }>(sql`/* sandboxRefundSales */
+    SELECT statement_timestamp()::text AS started, c.id, c.provider_reference, p.usd_minor_units::text
     FROM payment_charges c JOIN card_pledges p USING (owner_user_id, petition_id, charity_id)
     JOIN payment_methods m USING (owner_user_id, card_id)
     WHERE c.state = 'settled' AND m.provider = 'braintree_sandbox'

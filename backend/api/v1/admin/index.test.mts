@@ -184,3 +184,20 @@ test('grant writes require administrator access, exact amounts and a settled cha
   await request(decision, admin, 422, { action: 'pay' })
   await request(decision, admin, 409, { action: 'cancel' })
 })
+
+test('dispute releases require an administrator, an unambiguous request and an active review', async () => {
+  const path = `/payments/${petitionId}/disputes`
+  const reviewId = Bun.randomUUIDv7()
+  const proposal = { reviewId, verificationReference: 'case-123' }
+  const decision = { reviewId, requestId: Bun.randomUUIDv7(), action: 'approve' }
+  await request(path, null, 401, proposal)
+  await request(path, member, 403, proposal)
+  await request(path, reviewer, 403, decision)
+  await request(path, admin, 422, { ...proposal, reviewId: 'invalid' })
+  await request(path, admin, 422, { ...proposal, verificationReference: 'private notes' })
+  await request(path, admin, 422, { ...decision, ...proposal })
+  await request(path, admin, 422, { ...decision, requestId: 'invalid' })
+  await request(path, admin, 422, { ...decision, action: 'pay' })
+  await request(path, admin, 409, proposal)
+  await request(path, admin, 409, decision)
+})
