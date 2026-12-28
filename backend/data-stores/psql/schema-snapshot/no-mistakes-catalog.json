@@ -11,6 +11,12 @@
         "declined"
       ]
     },
+    "email_locales": {
+      "values": [
+        "en",
+        "es"
+      ]
+    },
     "fulfillment_decisions": {
       "values": [
         "accept",
@@ -43,6 +49,19 @@
         "discussion",
         "petition",
         "review"
+      ]
+    },
+    "refund_review_reasons": {
+      "values": [
+        "sale",
+        "credits",
+        "ledger"
+      ]
+    },
+    "report_resolutions": {
+      "values": [
+        "hide",
+        "dismiss"
       ]
     },
     "topic_types": {
@@ -1404,10 +1423,6 @@
           "definition": "CHECK (((btrim(reason) <> ''::text) AND (char_length(reason) <= 500)))",
           "validated": true
         },
-        "ck_content_reports__resolution": {
-          "definition": "CHECK ((resolution = ANY (ARRAY['hide'::text, 'dismiss'::text])))",
-          "validated": true
-        },
         "ck_content_reports__resolved": {
           "definition": "CHECK ((num_nonnulls(resolved_by_id, resolved_at, resolution) = ANY (ARRAY[0, 3])))",
           "validated": true
@@ -1483,7 +1498,7 @@
         "resolution": {
           "collation": null,
           "comment": "Decision to hide the content or dismiss the report, null while pending.",
-          "dataType": "text",
+          "dataType": "report_resolutions",
           "defaultExpression": null,
           "generated": null,
           "generatedExpression": null,
@@ -3636,12 +3651,7 @@
       "visibleVarcharComparison": false
     },
     "payment_refund_reviews": {
-      "checkConstraints": {
-        "ck_payment_refund_reviews__reason": {
-          "definition": "CHECK ((reason = ANY (ARRAY['sale'::text, 'credits'::text, 'ledger'::text])))",
-          "validated": true
-        }
-      },
+      "checkConstraints": {},
       "columns": {
         "charge_id": {
           "collation": null,
@@ -3668,7 +3678,7 @@
         "reason": {
           "collation": null,
           "comment": "Mismatch in the sale, refund credits or existing ledger. Never store raw provider payloads.",
-          "dataType": "text",
+          "dataType": "refund_review_reasons",
           "defaultExpression": null,
           "generated": null,
           "generatedExpression": null,
@@ -5758,10 +5768,6 @@
         "ck_user_emails__address": {
           "definition": "CHECK ((address = lower(btrim(address))))",
           "validated": true
-        },
-        "ck_user_emails__locale": {
-          "definition": "CHECK ((locale = ANY (ARRAY['en'::text, 'es'::text])))",
-          "validated": true
         }
       },
       "columns": {
@@ -5779,7 +5785,7 @@
         "locale": {
           "collation": null,
           "comment": "Email language selected at sign in.",
-          "dataType": "text",
+          "dataType": "email_locales",
           "defaultExpression": null,
           "generated": null,
           "generatedExpression": null,

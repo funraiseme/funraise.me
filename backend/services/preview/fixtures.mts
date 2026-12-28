@@ -1,6 +1,5 @@
 import { paymentProvider } from '../payments/gateway.mts'
 import { attachCard } from '../payments/cards.mts'
-import { createPetition } from '../petitions/create.mts'
 import sql from 'sql-template-strings'
 import { psql } from '../../data-stores/psql/index.mts'
 
@@ -29,36 +28,30 @@ export async function seedPreview() {
   `)
   if (!rows[0].name.startsWith('voucha-tmp-')) throw new Error('Preview requires a disposable voucha-tmp- database')
   await using tx = await psql.beginTransaction()
-  await tx(sql`/* seedPreviewAuthor */
-    INSERT INTO users (id) VALUES (${author}) ON CONFLICT DO NOTHING
-  `)
-  await tx(sql`/* seedPreviewCharities */
+  await tx(sql`/* seedPreviewAccountsAndCharities */
+    WITH accounts AS (
+      INSERT INTO users (id, role) VALUES (${author}, 'member'), (${admin}, 'admin')
+      ON CONFLICT DO NOTHING
+    )
     INSERT INTO topics (id, type, name) VALUES
       (${trails}, 'charity', 'Evergreen Trails'),
       (${repairs}, 'charity', 'Repair Together'),
       (${bay}, 'charity', 'The Blue Bay Fund')
     ON CONFLICT DO NOTHING
   `)
-  const existing = await tx<{ id: string }>(sql`/* existingPreviewPetitions */
-    SELECT id FROM posts WHERE id IN (${repair}, ${coast})
-  `)
-  const examples = [
-    {
-      id: repair, authorId: author, title: 'Ask Pine & Peak to offer free gear repairs',
-      charityIds: [trails, repairs],
-    },
-    {
-      id: coast, authorId: author, title: 'Ask Bayline Ferries to retire single-use bottles',
-      charityIds: [bay],
-    },
-  ]
-  await Promise.all(examples.map(async example => {
-    if (!existing.rows.some(post => post.id === example.id)) await createPetition(tx, example)
-  }))
-  await tx(sql`/* seedDemoAdministrator */
-    INSERT INTO users (id, role) VALUES (${admin}, 'admin') ON CONFLICT DO NOTHING
-  `)
   await Promise.all([
+    tx(sql`/* seedPreviewPetitions */
+      WITH created AS (
+        INSERT INTO posts (id, type, author_user_id, title, first_charity_id) VALUES
+          (${repair}, 'petition', ${author}, 'Ask Pine & Peak to offer free gear repairs', ${trails}),
+          (${coast}, 'petition', ${author}, 'Ask Bayline Ferries to retire single-use bottles', ${bay})
+        ON CONFLICT (id) DO NOTHING RETURNING id
+      )
+      INSERT INTO petition_charities (petition_id, charity_id)
+      SELECT c.id, recipient.charity_id FROM created c JOIN (VALUES
+        (${repair}::uuid, ${trails}::uuid), (${repair}, ${repairs}), (${coast}, ${bay})
+      ) AS recipient(petition_id, charity_id) ON recipient.petition_id = c.id
+    `),
     tx(sql`/* seedDemoNames */
     INSERT INTO user_profiles (user_id, name) VALUES (${admin}, 'Preview Admin'), (${author}, 'River')
     ON CONFLICT DO NOTHING

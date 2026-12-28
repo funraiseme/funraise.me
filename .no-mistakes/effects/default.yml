@@ -1,0 +1,25 @@
+postgres:
+  targets:
+    - { module: '../../data-stores/psql/index.mts', export: psql.read, category: query }
+    - { module: '../../data-stores/psql/index.mts', export: psql.write, category: query }
+    - { module: '../../../data-stores/psql/index.mts', export: psql.read, category: query }
+    - { module: '../../../data-stores/psql/index.mts', export: psql.write, category: query }
+  returnedExecutors:
+    - { module: '../../data-stores/psql/index.mts', export: psql.beginTransaction }
+    - { module: '../../../data-stores/psql/index.mts', export: psql.beginTransaction }
+  typedExecutors:
+    - { module: '@vouchington/postgres', export: TransactionQuery }
+valkey:
+  targets:
+    - { module: '../data-stores/valkey/clients.mts', export: sessionValkeyClient.get, category: cache }
+    - { module: '../data-stores/valkey/clients.mts', export: sessionValkeyClient.set, category: cache }
+    - { module: '../data-stores/valkey/clients.mts', export: sessionValkeyClient.getdel, category: cache }
+    - { module: '../data-stores/valkey/clients.mts', export: sessionValkeyClient.unlink, category: cache }
+    - { module: '../../data-stores/valkey/clients.mts', export: sessionValkeyClient.get, category: cache }
+    - { module: '../../data-stores/valkey/clients.mts', export: sessionValkeyClient.set, category: cache }
+    - { module: '../../data-stores/valkey/clients.mts', export: sessionValkeyClient.getdel, category: cache }
+    - { module: '../../data-stores/valkey/clients.mts', export: sessionValkeyClient.unlink, category: cache }
+    - { module: '../../../data-stores/valkey/clients.mts', export: sessionValkeyClient.get, category: cache }
+    - { module: '../../../data-stores/valkey/clients.mts', export: sessionValkeyClient.set, category: cache }
+    - { module: '../../../data-stores/valkey/clients.mts', export: sessionValkeyClient.getdel, category: cache }
+    - { module: '../../../data-stores/valkey/clients.mts', export: sessionValkeyClient.unlink, category: cache }
