@@ -26,7 +26,7 @@
       - { file: backend/services/payments/refunds.mts, callee: reconcileRefund, line: 117 }
       # Up to four independent order lookups. A reference collision for one
       # charge must not roll back the other three recoveries.
-      - { file: backend/services/payments/recovery.mts, callee: recoverClaim, line: 56 }
+      - { file: backend/services/payments/recovery.mts, callee: recoverClaim, line: 58 }
 - rule: postgres-sql-statement-policy
   scope: repository
   options:

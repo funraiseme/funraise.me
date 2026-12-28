@@ -11,8 +11,10 @@ async function findSingleSale(row: Claim) {
   let reference: string | undefined
   for await (const item of addAbortSignal(AbortSignal.timeout(10000), stream)) {
     const sale: braintree.Transaction = item
-    if (reference || typeof sale?.id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/u.test(sale.id))
-      return null
+    // The SDK may emit an empty item after a failed page request.
+    if (typeof sale?.id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/u.test(sale.id))
+      throw new Error('Invalid transaction search result')
+    if (reference) return null
     if (row.provider_reference !== null && row.provider_reference !== sale.id) return null
     if (saleStatus(sale, row.id, sale.id, row.usd_minor_units) === 'uncertain') return null
     reference = sale.id

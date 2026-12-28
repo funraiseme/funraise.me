@@ -138,3 +138,28 @@ test('incomplete or ambiguous search results stay frozen and generate sanitized 
   })
   expect((await paymentOperations('review')).items).toHaveLength(0)
 })
+
+test('a Braintree page error cannot complete a partial order lookup or emit a healthy heartbeat', async () => {
+  const sale = await uncertain()
+  await age(sale.orderId)
+  const gateway = sandbox()
+  if (!('http' in gateway)) throw new Error('Missing SDK transport')
+  using info = spyOn(console, 'info').mockImplementation(() => {})
+  using errors = spyOn(console, 'error').mockImplementation(() => {})
+  using post = spyOn(Object.getPrototypeOf(gateway.http), 'post').mockImplementation(
+    (path: string, input: unknown, reply: (error: Error | null, data?: unknown) => void) => {
+      if (path.endsWith('/advanced_search_ids')) {
+        expect(input).toEqual({ search: { orderId: { is: sale.orderId } } })
+        queueMicrotask(() => reply(null, { searchResults: { ids: [sale.id], pageSize: 1 } }))
+      } else {
+        queueMicrotask(() => reply(new Error('private page error')))
+      }
+    },
+  )
+  await recoverPayments(null)
+  expect(post).toHaveBeenCalledTimes(2)
+  expect(info).not.toHaveBeenCalledWith('Payment recovery sweep complete')
+  expect(errors).toHaveBeenCalledWith('Payment recovery sweep failed')
+  expect(JSON.stringify(errors.mock.calls)).not.toContain('private page error')
+  expect((await paymentAccounting(petition))?.charities[0].uncertainCents).toBe('107')
+})
