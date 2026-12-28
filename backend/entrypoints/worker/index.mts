@@ -1,3 +1,4 @@
+import { recoverPayments } from '../../services/payments/recovery.mts'
 import { reconcileRefunds } from '../../services/payments/refunds.mts'
 import { sendPaymentNotices } from '../../services/payments/notifications.mts'
 import { reconcileSubmitted } from '../../services/payments/reconcile.mts'
@@ -34,51 +35,51 @@ function notify() {
     })
 }
 
-let refundCursor: string | null = null
-let checkingRefunds: Promise<void> | undefined
-function refunds() {
-  checkingRefunds ??= reconcileRefunds(refundCursor)
-    .then(next => {
-      refundCursor = next
-      return undefined
-    })
-    .catch(() => console.error('Refund sweep failed'))
-    .finally(() => {
-      checkingRefunds = undefined
-    })
+function pagedSweep(run: (cursor: string | null) => Promise<string | null>, failure: string) {
+  let cursor: string | null = null
+  let pending: Promise<void> | undefined
+  return {
+    start: () => {
+      pending ??= run(cursor)
+        .then(next => {
+          cursor = next
+          return undefined
+        })
+        .catch(() => console.error(failure))
+        .finally(() => {
+          pending = undefined
+        })
+    },
+    drain() {
+      return pending
+    },
+  }
 }
 
-let cursor: string | null = null
-let pending: Promise<void> | undefined
-function reconcile() {
-  pending ??= reconcileSubmitted(cursor)
-    .then(next => {
-      cursor = next
-      return undefined
-    })
-    .catch(() => console.error('Settlement sweep failed'))
-    .finally(() => {
-      pending = undefined
-    })
-}
+const refunds = pagedSweep(reconcileRefunds, 'Refund sweep failed')
+const recovery = pagedSweep(recoverPayments, 'Payment recovery sweep failed')
+const settlements = pagedSweep(reconcileSubmitted, 'Settlement sweep failed')
 
 try {
   await worker.waitUntilReady()
   console.info('Payment worker ready')
   sweep()
-  reconcile()
+  settlements.start()
   notify()
-  refunds()
-  const refundTimer = setInterval(refunds, 60000)
+  refunds.start()
+  recovery.start()
+  const recoveryTimer = setInterval(recovery.start, 60000)
+  const refundTimer = setInterval(refunds.start, 60000)
   const notificationTimer = setInterval(notify, 5000)
-  const settlementTimer = setInterval(reconcile, 15000)
+  const settlementTimer = setInterval(settlements.start, 15000)
   const timer = setInterval(sweep, 2000)
   await stop.promise
   clearInterval(notificationTimer)
+  clearInterval(recoveryTimer)
   clearInterval(refundTimer)
   clearInterval(timer)
   clearInterval(settlementTimer)
-  await Promise.all([dispatch, pending, notifying, checkingRefunds])
+  await Promise.all([dispatch, settlements.drain(), notifying, refunds.drain(), recovery.drain()])
 } finally {
   await Promise.all([worker.close(), queue.close()])
   await psql.close()

@@ -23,7 +23,10 @@
       - { file: backend/services/payments/reconcile.mts, callee: reconcile, line: 37 }
       # Each of two sales takes its own ledger lock and transaction. A conflict
       # must quarantine that sale without rolling back the other sale's refund.
-      - { file: backend/services/payments/refunds.mts, callee: reconcileRefund, line: 106 }
+      - { file: backend/services/payments/refunds.mts, callee: reconcileRefund, line: 117 }
+      # Up to four independent order lookups. A reference collision for one
+      # charge must not roll back the other three recoveries.
+      - { file: backend/services/payments/recovery.mts, callee: recoverClaim, line: 56 }
 - rule: postgres-sql-statement-policy
   scope: repository
   options:

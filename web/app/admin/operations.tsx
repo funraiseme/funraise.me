@@ -6,6 +6,8 @@ import { formatUSD } from '../money'
 
 const states: Record<string, [string, string]> = {
   all: ['All charges', 'Todos los cobros'],
+  review: ['Review queue', 'Cola de revisión'],
+  disputes: ['Disputes', 'Disputas'],
   uncertain: ['Needs investigation', 'Por investigar'],
   refunds: ['Refund review', 'Revisar reembolsos'],
   ready: ['Queued', 'En cola'],
@@ -50,6 +52,13 @@ export async function Operations({
           </Link>
         ))}
       </nav>
+      {selected === 'review' && (
+        <p>
+          {es
+            ? 'Revisa los cobros sin confirmar, las liquidaciones pendientes, los avisos sin confirmar y las retenciones.'
+            : 'Check unresolved charges, delayed settlements, unconfirmed emails and holds.'}
+        </p>
+      )}
       {selected === 'uncertain' && (
         <p>
           {es
@@ -70,6 +79,13 @@ export async function Operations({
           <p>
             {label(row.state)} · {row.provider} · {date.format(new Date(row.requestedAt))} UTC
           </p>
+          {row.disputeHeld && (
+            <strong>
+              {es
+                ? 'Disputa detectada. Subvenciones en pausa hasta la revisión.'
+                : 'Dispute detected. Grants on hold pending review.'}
+            </strong>
+          )}
           {row.refundReview && (
             <strong>
               {label('refunds')} · {row.refundReview}
@@ -122,7 +138,7 @@ export async function Operations({
               availableCents={row.availableCents}
               grant={row.grant}
               own={row.grant?.requestedBy === userId}
-              held={!row.verified || !!row.refundReview}
+              held={!row.verified || !!row.refundReview || row.disputeHeld}
             />
           )}
           <Link

@@ -105,9 +105,9 @@ Choose an operation and type its name followed by a space and `staging`.
 1. Run `bootstrap` on empty state. The first plan permits creation only and keeps
    services off. The migration must exit successfully before the service plan runs.
 2. Use `deploy` for upgrades. Keep migrations compatible with currently running
-   code. The first plan can replace only the migration task definition. The second
+   code. The first plan targets only the migration task definition and its dependencies. The second
    can promote application task definitions and create or update services and
-   alarms. Review unrelated infrastructure drift separately. A failed migration
+   alarms and the payment recovery log filters. Review unrelated infrastructure drift separately. A failed migration
    stops promotion. Inspect its task ARN and CloudWatch log stream before retrying.
 3. Check the summary for a verified manifest hash. ECS must report all three
    expected revisions at steady state. The edge must return the site and an

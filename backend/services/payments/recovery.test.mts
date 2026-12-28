@@ -1,0 +1,140 @@
+import { Readable } from 'node:stream'
+import { afterEach, expect, spyOn, test } from 'bun:test'
+import sql from 'sql-template-strings'
+import { write } from '../../data-stores/psql/index.mts'
+import { paymentOperations } from '../admin/payments.mts'
+import { approveCompletion } from '../petitions/completion.mts'
+import { pledgeCard } from '../petitions/pledge.mts'
+import { paymentAccounting } from './accounting.mts'
+import { attachCard } from './cards.mts'
+import { collectPledge } from './charges.mts'
+import { collectionFixture } from './collection-fixture.mts'
+import { sandbox } from './gateway.mts'
+import { reconcileSubmitted } from './reconcile.mts'
+import { recoverPayments } from './recovery.mts'
+
+const { admin, owner, charity, petition, dispatch, findCharge } = collectionFixture()
+const keys = ['BRAINTREE_MERCHANT_ID', 'BRAINTREE_PUBLIC_KEY', 'BRAINTREE_PRIVATE_KEY']
+const saved = keys.map(key => ({ key, value: process.env[key] }))
+afterEach(() => {
+  for (const { key, value } of saved) {
+    if (value === undefined) Reflect.deleteProperty(process.env, key)
+    else process.env[key] = value
+  }
+})
+
+async function uncertain() {
+  expect(await recoverPayments(null)).toBeNull()
+  const card = await attachCard(owner, 'fake-uncertain-nonce')
+  await pledgeCard(owner, card, petition, charity, 107)
+  await approveCompletion(admin, petition, 'Confirmed')
+  await dispatch(1)
+  const id = await findCharge()
+  const changed = await write(sql`/* recoverSandboxFixture */
+    UPDATE payment_methods SET provider='braintree_sandbox' WHERE owner_user_id=${owner} AND card_id=${card}
+  `)
+  expect(changed.rowCount).toBe(1)
+  process.env.FUNRAISE_PREVIEW = '0'
+  for (const key of keys) process.env[key] = 'example'
+  return {
+    id: 'found-1',
+    orderId: id,
+    type: 'sale',
+    currencyIsoCode: 'USD',
+    amount: '1.07',
+    status: 'settled',
+  }
+}
+
+async function age(id: string, reference: string | null = null) {
+  const result = await write(sql`/* agePaymentForReview */
+    UPDATE payment_charges SET claimed_at=now()-interval '20 minutes', provider_reference=${reference}
+    WHERE id=${id} AND state='uncertain'
+  `)
+  expect(result.rowCount).toBe(1)
+}
+
+test('concurrent recovery looks up the original order, never charges it, and credits once after independent lookup', async () => {
+  const sale = await uncertain()
+  const api = Object.getPrototypeOf(sandbox().transaction)
+  using submit = spyOn(api, 'sale').mockRejectedValue(new Error('Unexpected sale'))
+  using find = spyOn(api, 'find').mockResolvedValue(sale)
+  const orders: string[] = []
+  using search = spyOn(api, 'search').mockImplementation(
+    (query: (builder: { orderId: () => { is: (id: string) => void } }) => void) => {
+      query({
+        orderId: () => ({
+          is: id => {
+            orders.push(id)
+          },
+        }),
+      })
+      return Readable.from([sale])
+    },
+  )
+  using log = spyOn(console, 'info').mockImplementation(() => {})
+  await recoverPayments(null)
+  expect(search).not.toHaveBeenCalled()
+  await age(sale.orderId)
+  await recoverPayments(sale.orderId)
+  expect(search).not.toHaveBeenCalled()
+  await Promise.all([recoverPayments(null), recoverPayments(null), collectPledge(sale.orderId)])
+  expect(orders.length).toBeGreaterThan(0)
+  expect(new Set(orders)).toEqual(new Set([sale.orderId]))
+  expect((await paymentAccounting(petition))?.charities[0]).toMatchObject({
+    pendingCents: '107',
+    settledCents: '0',
+  })
+  await Promise.all([reconcileSubmitted(null), reconcileSubmitted(null)])
+  expect(find).toHaveBeenCalledWith(sale.id)
+  expect((await paymentAccounting(petition))?.charities[0].settledCents).toBe('107')
+  const notices = await write(
+    sql`/* countRecoveredNotices */ SELECT charge_id FROM payment_notification_deliveries WHERE charge_id=${sale.orderId}`,
+  )
+  expect(notices.rowCount).toBe(1)
+  expect(submit).not.toHaveBeenCalled()
+  expect(log).toHaveBeenCalledWith('Payment recovery sweep complete')
+})
+
+test('incomplete or ambiguous search results stay frozen and generate sanitized review signals', async () => {
+  const sale = await uncertain()
+  await age(sale.orderId, sale.id)
+  const api = Object.getPrototypeOf(sandbox().transaction)
+  using log = spyOn(console, 'error').mockImplementation(() => {})
+  using search = spyOn(api, 'search')
+  const cases = [
+    [],
+    [sale, sale],
+    [{ ...sale, id: 'different' }],
+    [{ ...sale, amount: '2.00' }],
+    [{ ...sale, orderId: petition }],
+    [{ ...sale, status: 'gateway_rejected', gatewayRejectionReason: 'duplicate' }],
+  ]
+  for (const rows of cases) search.mockReturnValueOnce(Readable.from(rows))
+  await Promise.all(cases.map(() => recoverPayments(null)))
+  expect(search).toHaveBeenCalledTimes(cases.length)
+  expect((await paymentAccounting(petition))?.charities[0].uncertainCents).toBe('107')
+  async function* interrupted() {
+    yield sale
+    throw new Error('private provider detail')
+  }
+  search.mockReturnValueOnce(Readable.from(interrupted()))
+  await recoverPayments(null)
+  expect(log).toHaveBeenCalledWith('Payment review backlog')
+  expect(log).toHaveBeenCalledWith('Payment recovery sweep failed')
+  expect(JSON.stringify(log.mock.calls)).not.toContain('private provider detail')
+  expect((await paymentOperations('review')).items).toMatchObject([
+    { id: sale.orderId, reference: sale.id, state: 'uncertain' },
+  ])
+  const declined = { ...sale, status: 'processor_declined' }
+  search.mockReturnValueOnce(Readable.from([declined]))
+  using find = spyOn(api, 'find').mockResolvedValue(declined)
+  await recoverPayments(null)
+  await reconcileSubmitted(null)
+  expect(find).toHaveBeenCalledWith(sale.id)
+  expect((await paymentAccounting(petition))?.charities[0]).toMatchObject({
+    declinedCents: '107',
+    settledCents: '0',
+  })
+  expect((await paymentOperations('review')).items).toHaveLength(0)
+})

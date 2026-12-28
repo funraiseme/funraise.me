@@ -83,6 +83,7 @@ export async function chargeCard(attempt: Attempt): Promise<Outcome> {
   })
   if (result.success && result.transaction.id)
     return { state: 'submitted', reference: result.transaction.id }
+  if (result.transaction?.gatewayRejectionReason === 'duplicate') return { state: 'uncertain' }
   if (['processor_declined', 'gateway_rejected'].includes(result.transaction?.status ?? ''))
     return { state: 'declined' }
   return { state: 'uncertain' }
@@ -107,7 +108,17 @@ export function matchesSale(
 
 export async function settlementStatus(id: string, reference: string, usdCents: string) {
   const sale = await sandbox().transaction.find(reference)
-  if (!matchesSale(sale, id, reference, usdCents)) return 'uncertain'
+  return saleStatus(sale, id, reference, usdCents)
+}
+
+export function saleStatus(
+  sale: braintree.Transaction,
+  id: string,
+  reference: string,
+  usdCents: string,
+) {
+  if (sale.gatewayRejectionReason === 'duplicate' || !matchesSale(sale, id, reference, usdCents))
+    return 'uncertain'
   if (sale.status === 'settled') return 'settled'
   if (
     [

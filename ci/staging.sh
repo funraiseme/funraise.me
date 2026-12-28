@@ -84,7 +84,9 @@ guard_plan() {
         (.change.actions|index("create")!=null) and
         (if $phase=="migrate" then .index=="migrate" else .index!="migrate" end)
       elif $phase=="services" then
-        (.type=="aws_ecs_service" or .type=="aws_cloudwatch_metric_alarm") and
+        (.type=="aws_ecs_service" or .type=="aws_cloudwatch_metric_alarm" or
+          (.type=="aws_cloudwatch_log_metric_filter" and .name=="payment_recovery" and
+            (.index=="failure" or .index=="backlog" or .index=="heartbeat"))) and
         (.change.actions==["create"] or .change.actions==["update"])
       else false end)
   ' >/dev/null || fail "unexpected infrastructure change during $1"
@@ -156,7 +158,7 @@ promote() {
   elif [[ $OPERATION == deploy ]]; then
     local existing
     existing=$(tofu -chdir=infra output -json deployed_images)
-    TF_VAR_images=$(jq -ce --argjson images "$TF_VAR_images" '. + {migrate:$images.migrate}' <<< "$existing") apply_plan migrate
+    TF_VAR_images=$(jq -ce --argjson images "$TF_VAR_images" '. + {migrate:$images.migrate}' <<< "$existing") apply_plan migrate '-target=aws_ecs_task_definition.task["migrate"]'
   else
     TF_VAR_images=$(tofu -chdir=infra output -json deployed_images |
       jq -ce --argjson images "$TF_VAR_images" '$images + {migrate:.migrate}')

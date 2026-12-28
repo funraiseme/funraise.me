@@ -3196,6 +3196,98 @@
       "varcharOperators": {},
       "visibleVarcharComparison": false
     },
+    "payment_dispute_reviews": {
+      "checkConstraints": {},
+      "columns": {
+        "charge_id": {
+          "collation": null,
+          "comment": "Donation frozen for grant allocation. Verified refunds can still post.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "created_at": {
+          "collation": null,
+          "comment": "First observed dispute evidence, preserved across subsequent lookups.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "now()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        }
+      },
+      "comment": "Hold grants after observing a dispute on a verified sale. Review independently before recording any debit.",
+      "foreignKeys": {
+        "fk_payment_dispute_reviews__charge_id": {
+          "columns": [
+            "charge_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (charge_id) REFERENCES payment_charges(id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "payment_charges",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "pk_payment_dispute_reviews": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_payment_dispute_reviews ON public.payment_dispute_reviews USING btree (charge_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "charge_id",
+              "descending": false,
+              "expression": "charge_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "charge_id"
+        ],
+        "definition": "PRIMARY KEY (charge_id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
     "payment_entries": {
       "checkConstraints": {
         "ck_payment_entries__positive_amount": {
@@ -3855,6 +3947,39 @@
           ],
           "live": true,
           "predicate": "(claimed_at IS NULL)",
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_payment_notification_deliveries__review": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_payment_notification_deliveries__review ON public.payment_notification_deliveries USING btree (claimed_at, charge_id) WHERE ((claimed_at IS NOT NULL) AND (sent_at IS NULL))",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "claimed_at",
+              "descending": false,
+              "expression": "claimed_at",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.timestamptz_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "charge_id",
+              "descending": false,
+              "expression": "charge_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": "((claimed_at IS NOT NULL) AND (sent_at IS NULL))",
           "primary": false,
           "ready": true,
           "unique": false,
@@ -7291,6 +7416,19 @@
       },
       "comment": "Net recorded funds per donation. Grant approvals do not move money.",
       "definition": " SELECT charge_id,\n    sum(\n        CASE\n            WHEN kind = 'settlement'::ledger_kinds THEN usd_minor_units\n            ELSE - usd_minor_units\n        END) AS available_minor_units\n   FROM payment_entries\n  GROUP BY charge_id;",
+      "indexes": {},
+      "materialized": false,
+      "visibleVarcharComparison": false
+    },
+    "view_payment_reviews": {
+      "columns": {
+        "charge_id": {
+          "dataType": "uuid",
+          "ordinalPosition": 1
+        }
+      },
+      "comment": "Active review signals for operators and worker alarms. A single charge may have several signals.",
+      "definition": " SELECT payment_charges.id AS charge_id\n   FROM payment_charges\n  WHERE payment_charges.state = 'uncertain'::charge_states AND payment_charges.claimed_at < (CURRENT_TIMESTAMP - '00:15:00'::interval)\nUNION ALL\n SELECT payment_charges.id AS charge_id\n   FROM payment_charges\n  WHERE payment_charges.state = 'submitted'::charge_states AND payment_charges.claimed_at < (CURRENT_TIMESTAMP - '3 days'::interval)\nUNION ALL\n SELECT payment_dispute_reviews.charge_id\n   FROM payment_dispute_reviews\nUNION ALL\n SELECT payment_refund_reviews.charge_id\n   FROM payment_refund_reviews\nUNION ALL\n SELECT payment_notification_deliveries.charge_id\n   FROM payment_notification_deliveries\n  WHERE payment_notification_deliveries.sent_at IS NULL AND payment_notification_deliveries.claimed_at < (CURRENT_TIMESTAMP - '00:15:00'::interval);",
       "indexes": {},
       "materialized": false,
       "visibleVarcharComparison": false

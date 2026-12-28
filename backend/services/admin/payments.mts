@@ -19,6 +19,7 @@ type Charge = {
     requestedBy: string
     approved: boolean
   } | null
+  disputeHeld: boolean
   refundReview: string | null
   refundedCents: string
   requestedAt: Date
@@ -30,7 +31,12 @@ type Charge = {
 }
 
 export async function paymentOperations(state?: string, cursor?: string) {
-  const filter = state === 'refunds' ? 'settled' : (state ?? null)
+  const filter =
+    state === 'refunds' || state === 'disputes'
+      ? 'settled'
+      : state === 'review'
+        ? null
+        : (state ?? null)
   const { rows } = await write<Charge>(sql`/* paymentOperations */
     SELECT c.id, c.petition_id AS "petitionId", t.name AS charity, p.usd_minor_units::text AS cents,
       c.state = 'ready' AND eligible.charge_id IS NULL AS held,
@@ -39,6 +45,7 @@ export async function paymentOperations(state?: string, cursor?: string) {
       CASE WHEN g.id IS NOT NULL THEN jsonb_build_object(
         'id', g.id, 'cents', g.usd_minor_units::text, 'verificationReference', g.verification_reference,
         'requestedBy', g.requested_by_user_id, 'approved', g.approved_at IS NOT NULL) END AS grant,
+      d.charge_id IS NOT NULL AS "disputeHeld",
       review.reason AS "refundReview",
       (SELECT COALESCE(SUM(e.usd_minor_units), 0)::text FROM payment_entries e
         WHERE e.charge_id = c.id AND e.kind = 'refund') AS "refundedCents",
@@ -53,10 +60,13 @@ export async function paymentOperations(state?: string, cursor?: string) {
     LEFT JOIN verified_charities v ON v.charity_id = c.charity_id
     LEFT JOIN view_grant_balances b ON b.charge_id = c.id
     LEFT JOIN grant_requests g ON g.charge_id = c.id AND g.entry_id IS NULL AND g.cancelled_at IS NULL
+    LEFT JOIN payment_dispute_reviews d ON d.charge_id = c.id
     LEFT JOIN payment_refund_reviews review ON review.charge_id = c.id
     LEFT JOIN view_collectible_charges eligible ON eligible.charge_id = c.id
     LEFT JOIN payment_notification_deliveries n ON n.charge_id = c.id
     WHERE (${filter}::charge_states IS NULL OR c.state = ${filter})
+      AND (${state !== 'review'} OR EXISTS (SELECT 1 FROM view_payment_reviews r WHERE r.charge_id = c.id))
+      AND (${state !== 'disputes'} OR d.charge_id IS NOT NULL)
       AND (${state !== 'refunds'} OR review.charge_id IS NOT NULL)
       AND (${cursor ?? null}::uuid IS NULL OR c.id < ${cursor ?? null})
     ORDER BY c.id DESC LIMIT ${pageSize + 1}

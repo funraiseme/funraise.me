@@ -161,7 +161,10 @@ can grant that permission to staff or moderators, assign roles, suspend users, v
 classify public figures and configure reviews. Staff can dismiss reports or hide reported content.
 Only administrators can request collection. PostgreSQL records the request and GlideMQ delivers
 the jobs through Valkey. Each charge is claimed before contacting the processor. An ambiguous
-attempt remains blocked from automatic resubmission.
+attempt remains blocked from automatic resubmission. The sandbox worker looks up the
+original order to recover missing transaction references. Administrators can investigate
+[delayed payments and dispute holds](infra/PAYMENTS.md#investigate-a-payment-alert) in
+**Staff → Payments → Review queue**.
 
 `GET /api/v1/payments/accounting/:id` separates pending, declined, uncertain and settled
 amounts from deductions and balances for each charity. An unpaid pledge is never a settlement.

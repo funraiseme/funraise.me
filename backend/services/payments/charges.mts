@@ -28,7 +28,7 @@ export async function collectPledge(chargeId: string) {
   }
   await write(sql`/* updateCharge */
     UPDATE payment_charges SET state = 'submitted', provider_reference = ${result.reference}
-    WHERE id = ${chargeId} AND state = 'uncertain'
+    WHERE id = ${chargeId} AND state = 'uncertain' AND provider_reference IS NULL
   `)
 }
 

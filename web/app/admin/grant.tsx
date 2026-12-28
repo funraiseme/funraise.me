@@ -82,8 +82,8 @@ export function Grant({ chargeId, es, grant, own, held, availableCents }: Props)
       {held && (
         <p>
           {es
-            ? 'En pausa hasta verificar la organización y resolver los reembolsos.'
-            : 'On hold until charity verification and refund review are complete.'}
+            ? 'En pausa hasta verificar la organización y resolver las revisiones de pago.'
+            : 'On hold until charity verification and payment review are complete.'}
         </p>
       )}
       {grant ? (

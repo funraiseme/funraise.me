@@ -52,6 +52,7 @@ export type Charge = {
   provider: string
   state: string
   held: boolean
+  disputeHeld: boolean
   refundReview: string | null
   refundedCents: string
   requestedAt: string

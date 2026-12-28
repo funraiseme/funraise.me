@@ -51,6 +51,13 @@ plan aws_ecs_service api '["delete"]' | reject guard_plan services
 plan aws_ecs_service api '["create"]' | reject guard_plan bootstrap
 plan aws_iam_role worker '["update"]' | reject guard_plan services
 plan aws_ecs_service api '["update"]' | guard_plan services
+recovery_filter() {
+  plan aws_cloudwatch_log_metric_filter heartbeat "$1" | jq '.resource_changes[0].name="payment_recovery"'
+}
+recovery_filter '["create"]' | guard_plan services
+recovery_filter '["update"]' | reject guard_plan migrate
+recovery_filter '["delete"]' | reject guard_plan services
+plan aws_cloudwatch_log_metric_filter heartbeat '["create"]' | reject guard_plan services
 
 revisions='{"api":"api:2","web":"web:2","worker":"worker:2"}'
 services=$(jq -n --argjson e "$revisions" '{failures:[],services:[$e|to_entries[]|
@@ -82,7 +89,13 @@ bun() { echo 'export default {}' > edge.js; }
 tofu() {
   case "$2" in
     init) ;;
-    plan) echo "$TF_VAR_enable_services $(jq -r .web.digest <<< "$TF_VAR_images")" >> events ;;
+    plan)
+      if [[ $(jq -r .web.digest <<< "$TF_VAR_images") == old ]]; then
+        [[ ${*: -1} == '-target=aws_ecs_task_definition.task["migrate"]' ]] || exit 1
+      else
+        [[ $* != *-target=* ]] || exit 1
+      fi
+      echo "$TF_VAR_enable_services $(jq -r .web.digest <<< "$TF_VAR_images")" >> events ;;
     show) echo '{"resource_changes":[]}' ;;
     apply) echo applied >> events ;;
     output)

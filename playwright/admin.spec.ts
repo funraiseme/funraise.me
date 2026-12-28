@@ -75,11 +75,14 @@ test('only authorized staff approve evidence and an admin collects each benefici
     })
     .toStrictEqual(['1000', '1001'])
   await page.getByTestId('admin-tab').filter({ hasText: 'Payments' }).click()
-  await page.getByTestId('payment-filter').filter({ hasText: 'Settled' }).click()
-  await expect(page.getByTestId('payment-filter').filter({ hasText: 'Settled' })).toHaveAttribute(
-    'aria-current',
-    'page',
-  )
+  async function selectFilter(label: string) {
+    const tab = page.getByTestId('payment-filter').filter({ hasText: label })
+    await tab.click()
+    await expect(tab).toHaveAttribute('aria-current', 'page')
+  }
+  await selectFilter('Review queue')
+  await selectFilter('Disputes')
+  await selectFilter('Settled')
   await expect(page.getByTestId('payment-public').first()).toBeVisible()
   await expect(page.getByTestId('payment-next')).toHaveCount(0)
   const grant = page

@@ -43,6 +43,10 @@ variables {
 run "bootstrap" {
   command = plan
   assert {
+    condition     = length(aws_cloudwatch_metric_alarm.payment_recovery) == 0 && length(aws_cloudwatch_log_metric_filter.payment_recovery) == 0
+    error_message = "Do not monitor payment recovery before workers exist."
+  }
+  assert {
     condition     = length(aws_ecs_task_definition.task) == 4 && length(aws_ecs_service.app) == 0
     error_message = "Bootstrap must define all four tasks without starting services before migration."
   }
@@ -89,4 +93,76 @@ run "reject_shared_database_credentials" {
     }
   }
   expect_failures = [var.parameters]
+}
+
+run "recovery_monitoring" {
+  command = plan
+  variables {
+    enable_services = true
+    environment     = "staging"
+  }
+
+  assert {
+    condition = (
+      keys(aws_cloudwatch_log_metric_filter.payment_recovery) == ["backlog", "failure", "heartbeat"] &&
+      keys(aws_cloudwatch_metric_alarm.payment_recovery) == ["backlog", "failure", "heartbeat"] &&
+      alltrue([for key, filter in aws_cloudwatch_log_metric_filter.payment_recovery :
+        filter.log_group_name == "/funraise/staging/worker" &&
+        filter.metric_transformation[0].namespace == "Funraise/staging" &&
+        filter.metric_transformation[0].value == "1" &&
+        filter.metric_transformation[0].default_value == "0" &&
+        anytrue([for query in aws_cloudwatch_metric_alarm.payment_recovery[key].metric_query :
+          query.id == "events" && try(
+            query.metric[0].metric_name == filter.metric_transformation[0].name &&
+            query.metric[0].namespace == filter.metric_transformation[0].namespace &&
+            query.metric[0].period == 60 && query.metric[0].stat == "Sum", false
+          )
+        ])
+      ])
+    )
+    error_message = "Only the staging worker log group should feed the three staging payment metrics and matching alarms."
+  }
+
+  assert {
+    condition = alltrue([for key, alarm in aws_cloudwatch_metric_alarm.payment_recovery :
+      alarm.alarm_actions == toset([var.alarm_topic_arn]) &&
+      alarm.threshold == 1 && alarm.evaluation_periods == 5 &&
+      alarm.datapoints_to_alarm == (key == "heartbeat" ? 5 : 3) &&
+      alarm.comparison_operator == (key == "heartbeat" ? "LessThanThreshold" : "GreaterThanOrEqualToThreshold") &&
+      [for query in alarm.metric_query : query.expression if query.return_data] == [
+        key == "heartbeat" ? "IF(running > 0, FILL(events, 0), 1)" : "FILL(events, 0)"
+      ]
+    ])
+    error_message = "Persistent failures and backlog or five silent worker minutes must alert operators via SNS."
+  }
+
+  assert {
+    condition = (
+      anytrue([for query in aws_cloudwatch_metric_alarm.payment_recovery["heartbeat"].metric_query :
+        query.id == "running" && try(
+          query.metric[0].dimensions.ServiceName == aws_ecs_service.app["worker"].name &&
+          query.metric[0].dimensions.ClusterName == aws_ecs_cluster.main.name &&
+          query.metric[0].metric_name == "RunningTaskCount", false
+        )
+      ]) &&
+      aws_cloudwatch_metric_alarm.unavailable["worker"].treat_missing_data == "breaching"
+    )
+    error_message = "Recovery silence needs a running-worker gate paired with the missing ECS telemetry alarm."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for line, signals in {
+        "Payment review backlog"              = ["backlog"]
+        "Payment recovery sweep failed"       = ["failure", "heartbeat"]
+        "Payment recovery sweep complete"     = ["heartbeat"]
+        "Payment recovery sweep failed retry" = []
+        "Payment worker ready"                = []
+        } : [
+        for key, filter in aws_cloudwatch_log_metric_filter.payment_recovery :
+        can(regex(trim(filter.pattern, "%"), line)) == contains(signals, key)
+      ]
+    ]))
+    error_message = "Worker outcomes must match only their intended payment signals."
+  }
 }

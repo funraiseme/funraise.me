@@ -2,11 +2,42 @@
 
 A committed claim prevents two workers from charging the same pledge. The worker looks up
 submitted sandbox transactions by reference and checks the order ID, amount and currency.
-It retries failed lookups. A charge in `uncertain` requires operator reconciliation against
-the provider order ID. Do not requeue it as a fresh sale. Distinguish a provider submission
+It retries failed lookups. Never requeue an uncertain or declined payment as a fresh sale. Distinguish a provider submission
 from a settled credit when comparing [public totals](../backend/services/payments/accounting.mts)
 with gateway reports. Adjustments are recorded through trusted internal ledger functions.
 Fees, disputes and payouts still require verified imports.
+
+## Investigate a payment alert
+
+Open **Staff → Payments → Review queue** with an administrator account. The queue includes
+uncertain attempts older than 15 minutes, submissions claimed over three days ago, unconfirmed
+email deliveries claimed over 15 minutes ago, refund reviews and dispute holds. A charge with
+several signals appears once. Use the separate **Disputes** filter to see held donations.
+
+- Each minute the sandbox worker searches up to four uncertain orders claimed at least five
+  minutes ago. It checks the exact order ID and accepts only a complete search with one
+  matching USD sale, expected amount, recognized status and any previously recorded reference.
+  Searches time out after ten seconds. Duplicate gateway rejections, multiple results, missing
+  sales and conflicting evidence stay uncertain. Check the original order in the gateway
+  and escalate discrepancies to the processor. Never initiate a replacement transaction.
+- A match restores tracking as `submitted`. The independent settlement lookup must verify
+  the transaction by reference before posting a settlement or sending a decline notice.
+  A late sale response cannot replace a previously attached reference.
+- A verified settled sale with dispute evidence places a hold on all new grant requests,
+  approvals and payout imports for that charge. The worker still records verified refunds.
+  The hold retains its first observation even if later responses omit the dispute.
+  Review the case in the processor portal. Import only a confirmed debit using a stable
+  allocation reference. A hold does not reduce the public balance. Neither an import nor
+  an empty dispute list clears it. Release requires separate operator investigation and
+  a reviewed database change. There is no automatic reinstatement.
+- Check SES acceptance records before considering a missing email. Check the worker and
+  provider connectivity for repeated sweep failures. For a missing recovery heartbeat,
+  check task health and CloudWatch log ingestion before investigating individual orders.
+
+The [staging alarms](payment-recovery.tf) notify the configured SNS topic when reviews
+persist or the recovery sweep fails in three of five one-minute periods. Five silent
+periods with running workers trigger a separate alarm. Ensure an operator subscribes to
+that topic. Alert messages carry no card details or transaction references.
 
 ## Donation and grant approval
 

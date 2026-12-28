@@ -24,7 +24,16 @@ export function registerAdminRoutes(app: Application) {
     if (
       state !== undefined &&
       (typeof state !== 'string' ||
-        !['ready', 'submitted', 'settled', 'declined', 'uncertain', 'refunds'].includes(state))
+        ![
+          'ready',
+          'submitted',
+          'settled',
+          'declined',
+          'uncertain',
+          'refunds',
+          'review',
+          'disputes',
+        ].includes(state))
     ) {
       return ctx.throw(422, 'Unknown payment state')
     }

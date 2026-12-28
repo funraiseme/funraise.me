@@ -101,6 +101,11 @@ test('sandbox sends an unscheduled vault payment and waits for settlement verifi
   })
   expect(await chargeCard(attempt)).toEqual({ state: 'declined' })
   expect(await chargeCard(attempt)).toEqual({ state: 'uncertain' })
+  sale.mockResolvedValueOnce({
+    success: false,
+    transaction: { status: 'gateway_rejected', gatewayRejectionReason: 'duplicate' },
+  })
+  expect(await chargeCard(attempt)).toEqual({ state: 'uncertain' })
   expect(generate).toHaveBeenCalledTimes(2)
 })
 

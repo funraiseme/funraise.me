@@ -6,6 +6,17 @@ import { refundEvidence, type RefundCredit, type RefundSale } from './refund-evi
 // Group provider credits by the local charge whose balance must be locked.
 type Evidence = { id: string; credits: RefundCredit[] }
 
+// Commit the hold before fetching credits. Neither a failed lookup nor a rejected import
+// should release funds once the verified sale signals a dispute.
+async function holdForDispute(row: RefundSale) {
+  await write(sql`/* holdDisputedCharge */
+    INSERT INTO payment_dispute_reviews (charge_id)
+    SELECT id FROM payment_charges
+    WHERE id = ${row.id} AND state = 'settled' AND provider_reference = ${row.provider_reference}
+    ORDER BY id ON CONFLICT (charge_id) DO NOTHING
+  `)
+}
+
 export async function verifyImportedRefunds(adminId: string, ids: string[]) {
   if (ids.length === 0) return []
   const { rows } = await write<RefundSale & { provider: string }>(sql`/* importedRefundSales */
@@ -22,7 +33,7 @@ export async function verifyImportedRefunds(adminId: string, ids: string[]) {
   if (sales.length > 2) throw new Error('Import refunds for at most two sandbox charges at a time')
   return Promise.all(
     sales.map(async row => {
-      const credits = await refundEvidence(row)
+      const credits = await refundEvidence(row, holdForDispute)
       if (!Array.isArray(credits)) throw new Error('Unverified sandbox refund')
       return { id: row.id, credits }
     }),
@@ -82,7 +93,7 @@ async function applyCredits(row: RefundSale, credits: RefundCredit[]) {
 }
 
 async function reconcileRefund(row: RefundSale) {
-  const evidence = await refundEvidence(row)
+  const evidence = await refundEvidence(row, holdForDispute)
   if (Array.isArray(evidence) && (await applyCredits(row, evidence))) return
   const reason = Array.isArray(evidence) ? 'ledger' : evidence
   await write(sql`/* quarantineRefund */

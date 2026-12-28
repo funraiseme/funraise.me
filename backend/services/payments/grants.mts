@@ -21,6 +21,7 @@ async function eligible(tx: TransactionQuery, ids: string[]) {
   const verified = await tx(sql`/* lockGrantRecipients */
     SELECT c.id FROM payment_charges c JOIN verified_charities v ON v.charity_id = c.charity_id
     WHERE c.id = ANY(${ids}::uuid[])
+      AND NOT EXISTS (SELECT 1 FROM payment_dispute_reviews d WHERE d.charge_id = c.id)
       AND NOT EXISTS (SELECT 1 FROM payment_refund_reviews r WHERE r.charge_id = c.id)
     ORDER BY v.charity_id FOR SHARE OF v
   `)
