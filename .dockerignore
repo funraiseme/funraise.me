@@ -10,6 +10,7 @@
 !backend/**/*.sql
 !web/
 !web/app/**
+!web/components/**
 !web/lib/**
 !web/public/**
 !web/next.config.ts
