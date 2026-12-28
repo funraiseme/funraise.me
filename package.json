@@ -16,6 +16,7 @@
     "ast-grep": "bun dev/check-rules.mts",
     "dependencies": "depcruise --config .dependency-cruiser.cjs --output-type err backend cloudflare-worker web/app web/components web/lib web/next.config.ts dev playwright playwright.config.ts .dependency-cruiser.cjs commitlint.config.mts",
     "duplicates": "jscpd backend cloudflare-worker web/app web/components web/lib web/next.config.ts dev playwright playwright.config.ts .dependency-cruiser.cjs commitlint.config.mts",
+    "knip:production-exports": "knip --production --include-entry-exports --exports --config knip.production.json --treat-config-hints-as-errors",
     "unused": "knip --treat-config-hints-as-errors",
     "coverage": "bun test ./backend ./cloudflare-worker --coverage --coverage-reporter=text --coverage-reporter=lcov && bun dev/check-coverage.mts",
     "e2e": "playwright test",
@@ -26,7 +27,7 @@
     "build:edge": "bun build cloudflare-worker/index.ts --target browser --outdir dist/edge",
     "format": "oxfmt --check",
     "standards": "bun dev/check-standards.mts",
-    "quality": "bun run format && bun run standards && bun dev/verify-supply-chain.mts && bun run licenses && no-mistakes --lock-timeout 180 check && no-mistakes --lock-timeout 180 playwright check && bun run lint && bun run ast-grep && bun run dependencies && bun run duplicates && bun run unused",
+    "quality": "bun run format && bun run standards && bun dev/verify-supply-chain.mts && bun run licenses && no-mistakes --lock-timeout 180 check && no-mistakes --lock-timeout 180 playwright check && bun run lint && bun run ast-grep && bun run dependencies && bun run duplicates && bun run unused && bun run knip:production-exports",
     "commitlint": "commitlint",
     "licenses": "bun dev/check-licenses.mts"
   },

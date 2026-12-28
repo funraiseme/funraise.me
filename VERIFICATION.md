@@ -47,8 +47,8 @@ and actual findings separately when updating the reference. The tool versions in
 
 This repository has one Bun manifest and two compiler projects. The web and Playwright
 directories extend the root Oxlint configuration. TypeScript checks both projects, and
-No Mistakes verifies that the compiler commands actually run in CI. Use Node 24, Bun
-1.5.0 and ShellCheck locally. Run `bunx --no-install oxfmt` to format changes.
+No Mistakes verifies that the compiler commands actually run in CI. Use the Node version
+in `.nvmrc` and the tools in `.mise.toml` locally. Run `bunx --no-install oxfmt` to format changes.
 
 To enable the Commitlint and pre-push hooks in a checkout with no existing hooks,
 run `git config --local core.hooksPath .githooks`. The pre-push hook runs the same
@@ -63,6 +63,11 @@ changed paths for the local command inventory.
   backend and edge modules. The migration runner, API, worker and import CLI are
   process entrypoints. CI executes migrations twice, boots the API and worker for
   Playwright and compiles the import CLI. Import logic runs under Bun tests.
+- `bun run ast-grep` verifies the local parser configuration against Vouchington
+  tooling before running examples and scanning with both rule packs.
+- Run `bun run knip:production-exports` to detect backend exports used only by
+  tests. It traces the compiled backend entrypoints. The regular Knip check covers
+  the full project, including framework entrypoints and development tools.
 - Dependency Cruiser checks runtime imports and service boundaries. Bun and
   Dependabot share the seven-day cooldown and first-party exceptions. The license
   check evaluates the installed production graph for the current OS and architecture.

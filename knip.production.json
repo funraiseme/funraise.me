@@ -1,0 +1,5 @@
+{
+  "entry": ["backend/entrypoints/*/index.mts!"],
+  "project": ["backend/**/*.mts!", "!backend/**/*.test.mts!"],
+  "ignoreExportsUsedInFile": true
+}

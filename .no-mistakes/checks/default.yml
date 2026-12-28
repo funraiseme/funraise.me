@@ -27,6 +27,11 @@ commands:
     command: [bun, run, duplicates]
     fileArgs: none
     always: true
+  - name: knip-production-exports
+    command: [bun, run, knip:production-exports]
+    fileArgs: none
+    include: ['backend/**/*.mts', package.json, knip.production.json]
+    exclude: ['backend/**/*.test.mts']
   - name: unused
     command: [bun, run, unused]
     fileArgs: none
