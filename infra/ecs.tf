@@ -125,3 +125,11 @@ output "migration_task" {
 output "image_bucket" {
   value = aws_s3_bucket.images.id
 }
+
+output "deployed_images" {
+  value = var.images
+}
+
+output "service_revisions" {
+  value = { for key, service in aws_ecs_service.app : service.name => aws_ecs_task_definition.task[key].arn }
+}

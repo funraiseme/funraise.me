@@ -71,6 +71,30 @@ const setup = list(object(object(workflow.jobs).verify).steps)
 const version = object(setup?.with)['bun-version']
 assert(typeof version === 'string' && /^\d+\.\d+\.\d+$/u.test(version), 'Pin a Bun release in CI')
 assert.equal(manifest.packageManager, `bun@${version}`, 'Keep CI and packageManager in sync')
+const staging = object(Bun.YAML.parse(source('.github/workflows/staging.yml')))
+const jobs = object(staging.jobs)
+assert.equal(object(staging.concurrency)['cancel-in-progress'], false)
+assert.equal(object(jobs.promote).needs, 'publish')
+for (const [job, phases] of [
+  ['publish', ['check', 'publish']],
+  ['promote', ['check', 'promote', 'edge']],
+] as const) {
+  const release = object(jobs[job])
+  assert.equal(release.environment, 'staging')
+  const steps = list(release.steps).map(object)
+  const commands = steps.filter(step => typeof step.run === 'string')
+  assert.deepEqual(
+    commands.map(step => {
+      assert.equal(step.if, undefined, 'Release gates must run on success')
+      return String(step.run).trim().split('\n').at(-1)
+    }),
+    phases.map(phase => `bash ci/staging.sh ${phase}`),
+  )
+  if (job === 'publish') {
+    const bun = steps.find(step => String(step.uses).startsWith('oven-sh/setup-bun@'))
+    assert.equal(object(bun?.with)['bun-version'], version)
+  }
+}
 const base = source('Dockerfile').split(/\s+/u)[1]
 assert(base.startsWith(`oven/bun:${version}@sha256:`), 'Match the CI Bun version in Dockerfile')
 assert(/@sha256:[a-f0-9]{64}$/u.test(base), 'Pin the Bun image digest')

@@ -152,6 +152,11 @@ jobs:
       - name: Check workflow syntax and shell commands
         run: mise exec actionlint@1.7.12 shellcheck@0.11.0 -- actionlint
         timeout-minutes: 3
+      - name: Test staging release safeguards
+        timeout-minutes: 1
+        run: |
+          mise exec shellcheck@0.11.0 -- shellcheck ci/staging*.sh
+          bash ci/staging.test.sh
       - name: Check workflow security
         run: mise exec zizmor@1.26.1 -- zizmor --offline --min-severity high --min-confidence high .
         timeout-minutes: 3

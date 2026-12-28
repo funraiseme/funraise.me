@@ -68,3 +68,56 @@ docker build --platform linux/arm64 --target web --build-arg API_ORIGIN="${API_O
    and restore known-good image digests using current roles and configuration.
 
 See [payment recovery](PAYMENTS.md) for refund reconciliation, receipts and adjustment imports.
+
+## Staging releases
+
+Use the [manual staging workflow](../.github/workflows/staging.yml) on a green
+`main` push. It serializes releases and checks the revision again after the build.
+Configure the [staging environment](https://github.com/funraiseme/funraise.me/settings/environments)
+first. Restrict deployments to the `main` branch and require operator approval.
+Both jobs use the environment. Review the candidate hash before approving promotion.
+
+- Set environment variable `STAGING_ROLE` to an AWS OIDC role restricted to audience
+  `sts.amazonaws.com` and subject `repo:funraiseme/funraise.me:environment:staging`.
+  Use a dedicated staging account. Grant access to publish to the four existing ECR
+  repositories, manage this OpenTofu root, pass only the staging task roles to ECS,
+  run and stop the migration task and describe tasks and services.
+- Set `STAGING_CONFIG` to one JSON object containing the [root inputs](variables.tf)
+  except `images` and `enable_services`. Use `environment` equal to `staging`. Include
+  `repositories` mapping api, worker, migrate and web to distinct ECR repository names,
+  `bucket` naming a dedicated versioned, private state bucket, `cloudflare` for the
+  Cloudflare account ID and `web_upstream` for the HTTPS web origin behind the edge.
+  Include only SSM paths. The workflow uses encrypted S3 state at
+  `staging/terraform.tfstate` with native locking. Grant access to this key and its
+  lock file. Keep the content-addressed manifests under `staging/releases/` and
+  successful smoke markers under `staging/verified/` readable and writable by the
+  workflow. Retain corresponding ECR digests for the rollback window.
+- Set environment secret `STAGING_CF_TOKEN` to a Workers Scripts edit token for
+  the staging account. Preconfigure the `funraise-edge-staging` script with its route
+  on the public `web_origin`, disable workers.dev and restrict access to testers and
+  the smoke runner. The workflow updates code and bindings only. The browser uses
+  `web_origin`, the Worker forwards pages to `web_upstream` and forwards API requests
+  to `api_origin`. These three HTTPS origins must differ. Allow anonymous GET requests
+  from the runner to `/` and `/api/v1/me` for smoke testing.
+
+Choose an operation and type its name followed by a space and `staging`.
+
+1. Run `bootstrap` on empty state. The first plan permits creation only and keeps
+   services off. The migration must exit successfully before the service plan runs.
+2. Use `deploy` for upgrades. Keep migrations compatible with currently running
+   code. The first plan can replace only the migration task definition. The second
+   can promote application task definitions and create or update services and
+   alarms. Review unrelated infrastructure drift separately. A failed migration
+   stops promotion. Inspect its task ARN and CloudWatch log stream before retrying.
+3. Check the summary for a verified manifest hash. ECS must report all three
+   expected revisions at steady state. The edge must return the site and an
+   anonymous, non-cacheable API response with preview disabled.
+4. If promotion or smoke testing fails, inspect the live revisions before retrying.
+   A partial rollout can leave the edge and services on different releases.
+   For a compatible rollback, select `rollback` and enter a previously verified
+   manifest hash. This restores application digests and Worker code under current
+   configuration and preserves the migration image and schema. A changed API origin
+   or repository mapping requires a new build. Never replay an incompatible release.
+
+Run `bash ci/staging.test.sh` for offline release simulations. Run `bun run check` to
+verify the workflow order and Bun version alongside the other repository checks.
