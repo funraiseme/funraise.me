@@ -1,24 +1,18 @@
 import type { Database } from 'bun:sqlite'
 
 export function publicAccounting(db: Database) {
-  const totals = db.query<{ credited: bigint; reserved: bigint }, []>(`
-    SELECT COALESCE((SELECT SUM(usd_cents) FROM deposits), 0) AS credited,
-           COALESCE((SELECT SUM(usd_cents) FROM credit_pledges), 0) AS reserved
+  const totals = db.query<{ pledged: bigint }, []>(`
+    SELECT COALESCE(SUM(usd_cents), 0) AS pledged FROM card_pledges
   `).safeIntegers(true).get()
   if (!totals) throw new Error('Accounting unavailable')
-  return {
-    currency: 'USD',
-    creditedCents: totals.credited.toString(),
-    availableCents: (totals.credited - totals.reserved).toString(),
-    reservedCents: totals.reserved.toString(),
-  }
+  return { currency: 'USD', pledgedCents: totals.pledged.toString() }
 }
 
 export function petitionAccounting(db: Database, petitionId: string) {
-  const row = db.query<{ charity_id: string; reserved: bigint }, [string]>(`
-    SELECT petitions.charity_id, COALESCE(SUM(credit_pledges.usd_cents), 0) AS reserved
-    FROM petitions LEFT JOIN credit_pledges ON credit_pledges.petition_id = petitions.id
+  const row = db.query<{ charity_id: string; pledged: bigint }, [string]>(`
+    SELECT petitions.charity_id, COALESCE(SUM(card_pledges.usd_cents), 0) AS pledged
+    FROM petitions LEFT JOIN card_pledges ON card_pledges.petition_id = petitions.id
     WHERE petitions.id = ? GROUP BY petitions.id, petitions.charity_id
   `).safeIntegers(true).get(petitionId)
-  return row && { charityId: row.charity_id, currency: 'USD', reservedCents: row.reserved.toString() }
+  return row && { charityId: row.charity_id, currency: 'USD', pledgedCents: row.pledged.toString() }
 }

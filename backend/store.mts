@@ -45,62 +45,16 @@ export function requestCollection(db: Database, adminId: string, petitionId: str
   if (!result.changes) throw new Error('Collection denied or already requested')
 }
 
-type Deposit = {
-  depositId: string
-  ownerId: string
-  asset: string
-  quantity: string
-  settledCents: number
-  valuationCents: number
-  valuationSource: string
-  receivedAt: Date
-}
-
-function requireCents(value: number) {
-  if (!Number.isSafeInteger(value) || value <= 0) throw new Error('Invalid USD cents')
-}
-
-export function recordConfirmedDeposit(db: Database, deposit: Deposit) {
-  const { depositId, ownerId, asset, quantity, settledCents, valuationCents, valuationSource, receivedAt } = deposit
-  requireCents(settledCents)
-  requireCents(valuationCents)
-  if (!depositId.trim() || !valuationSource.trim() || !/^[A-Z0-9]{1,16}$/u.test(asset) ||
-      !/^\d+(?:\.\d+)?$/u.test(quantity) || !/[1-9]/u.test(quantity)) {
-    throw new Error('Invalid deposit')
-  }
+export function pledgeCard(
+  db: Database, ownerId: string, cardId: string, petitionId: string, usdCents: number,
+) {
+  if (!Number.isSafeInteger(usdCents) || usdCents <= 0) throw new Error('Invalid USD cents')
   const result = db.query(`
-    INSERT INTO deposits (deposit_id, owner_id, asset, quantity, usd_cents, valuation_cents, valuation_source, received_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT (deposit_id) DO NOTHING
-  `).run(depositId, ownerId, asset, quantity, settledCents, valuationCents, valuationSource, receivedAt.toISOString())
-  if (result.changes) return 'credited'
-  const identical = db.query(`
-    SELECT 1 FROM deposits WHERE deposit_id = ? AND owner_id = ? AND asset = ?
-      AND quantity = ? AND usd_cents = ? AND valuation_cents = ? AND valuation_source = ? AND received_at = ?
-  `).get(depositId, ownerId, asset, quantity, settledCents, valuationCents, valuationSource, receivedAt.toISOString())
-  if (!identical) throw new Error('Conflicting deposit')
-  return 'duplicate'
-}
-
-const availableCredit = `
-  SELECT COALESCE((SELECT SUM(usd_cents) FROM deposits WHERE owner_id = ?), 0)
-    - COALESCE((SELECT SUM(usd_cents) FROM credit_pledges WHERE owner_id = ?), 0) AS cents
-`
-
-export function availableCents(db: Database, ownerId: string) {
-  const balance = db.query<{ cents: bigint }, [string, string]>(availableCredit)
-    .safeIntegers(true).get(ownerId, ownerId)
-  if (!balance) throw new Error('Balance unavailable')
-  return balance.cents
-}
-
-export function pledgeCredit(db: Database, ownerId: string, petitionId: string, usdCents: number) {
-  requireCents(usdCents)
-  const result = db.query(`
-    INSERT INTO credit_pledges (owner_id, petition_id, usd_cents)
-    SELECT ?, ?, ? WHERE ? <= (${availableCredit})
+    INSERT INTO card_pledges (owner_id, card_id, petition_id, usd_cents)
+    SELECT owner_id, card_id, ?, ? FROM saved_cards
+    WHERE owner_id = ? AND card_id = ?
       AND NOT EXISTS (SELECT 1 FROM completions WHERE petition_id = ?)
     ON CONFLICT (owner_id, petition_id) DO NOTHING
-  `).run(ownerId, petitionId, usdCents, usdCents, ownerId, ownerId, petitionId)
+  `).run(petitionId, usdCents, ownerId, cardId, petitionId)
   if (!result.changes) throw new Error('Pledge unavailable')
 }

@@ -1,8 +1,8 @@
 import { petitionAccounting, publicAccounting } from './accounting.mts'
 import { expect, test } from 'bun:test'
-import { depositReceipt } from './receipt.mts'
+import { pledgeConfirmation } from './confirmation.mts'
 import {
-  approveCompletion, availableCents, openStore, pledgeCredit, recordConfirmedDeposit,
+  approveCompletion, openStore, pledgeCard,
   requestCollection, setCompletionPermission,
 } from './store.mts'
 
@@ -10,13 +10,8 @@ function fixture() {
   const db = openStore(':memory:')
   db.run("INSERT INTO users VALUES ('a','admin'), ('s','staff'), ('m','moderator'), ('u','member')")
   db.run("INSERT INTO petitions VALUES ('p','plant trees','parks'), ('q','plant trees','forests')")
+  db.run("INSERT INTO saved_cards VALUES ('u','test-card')")
   return db
-}
-
-const deposit = {
-  depositId: 'processor:123', ownerId: 'u', asset: 'BTC', quantity: '0.00020000',
-  valuationSource: 'Example', valuationCents: 1802, settledCents: 1775,
-  receivedAt: new Date('2026-10-04T12:00:00Z'),
 }
 
 test('completion honors current staff grants and only admins may request collection once', () => {
@@ -45,54 +40,34 @@ test('a revoked role loses approval and a completed petition rejects further ple
   expect(() => approveCompletion(db, 's', 'p', 'proof')).toThrow('Completion denied')
   expect(() => approveCompletion(db, 'a', 'p', ' ')).toThrow('Missing evidence')
   approveCompletion(db, 'a', 'p', 'proof')
-  recordConfirmedDeposit(db, deposit)
-  expect(() => pledgeCredit(db, 'u', 'p', 25)).toThrow('Pledge unavailable')
+  expect(() => pledgeCard(db, 'u', 'test-card', 'p', 25)).toThrow('Pledge unavailable')
 })
 
-test('credits only settled cents once, isolates owners and prevents overspending across petitions', () => {
+test('only the card owner can pledge a positive whole number of cents once per petition', () => {
   using db = fixture()
-  expect(recordConfirmedDeposit(db, deposit)).toBe('credited')
-  expect(recordConfirmedDeposit(db, deposit)).toBe('duplicate')
-  expect(() => recordConfirmedDeposit(db, { ...deposit, ownerId: 'a' })).toThrow('Conflicting deposit')
-  expect(availableCents(db, 'a')).toBe(0n)
-  expect(availableCents(db, 'u')).toBe(1775n)
-  pledgeCredit(db, 'u', 'p', 1200)
-  expect(() => pledgeCredit(db, 'u', 'q', 576)).toThrow('Pledge unavailable')
-  pledgeCredit(db, 'u', 'q', 575)
-  expect(availableCents(db, 'u')).toBe(0n)
-})
-
-test('rejects invalid amounts without funding the account', () => {
-  using db = fixture()
-  expect(() => recordConfirmedDeposit(db, { ...deposit, quantity: '0.00' })).toThrow('Invalid deposit')
-  expect(() => recordConfirmedDeposit(db, { ...deposit, settledCents: 0.25 })).toThrow('Invalid USD cents')
-  expect(() => pledgeCredit(db, 'u', 'p', -1)).toThrow('Invalid USD cents')
-  expect(availableCents(db, 'u')).toBe(0n)
-})
-
-test('localized payment receipt preserves deposit valuation and settled dollars for its owner', () => {
-  using db = fixture()
-  recordConfirmedDeposit(db, deposit)
-  expect(() => depositReceipt(db, 'm', deposit.depositId, 'es')).toThrow('Deposit unavailable')
-  const receipt = depositReceipt(db, 'u', deposit.depositId, 'en')
-  expect(receipt.text).toContain('0.00020000 BTC')
-  expect(receipt.text).toContain('18.02')
-  expect(receipt.text).toContain('17.75')
-  expect(receipt.text).toContain('Example')
-  expect(receipt.text).toContain('processor:123')
-  const spanish = depositReceipt(db, 'u', deposit.depositId, 'es')
-  expect(spanish.subject).toBe('Recibo de depósito')
-  expect(spanish.text).toContain('17,75')
-})
-
-test('public totals reconcile without exposing donors or combining beneficiaries', () => {
-  using db = fixture()
-  recordConfirmedDeposit(db, deposit)
-  pledgeCredit(db, 'u', 'p', 1200)
-  expect(publicAccounting(db)).toEqual({
-    currency: 'USD', creditedCents: '1775', availableCents: '575', reservedCents: '1200',
-  })
-  expect(petitionAccounting(db, 'p')).toEqual({ currency: 'USD', charityId: 'parks', reservedCents: '1200' })
-  expect(petitionAccounting(db, 'q')).toEqual({ currency: 'USD', charityId: 'forests', reservedCents: '0' })
+  for (const cents of [0, -1, 0.25, Number.MAX_SAFE_INTEGER + 1]) {
+    expect(() => pledgeCard(db, 'u', 'test-card', 'p', cents)).toThrow('Invalid USD cents')
+  }
+  expect(() => pledgeCard(db, 'm', 'test-card', 'p', 500)).toThrow('Pledge unavailable')
+  pledgeCard(db, 'u', 'test-card', 'p', 1200)
+  expect(() => pledgeCard(db, 'u', 'test-card', 'p', 500)).toThrow('Pledge unavailable')
+  expect(publicAccounting(db)).toEqual({ currency: 'USD', pledgedCents: '1200' })
+  expect(petitionAccounting(db, 'p')).toEqual({ currency: 'USD', charityId: 'parks', pledgedCents: '1200' })
+  expect(petitionAccounting(db, 'q')).toEqual({ currency: 'USD', charityId: 'forests', pledgedCents: '0' })
   expect(petitionAccounting(db, 'missing')).toBeNull()
+  expect(db.query('SELECT * FROM collection_outbox').all()).toEqual([])
+})
+
+test('confirmation tells the supporter the card has not been charged', () => {
+  using db = fixture()
+  pledgeCard(db, 'u', 'test-card', 'p', 1775)
+  expect(() => pledgeConfirmation(db, 'm', 'p', 'en')).toThrow('Pledge unavailable')
+  const english = pledgeConfirmation(db, 'u', 'p', 'en')
+  expect(english.text).toContain('17.75')
+  expect(english.text).toContain('have not charged')
+  expect(english.text).toContain('plant trees')
+  expect(english.text).not.toContain('test-card')
+  const spanish = pledgeConfirmation(db, 'u', 'p', 'es')
+  expect(spanish.text).toContain('17,75')
+  expect(spanish.text).toContain('No hemos cobrado')
 })

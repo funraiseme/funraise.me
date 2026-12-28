@@ -34,20 +34,20 @@ CREATE TABLE IF NOT EXISTS collection_outbox (
   dispatched_at TEXT
 ) STRICT;
 
-CREATE TABLE IF NOT EXISTS deposits (
-  deposit_id TEXT PRIMARY KEY,
+CREATE TABLE IF NOT EXISTS saved_cards (
   owner_id TEXT NOT NULL REFERENCES users(id),
-  asset TEXT NOT NULL,
-  quantity TEXT NOT NULL,
-  usd_cents INTEGER NOT NULL CHECK (usd_cents > 0),
-  valuation_cents INTEGER NOT NULL CHECK (valuation_cents > 0),
-  valuation_source TEXT NOT NULL,
-  received_at TEXT NOT NULL
+  card_id TEXT NOT NULL,
+  PRIMARY KEY (owner_id, card_id)
 ) STRICT;
 
-CREATE TABLE IF NOT EXISTS credit_pledges (
-  owner_id TEXT NOT NULL REFERENCES users(id),
+CREATE TABLE IF NOT EXISTS card_pledges (
+  owner_id TEXT NOT NULL,
+  card_id TEXT NOT NULL,
   petition_id TEXT NOT NULL REFERENCES petitions(id),
   usd_cents INTEGER NOT NULL CHECK (usd_cents > 0),
-  PRIMARY KEY (owner_id, petition_id)
+  pledged_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (owner_id, petition_id),
+  FOREIGN KEY (owner_id, card_id) REFERENCES saved_cards(owner_id, card_id)
 ) STRICT;
+
+CREATE INDEX IF NOT EXISTS card_pledges_petition ON card_pledges(petition_id);

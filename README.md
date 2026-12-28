@@ -70,12 +70,15 @@ The Worker bundle from `bun run build:worker` routes requests under `/api/` to
 
 The API defaults to an empty in-memory SQLite database. Set `DATABASE_PATH` to retain
 local data. This store is for development and cannot coordinate multiple Fargate tasks.
-The preview does not connect to it. The API only exposes health and public credit totals.
+The preview does not connect to it. The API only exposes health and public pledge totals.
 
-- `GET /accounting` reports credited, available and reserved USD cents as decimal strings.
-- `GET /accounting/:id` reports reserved cents and the charity for one petition.
-- [Crypto deposits](CRYPTO.md) distinguish the estimated value on the receipt from the
-  settled credit that a supporter can reserve. The store has no withdrawal operation.
+- `GET /accounting` reports card pledges in USD cents as a decimal string.
+- `GET /accounting/:id` reports pledged cents and the charity for one petition.
+
+The store accepts only an existing card reference belonging to the supporter.
+Pledge totals represent promises. If the petition never succeeds, the card is never
+charged. The localized confirmation email explains this condition. Card references
+in tests are synthetic. The preview has no card processor connection.
 
 Only administrators can approve completion by default. An administrator may grant
 staff or moderators this permission in the store. Administrators alone can request
