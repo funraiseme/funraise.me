@@ -6,6 +6,7 @@ import { openPaymentWorker } from '../../workers/payments/workers.mts'
 import { requestCollection } from '../petitions/completion.mts'
 import { createPetition } from '../petitions/create.mts'
 import { paymentProvider } from './gateway.mts'
+import { decideGrant, requestGrant } from './grants.mts'
 
 function rejectOnFailure(
   worker: ReturnType<typeof openPaymentWorker>,
@@ -20,6 +21,7 @@ export function collectionFixture() {
   const charity = '019d0300-0000-7000-8000-000000000003'
   const other = '019d0300-0000-7000-8000-000000000004'
   const petition = '019d0300-0000-7000-8000-000000000005'
+  const reviewer = '019d0300-0000-7000-8000-000000000006'
   const priorSender = process.env.EMAIL_FROM
   const priorPreview = process.env.FUNRAISE_PREVIEW
 
@@ -30,7 +32,7 @@ export function collectionFixture() {
     await using tx = await beginTransaction()
     const verified = await tx(sql`/* seedPaymentFixture */
       WITH accounts AS (
-        INSERT INTO users (id, role) VALUES (${admin},'admin'), (${owner},'member')
+        INSERT INTO users (id, role) VALUES (${admin},'admin'), (${owner},'member'), (${reviewer},'admin')
       ), address AS (
         INSERT INTO user_emails (user_id, address, locale) VALUES (${owner}, 'payments@example.test', 'es')
       ), charities AS (
@@ -63,7 +65,7 @@ export function collectionFixture() {
       ), removed AS (
         DELETE FROM topics WHERE id IN (${charity}, ${other})
       )
-      DELETE FROM users WHERE id IN (${admin}, ${owner})
+      DELETE FROM users WHERE id IN (${admin}, ${owner}, ${reviewer})
     `)
   })
 
@@ -96,8 +98,17 @@ export function collectionFixture() {
     return result.rows[0].id
   }
 
+  async function approvedGrant(chargeId: string, cents: number) {
+    const id = await requestGrant(reviewer, chargeId, cents, 'bank-check-1')
+    if (!id) throw new Error('Grant request unavailable')
+    expect(await decideGrant(admin, chargeId, id, 'approve')).toBe(true)
+    return id
+  }
+
   return {
     admin,
+    reviewer,
+    approvedGrant,
     owner,
     charity,
     other,
@@ -111,6 +122,11 @@ export function collectionFixture() {
 }
 
 async function cleanPetition(target: string) {
+  await write(sql`/* cleanGrantRequests */
+    DELETE FROM grant_requests WHERE charge_id IN (
+      SELECT id FROM payment_charges WHERE petition_id = ${target}
+    )
+  `)
   await write(sql`/* cleanPaymentPetition */
     WITH charges AS (
       DELETE FROM payment_charges WHERE petition_id = ${target} RETURNING id

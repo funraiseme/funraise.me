@@ -94,7 +94,7 @@ changed paths for the local command inventory.
   check evaluates the installed production graph for the current OS and architecture.
 - Database changes require reviewing the schema catalog and SQL inventories. The
   feed materializes one bounded page before aggregating beneficiaries with a lateral
-  join. The lock inventory covers six locking clauses. Review alerts about unresolved
+  join. The lock inventory covers seven locking clauses. Review alerts about unresolved
   transaction helpers and procedural migration bodies manually.
 - Playwright uses the shared Chromium fixtures. Browser errors, missed routes,
   uncovered selectors and duplicate identifiers fail the run. Retries are disabled.
@@ -104,13 +104,17 @@ Vouchington-only services are outside this repository's current build.
 
 ## SQL advisory review
 
-The current scan leaves 30 advisories visible. The UUID predicate, OFFSET and
+The current scan leaves 34 advisories visible. The UUID predicate, OFFSET and
 SQL shape checks each flag the same six procedural migration blocks for enum creation and
 a deferred foreign key. These blocks contain no transformed UUID predicates or
 OFFSET clauses or banned query shapes. Runtime pagination queries still fail
-closed on unresolved SQL. Twelve more involve transaction helpers or locks across
+closed on unresolved SQL. Sixteen more involve transaction helpers or locks across
 tables. Petition writes share the parent post lock, and payment imports and refunds
-lock the charge before writing entries. Publishing passes the transaction to the
+lock the charge before writing entries. Grant requests, decisions and imports lock
+charges in ascending ID order before reading balances. A full update lock also
+serializes the refund review foreign key check. Take shared verification locks
+in charity ID order after charge locks to keep the beneficiary eligible through
+commit. Cancellation needs only the charge lock so a revoked grant can be closed. Publishing passes the transaction to the
 petition creator. Review these paths when changing transaction boundaries. Removing
 a parent lock can allow competing writes to different child rows.
 

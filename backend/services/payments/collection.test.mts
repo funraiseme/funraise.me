@@ -16,8 +16,18 @@ import { recordDeduction } from './import.mts'
 import { sendPaymentNotices } from './notifications.mts'
 
 import { collectionFixture } from './collection-fixture.mts'
-const { admin, owner, charity, other, petition, dispatch, findCharge, file, rejectOnFailure } =
-  collectionFixture()
+const {
+  admin,
+  approvedGrant,
+  owner,
+  charity,
+  other,
+  petition,
+  dispatch,
+  findCharge,
+  file,
+  rejectOnFailure,
+} = collectionFixture()
 test('GlideMQ charges the original card once per beneficiary only after admin dispatch', async () => {
   expect(await clientToken()).toBe('preview-only')
   await expect(attachCard(owner, 'invalid')).rejects.toThrow()
@@ -41,7 +51,13 @@ test('GlideMQ charges the original card once per beneficiary only after admin di
   expect(await sendPaymentNotices()).toBe(0)
   expect(send).not.toHaveBeenCalled()
   const fee = { chargeId: id, kind: 'fee', usdCents: 15, eventReference: 'test-fee' }
-  const payout = { chargeId: id, kind: 'payout', usdCents: 880, eventReference: 'test-payout' }
+  const payout = {
+    chargeId: id,
+    grantId: await approvedGrant(id, 880),
+    kind: 'payout',
+    usdCents: 880,
+    eventReference: 'test-payout',
+  }
   const refund = { chargeId: id, kind: 'refund', usdCents: 200, eventReference: 'test-refund' }
   const dispute = { chargeId: id, kind: 'dispute', usdCents: 100, eventReference: 'test-dispute' }
   await expect(recordDeduction(owner, file(fee))).rejects.toThrow()
@@ -49,7 +65,7 @@ test('GlideMQ charges the original card once per beneficiary only after admin di
   await expect(recordDeduction(admin, file({ ...fee, kind: 'settlement' }))).rejects.toThrow()
   await expect(recordDeduction(admin, file({ ...fee, token: 'secret' }))).rejects.toThrow()
   await expect(
-    recordDeduction(admin, file(fee, refund, dispute, { ...payout, usdCents: 886 })),
+    recordDeduction(admin, file(fee, refund, { ...dispute, usdCents: 106 }, payout)),
   ).rejects.toThrow()
   expect((await paymentAccounting(petition))?.charities[0].balanceCents).toBe('1200')
   const batch = file(fee, refund, dispute, payout)

@@ -1,3 +1,4 @@
+import { Grant } from './grant'
 import { calendar } from '../dates'
 import Link from 'next/link'
 import { paymentOperations } from '../../lib/api/server/admin'
@@ -15,10 +16,12 @@ const states: Record<string, [string, string]> = {
 
 export async function Operations({
   es,
+  userId,
   cursor,
   state,
 }: {
   es: boolean
+  userId: string
   cursor?: string
   state?: string
 }) {
@@ -110,6 +113,17 @@ export async function Operations({
                 · {row.attempts}
               </p>
             )
+          )}
+          {row.state === 'settled' && (
+            <Grant
+              key={row.grant?.id ?? 'request'}
+              es={es}
+              chargeId={row.id}
+              availableCents={row.availableCents}
+              grant={row.grant}
+              own={row.grant?.requestedBy === userId}
+              held={!row.verified || !!row.refundReview}
+            />
           )}
           <Link
             data-pw='payment-public'

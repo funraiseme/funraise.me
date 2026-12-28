@@ -35,7 +35,16 @@ export function reviews() {
   return serverApi.get<{ settings: Record<string, boolean> }>('/api/v1/review-settings')
 }
 
-type Charge = {
+export type Charge = {
+  availableCents: string
+  verified: boolean
+  grant: {
+    id: string
+    cents: string
+    verificationReference: string
+    requestedBy: string
+    approved: boolean
+  } | null
   id: string
   petitionId: string
   charity: string

@@ -10,7 +10,8 @@ import { collectionFixture } from '../backend/services/payments/collection-fixtu
 import { approveCompletion } from '../backend/services/petitions/completion.mts'
 import { pledgeCard } from '../backend/services/petitions/pledge.mts'
 
-const { admin, owner, charity, petition, dispatch, findCharge, file } = collectionFixture()
+const { admin, approvedGrant, owner, charity, petition, dispatch, findCharge, file } =
+  collectionFixture()
 
 async function importReport(operator: string, path: string, verified: boolean) {
   const child = Bun.spawn(
@@ -32,19 +33,29 @@ async function importReport(operator: string, path: string, verified: boolean) {
   return { code, stdout, stderr }
 }
 
-test('compiled importer requires admin verification and records simultaneous replays once', async () => {
+async function prepareReport(path: string) {
   const card = await attachCard(owner, 'fake-valid-nonce')
   await pledgeCard(owner, card, petition, charity, 2000)
   await approveCompletion(admin, petition, 'Verified')
   await dispatch(1)
   const chargeId = await findCharge()
-  using folder = mkdtempDisposableSync(join(tmpdir(), 'funraise-import-'))
-  const path = join(folder.path, 'report.json')
-  const payout = { chargeId, kind: 'payout', usdCents: 1700, eventReference: 'preview-payout' }
+  const payout = {
+    chargeId,
+    grantId: await approvedGrant(chargeId, 1700),
+    kind: 'payout',
+    usdCents: 1700,
+    eventReference: 'preview-payout',
+  }
   const refund = { chargeId, kind: 'refund', usdCents: 300, eventReference: 'preview-refund' }
   const report = file(payout, refund)
   writeFileSync(path, report)
-  const digest = createHash('sha256').update(report).digest('hex')
+  return { chargeId, payout, digest: createHash('sha256').update(report).digest('hex') }
+}
+
+test('compiled importer requires admin verification before recording a grant', async () => {
+  using folder = mkdtempDisposableSync(join(tmpdir(), 'funraise-import-'))
+  const path = join(folder.path, 'report.json')
+  const { chargeId } = await prepareReport(path)
 
   for (const denied of [
     await importReport(admin, path, false),
@@ -56,6 +67,12 @@ test('compiled importer requires admin verification and records simultaneous rep
     expect(denied.stderr).not.toContain(chargeId)
   }
   expect((await paymentAccounting(petition))?.charities[0].balanceCents).toBe('2000')
+})
+
+test('compiled importer records simultaneous replays once and retains late disputes', async () => {
+  using folder = mkdtempDisposableSync(join(tmpdir(), 'funraise-import-'))
+  const path = join(folder.path, 'report.json')
+  const { chargeId, payout, digest } = await prepareReport(path)
   const receipts = await Promise.all([
     importReport(admin, path, true),
     importReport(admin, path, true),

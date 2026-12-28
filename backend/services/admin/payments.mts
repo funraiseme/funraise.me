@@ -10,6 +10,15 @@ type Charge = {
   provider: string
   state: string
   held: boolean
+  availableCents: string
+  verified: boolean
+  grant: {
+    id: string
+    cents: string
+    verificationReference: string
+    requestedBy: string
+    approved: boolean
+  } | null
   refundReview: string | null
   refundedCents: string
   requestedAt: Date
@@ -25,6 +34,11 @@ export async function paymentOperations(state?: string, cursor?: string) {
   const { rows } = await write<Charge>(sql`/* paymentOperations */
     SELECT c.id, c.petition_id AS "petitionId", t.name AS charity, p.usd_minor_units::text AS cents,
       c.state = 'ready' AND eligible.charge_id IS NULL AS held,
+      COALESCE(b.available_minor_units, 0)::text AS "availableCents",
+      v.charity_id IS NOT NULL AND (g.id IS NULL OR g.charity_verified_at = v.verified_at) AS verified,
+      CASE WHEN g.id IS NOT NULL THEN jsonb_build_object(
+        'id', g.id, 'cents', g.usd_minor_units::text, 'verificationReference', g.verification_reference,
+        'requestedBy', g.requested_by_user_id, 'approved', g.approved_at IS NOT NULL) END AS grant,
       review.reason AS "refundReview",
       (SELECT COALESCE(SUM(e.usd_minor_units), 0)::text FROM payment_entries e
         WHERE e.charge_id = c.id AND e.kind = 'refund') AS "refundedCents",
@@ -36,6 +50,9 @@ export async function paymentOperations(state?: string, cursor?: string) {
     JOIN payment_methods m USING (owner_user_id, card_id)
     JOIN topics t ON t.id = c.charity_id
     JOIN collection_requests o ON o.petition_id = c.petition_id
+    LEFT JOIN verified_charities v ON v.charity_id = c.charity_id
+    LEFT JOIN view_grant_balances b ON b.charge_id = c.id
+    LEFT JOIN grant_requests g ON g.charge_id = c.id AND g.entry_id IS NULL AND g.cancelled_at IS NULL
     LEFT JOIN payment_refund_reviews review ON review.charge_id = c.id
     LEFT JOIN view_collectible_charges eligible ON eligible.charge_id = c.id
     LEFT JOIN payment_notification_deliveries n ON n.charge_id = c.id

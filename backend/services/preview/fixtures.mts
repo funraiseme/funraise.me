@@ -13,6 +13,7 @@ const coast = '019d1100-0000-7000-8000-000000000006'
 const discussion = '019d1100-0000-7000-8000-000000000007'
 const store = '019d1100-0000-7000-8000-000000000008'
 const ferry = '019d1100-0000-7000-8000-000000000009'
+const reviewer = '019d1100-0000-7000-8000-000000000011'
 const admin = '019d1100-0000-7000-8000-000000000010'
 
 export function previewPetitionId(id: string | undefined) {
@@ -32,7 +33,7 @@ export async function seedPreview() {
   await using tx = await beginTransaction()
   await tx(sql`/* seedPreviewAccountsAndCharities */
     WITH accounts AS (
-      INSERT INTO users (id, role) VALUES (${author}, 'member'), (${admin}, 'admin')
+      INSERT INTO users (id, role) VALUES (${author}, 'member'), (${admin}, 'admin'), (${reviewer}, 'admin')
       ON CONFLICT DO NOTHING
     )
     INSERT INTO topics (id, type, name) VALUES
@@ -55,11 +56,11 @@ export async function seedPreview() {
       ) AS recipient(petition_id, charity_id) ON recipient.petition_id = c.id
     `),
     tx(sql`/* seedDemoNames */
-    INSERT INTO user_profiles (user_id, name) VALUES (${admin}, 'Preview Admin'), (${author}, 'River')
+    INSERT INTO user_profiles (user_id, name) VALUES (${reviewer}, 'Grant Reviewer'), (${admin}, 'Preview Admin'), (${author}, 'River')
     ON CONFLICT DO NOTHING
     `),
     tx(sql`/* seedDemoAddress */
-    INSERT INTO user_emails (user_id, address, locale) VALUES (${admin}, 'admin@example.test', 'en')
+    INSERT INTO user_emails (user_id, address, locale) VALUES (${admin}, 'admin@example.test', 'en'), (${reviewer}, 'reviewer@example.test', 'en')
     ON CONFLICT DO NOTHING
     `),
     tx(sql`/* seedDemoTargets */

@@ -2044,6 +2044,436 @@
       "varcharOperators": {},
       "visibleVarcharComparison": false
     },
+    "grant_requests": {
+      "checkConstraints": {
+        "ck_grant_requests__amount": {
+          "definition": "CHECK ((usd_minor_units > 0))",
+          "validated": true
+        },
+        "ck_grant_requests__approval": {
+          "definition": "CHECK ((((approved_by_user_id IS NULL) = (approved_at IS NULL)) AND (approved_by_user_id <> requested_by_user_id)))",
+          "validated": true
+        },
+        "ck_grant_requests__cancellation": {
+          "definition": "CHECK (((cancelled_by_user_id IS NULL) = (cancelled_at IS NULL)))",
+          "validated": true
+        },
+        "ck_grant_requests__payment": {
+          "definition": "CHECK (((entry_id IS NULL) OR ((approved_at IS NOT NULL) AND (cancelled_at IS NULL))))",
+          "validated": true
+        },
+        "ck_grant_requests__reference": {
+          "definition": "CHECK ((verification_reference ~ '^[a-zA-Z0-9][a-zA-Z0-9:._-]{0,127}$'::text))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "approved_at": {
+          "collation": null,
+          "comment": "Time of approval.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 9
+        },
+        "approved_by_user_id": {
+          "collation": null,
+          "comment": "Independent administrator who reviewed the evidence.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 8
+        },
+        "cancelled_at": {
+          "collation": null,
+          "comment": "Time of cancellation, preserving prior approval history.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 11
+        },
+        "cancelled_by_user_id": {
+          "collation": null,
+          "comment": "Administrator cancelling an unpaid allocation.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 10
+        },
+        "charge_id": {
+          "collation": null,
+          "comment": "Settled donation identifying the petition and beneficiary.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "charity_verified_at": {
+          "collation": null,
+          "comment": "Verification in force at request time. Reverification requires a new request.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 5
+        },
+        "entry_id": {
+          "collation": null,
+          "comment": "Verified payout movement linked atomically at import.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 12
+        },
+        "id": {
+          "collation": null,
+          "comment": "UUIDv7 allocation identifier included in the verified payout report.",
+          "dataType": "uuid",
+          "defaultExpression": "uuidv7()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "requested_at": {
+          "collation": null,
+          "comment": "Time of proposal.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "now()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 7
+        },
+        "requested_by_user_id": {
+          "collation": null,
+          "comment": "Administrator proposing the allocation.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 6
+        },
+        "usd_minor_units": {
+          "collation": null,
+          "comment": "Exact approved allocation in USD cents.",
+          "dataType": "bigint",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        },
+        "verification_reference": {
+          "collation": null,
+          "comment": "Private reference to independent charity and bank verification. Never store bank details here.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 4
+        }
+      },
+      "comment": "Two-administrator authorization of a grant allocation against one settled charge. Only a linked ledger entry records a transfer.",
+      "foreignKeys": {
+        "fk_grant_requests__approved_by_user_id": {
+          "columns": [
+            "approved_by_user_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (approved_by_user_id) REFERENCES users(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        },
+        "fk_grant_requests__cancelled_by_user_id": {
+          "columns": [
+            "cancelled_by_user_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (cancelled_by_user_id) REFERENCES users(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        },
+        "fk_grant_requests__charge_id": {
+          "columns": [
+            "charge_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (charge_id) REFERENCES payment_charges(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "payment_charges",
+          "validated": true
+        },
+        "fk_grant_requests__entry_id": {
+          "columns": [
+            "entry_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (entry_id) REFERENCES payment_entries(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "payment_entries",
+          "validated": true
+        },
+        "fk_grant_requests__requested_by_user_id": {
+          "columns": [
+            "requested_by_user_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (requested_by_user_id) REFERENCES users(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "idx_grant_requests__approved_by_user_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_grant_requests__approved_by_user_id ON public.grant_requests USING btree (approved_by_user_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "approved_by_user_id",
+              "descending": false,
+              "expression": "approved_by_user_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_grant_requests__cancelled_by_user_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_grant_requests__cancelled_by_user_id ON public.grant_requests USING btree (cancelled_by_user_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "cancelled_by_user_id",
+              "descending": false,
+              "expression": "cancelled_by_user_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_grant_requests__charge_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_grant_requests__charge_id ON public.grant_requests USING btree (charge_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "charge_id",
+              "descending": false,
+              "expression": "charge_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_grant_requests__requested_by_user_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_grant_requests__requested_by_user_id ON public.grant_requests USING btree (requested_by_user_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "requested_by_user_id",
+              "descending": false,
+              "expression": "requested_by_user_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "pk_grant_requests": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_grant_requests ON public.grant_requests USING btree (id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        },
+        "uq_grant_requests__entry_id": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX uq_grant_requests__entry_id ON public.grant_requests USING btree (entry_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "entry_id",
+              "descending": false,
+              "expression": "entry_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        },
+        "uq_grant_requests__open": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE UNIQUE INDEX uq_grant_requests__open ON public.grant_requests USING btree (charge_id) WHERE ((cancelled_at IS NULL) AND (entry_id IS NULL))",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "charge_id",
+              "descending": false,
+              "expression": "charge_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": "((cancelled_at IS NULL) AND (entry_id IS NULL))",
+          "primary": false,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "id"
+        ],
+        "definition": "PRIMARY KEY (id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {
+        "uq_grant_requests__entry_id": {
+          "columns": [
+            "entry_id"
+          ],
+          "definition": "UNIQUE (entry_id)"
+        }
+      },
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
     "hidden_posts": {
       "checkConstraints": {},
       "columns": {
@@ -6844,6 +7274,23 @@
       },
       "comment": "Ready charges still eligible at dispatch and again when claimed by a worker.",
       "definition": " SELECT c.id AS charge_id\n   FROM payment_charges c\n     JOIN verified_charities v ON v.charity_id = c.charity_id\n  WHERE c.state = 'ready'::charge_states AND NOT (EXISTS ( SELECT 1\n           FROM hidden_posts h\n          WHERE h.post_id = c.petition_id));",
+      "indexes": {},
+      "materialized": false,
+      "visibleVarcharComparison": false
+    },
+    "view_grant_balances": {
+      "columns": {
+        "available_minor_units": {
+          "dataType": "numeric",
+          "ordinalPosition": 2
+        },
+        "charge_id": {
+          "dataType": "uuid",
+          "ordinalPosition": 1
+        }
+      },
+      "comment": "Net recorded funds per donation. Grant approvals do not move money.",
+      "definition": " SELECT charge_id,\n    sum(\n        CASE\n            WHEN kind = 'settlement'::ledger_kinds THEN usd_minor_units\n            ELSE - usd_minor_units\n        END) AS available_minor_units\n   FROM payment_entries\n  GROUP BY charge_id;",
       "indexes": {},
       "materialized": false,
       "visibleVarcharComparison": false

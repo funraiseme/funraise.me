@@ -1,0 +1,204 @@
+import { expect, test } from 'bun:test'
+import sql from 'sql-template-strings'
+import { write } from '../../data-stores/psql/index.mts'
+import { paymentOperations } from '../admin/payments.mts'
+import { approveCompletion } from '../petitions/completion.mts'
+import { pledgeCard } from '../petitions/pledge.mts'
+import { paymentAccounting } from './accounting.mts'
+import { attachCard } from './cards.mts'
+import { collectionFixture } from './collection-fixture.mts'
+import { decideGrant, requestGrant } from './grants.mts'
+import { recordDeduction } from './import.mts'
+
+const {
+  admin,
+  reviewer,
+  owner,
+  charity,
+  other,
+  petition,
+  dispatch,
+  findCharge,
+  approvedGrant,
+  file,
+} = collectionFixture()
+
+async function settledCharge() {
+  const card = await attachCard(owner, 'fake-valid-nonce')
+  await pledgeCard(owner, card, petition, charity, 1000)
+  await approveCompletion(admin, petition, 'Verified')
+  await dispatch(1)
+  return findCharge()
+}
+
+function payment(chargeId: string) {
+  return { chargeId, kind: 'payout', usdCents: 400, eventReference: 'grant-transfer' }
+}
+
+test('a grant requires two active administrators and stays out of the public ledger until paid', async () => {
+  const charge = await settledCharge()
+  const verification = 'verification-7'
+  expect(await requestGrant(owner, charge, 400, verification)).toBeNull()
+  expect(await requestGrant(admin, charge, 400, 'invalid reference')).toBeNull()
+  expect(await requestGrant(admin, charge, 0, verification)).toBeNull()
+  expect(await requestGrant(admin, charge, 1001, verification)).toBeNull()
+  const requests = await Promise.all([
+    requestGrant(admin, charge, 400, verification),
+    requestGrant(admin, charge, 400, verification),
+  ])
+  expect(requests.filter(Boolean)).toHaveLength(1)
+  const grantId = requests.find(Boolean)
+  if (!grantId) throw new Error('Expected one grant')
+  const report = file({ ...payment(charge), grantId })
+  expect(await decideGrant(owner, charge, grantId, 'approve')).toBe(false)
+  expect(await decideGrant(admin, charge, grantId, 'approve')).toBe(false)
+  expect(await decideGrant(reviewer, charge, petition, 'approve')).toBe(false)
+  await expect(recordDeduction(admin, report)).rejects.toThrow()
+  expect(await decideGrant(reviewer, charge, grantId, 'approve')).toBe(true)
+  expect(await decideGrant(reviewer, charge, grantId, 'approve')).toBe(false)
+  expect((await paymentOperations('settled')).items.find(item => item.id === charge)).toMatchObject(
+    {
+      availableCents: '1000',
+      verified: true,
+      grant: {
+        id: grantId,
+        cents: '400',
+        requestedBy: admin,
+        approved: true,
+        verificationReference: verification,
+      },
+    },
+  )
+  const publicTotals = await paymentAccounting(petition)
+  expect(publicTotals?.charities[0]).toMatchObject({ balanceCents: '1000', payoutsCents: '0' })
+  expect(JSON.stringify(publicTotals)).not.toContain(verification)
+  expect(await decideGrant(owner, charge, grantId, 'cancel')).toBe(false)
+  expect(await decideGrant(admin, charge, grantId, 'cancel')).toBe(true)
+  expect(await decideGrant(reviewer, charge, grantId, 'approve')).toBe(false)
+  const replacement = await approvedGrant(charge, 400)
+  await expect(recordDeduction(admin, report)).rejects.toThrow()
+  await expect(recordDeduction(admin, file(payment(charge)))).rejects.toThrow()
+  await expect(
+    recordDeduction(admin, file({ ...payment(charge), grantId: replacement, usdCents: 399 })),
+  ).rejects.toThrow()
+  expect(
+    await recordDeduction(admin, file({ ...payment(charge), grantId: replacement })),
+  ).toMatchObject({ inserted: 1 })
+  expect(await decideGrant(admin, charge, replacement, 'cancel')).toBe(false)
+  await expect(recordDeduction(admin, report)).rejects.toThrow()
+  expect((await paymentAccounting(petition))?.charities[0]).toMatchObject({
+    balanceCents: '600',
+    payoutsCents: '400',
+  })
+})
+
+test('one approval cannot pay two transfers even when the charge covers both', async () => {
+  const charge = await settledCharge()
+  const grantId = await approvedGrant(charge, 400)
+  const entry = { ...payment(charge), grantId }
+  await expect(
+    recordDeduction(admin, file(entry, { ...entry, eventReference: 'same-batch-payout' })),
+  ).rejects.toThrow()
+  const results = await Promise.allSettled([
+    recordDeduction(admin, file(entry)),
+    recordDeduction(admin, file({ ...entry, eventReference: 'another-transfer' })),
+  ])
+  expect(results.map(result => result.status).toSorted()).toEqual(['fulfilled', 'rejected'])
+  expect((await paymentAccounting(petition))?.charities[0]).toMatchObject({
+    balanceCents: '600',
+    payoutsCents: '400',
+  })
+  expect((await paymentOperations('settled')).items.find(item => item.id === charge)).toMatchObject(
+    { availableCents: '600', grant: null },
+  )
+})
+
+test('revoking a charity stops even a previously approved payout', async () => {
+  const charge = await settledCharge()
+  const grantId = await approvedGrant(charge, 400)
+  await write(
+    sql`/* revokeGrantBeneficiary */ DELETE FROM verified_charities WHERE charity_id = ${charity}`,
+  )
+  await expect(recordDeduction(admin, file({ ...payment(charge), grantId }))).rejects.toThrow()
+  await write(sql`/* renewGrantBeneficiary */
+    INSERT INTO verified_charities (charity_id,verified_by_id,verified_at)
+    VALUES (${charity},${admin},now() + interval '1 second')
+  `)
+  await expect(recordDeduction(admin, file({ ...payment(charge), grantId }))).rejects.toThrow()
+  expect(await decideGrant(admin, charge, grantId, 'cancel')).toBe(true)
+  expect((await paymentAccounting(petition))?.charities[0].balanceCents).toBe('1000')
+})
+
+test('unresolved refund evidence freezes a grant without spending funds', async () => {
+  const charge = await settledCharge()
+  const grantId = await approvedGrant(charge, 400)
+  await write(
+    sql`/* holdGrantCharge */ INSERT INTO payment_refund_reviews (charge_id, reason) VALUES (${charge},'ledger')`,
+  )
+  await expect(recordDeduction(admin, file({ ...payment(charge), grantId }))).rejects.toThrow()
+  expect(await decideGrant(admin, charge, grantId, 'cancel')).toBe(true)
+  expect(await requestGrant(admin, charge, 400, 'recheck')).toBeNull()
+  expect((await paymentAccounting(petition))?.charities[0].balanceCents).toBe('1000')
+})
+
+test('legacy payout references can replay but cannot authorize a new payout', async () => {
+  const charge = await settledCharge()
+  await write(sql`/* seedLegacyPayout */
+    INSERT INTO payment_entries (charge_id,kind,usd_minor_units,event_reference)
+    VALUES (${charge},'payout',400,'adjustment:grant-transfer')
+  `)
+  expect(await recordDeduction(admin, file(payment(charge)))).toMatchObject({
+    inserted: 0,
+    duplicates: 1,
+  })
+  const grantId = await approvedGrant(charge, 400)
+  const unapproved = { ...payment(charge), eventReference: 'legacy-copy' }
+  await expect(recordDeduction(admin, file(unapproved))).rejects.toThrow()
+  await expect(
+    recordDeduction(admin, file({ ...payment(charge), grantId }, unapproved)),
+  ).rejects.toThrow()
+  expect((await paymentAccounting(petition))?.charities[0]).toMatchObject({
+    balanceCents: '600',
+    payoutsCents: '400',
+  })
+})
+
+test('an approval cannot fund another charity on the same petition', async () => {
+  const card = await attachCard(owner, 'fake-valid-nonce')
+  await pledgeCard(owner, card, petition, charity, 500)
+  await pledgeCard(owner, card, petition, other, 500)
+  await approveCompletion(admin, petition, 'Verified')
+  await dispatch(2)
+  const charge = await findCharge()
+  const grantId = await approvedGrant(charge, 400)
+  const target = (await paymentOperations('settled')).items.find(
+    item => item.petitionId === petition && item.id !== charge,
+  )
+  if (!target) throw new Error('Expected a second settled donation')
+  await expect(recordDeduction(admin, file({ ...payment(target.id), grantId }))).rejects.toThrow()
+  expect((await paymentAccounting(petition))?.charities.map(row => row.balanceCents)).toEqual([
+    '500',
+    '500',
+  ])
+})
+
+test('a fee between request and approval reduces the available amount before review', async () => {
+  const chargeId = await settledCharge()
+  const id = await requestGrant(admin, chargeId, 1000, 'verified-3')
+  if (!id) throw new Error('Missing grant request')
+  const fee = { chargeId, kind: 'fee', usdCents: 25, eventReference: 'fee-3' }
+  await expect(recordDeduction(admin, file({ ...fee, grantId: id }))).rejects.toThrow(
+    'Invalid grant identifier',
+  )
+  expect(await recordDeduction(admin, file(fee))).toMatchObject({ inserted: 1 })
+  expect(await decideGrant(reviewer, chargeId, id, 'approve')).toBe(false)
+  expect(await decideGrant(reviewer, chargeId, id, 'cancel')).toBe(true)
+  const grantId = await approvedGrant(chargeId, 975)
+  const entry = { ...payment(chargeId), grantId, usdCents: 975 }
+  expect(await recordDeduction(admin, file(entry))).toMatchObject({ inserted: 1 })
+  expect((await paymentAccounting(petition))?.charities[0]).toMatchObject({
+    balanceCents: '0',
+    feesCents: '25',
+    payoutsCents: '975',
+  })
+})

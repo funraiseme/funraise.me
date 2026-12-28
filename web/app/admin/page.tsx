@@ -15,12 +15,14 @@ type Params = { lang?: string; tab?: string; cursor?: string; state?: string }
 async function Panel({
   tab,
   role,
+  userId,
   es,
   cursor,
   state,
 }: {
   tab: string
   role: string
+  userId: string
   es: boolean
   cursor?: string
   state?: string
@@ -29,6 +31,7 @@ async function Panel({
   if (admin && tab === 'payments')
     return (
       <Operations
+        userId={userId}
         es={es}
         cursor={cursor}
         state={state}
@@ -160,6 +163,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Pa
         tab={tab}
         cursor={cursor}
         role={user.role}
+        userId={user.id}
       />
     </section>
   )

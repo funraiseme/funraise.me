@@ -90,6 +90,44 @@ four retries after 1, 2, 4 and 8 minutes. A lost response, interrupted process, 
 failure or exhausted retry budget leaves the claim in place. Investigate SES delivery
 records before considering a manual resend. Never replay a charge to recover a message.
 
+## Review grant allocations
+
+Provision two distinct administrator accounts. In local preview use `admin@example.test`
+and `reviewer@example.test`. Keep the CLI and API on the same release. Retire any
+older copies of the import tool before processing grants.
+
+1. In **Staff → Payments → Settled**, confirm the charity and its bank destination
+   independently. Enter only the private verification record ID and the allocation
+   amount. One charge can have one unpaid, uncancelled request. Split larger grants
+   across settled charges and review each allocation separately.
+2. A different administrator checks the record, beneficiary, amount and available
+   funds before approving. Requests and approvals leave public balances unchanged.
+   A revocation, new verification, unresolved refund or insufficient balance blocks
+   payment recording. Cancel stale requests and start again after review.
+3. Confirm approval and current eligibility immediately before any external transfer.
+   Coordinate with the operator so a sent or pending transfer is never cancelled or
+   repeated. Neither the console nor the import tool initiates a transfer. If funds
+   moved but the import fails, investigate the discrepancy before taking further action.
+4. Match the completed transfer evidence against the approved allocation. Include
+   `grantId` from the console for each new `payout` and supply the exact charge and
+   approved amount. Keep the original transfer reference stable across retries.
+   A replay of a historical payout predating approvals retains its original format.
+   Other adjustment kinds must omit `grantId`.
+
+The following example records a verified $2.50 allocation using placeholder IDs.
+
+```json
+[
+  {
+    "chargeId": "019d0300-0000-7000-8000-000000000123",
+    "grantId": "019d0300-0000-7000-8000-000000000124",
+    "kind": "payout",
+    "usdCents": 250,
+    "eventReference": "transfer-432-allocation-1"
+  }
+]
+```
+
 ## Import verified sandbox adjustments
 
 Use this CLI from a trusted operator checkout connected to the sandbox database. It records

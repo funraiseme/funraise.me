@@ -10,7 +10,7 @@ import type { Post } from '../lib/api/server/social'
 import { href, words } from './words'
 import { copy } from './copy'
 import { Deadline } from './components/deadline'
-import { formatUSD } from './money'
+import { formatUSD, parseCents } from './money'
 
 type Props = {
   id: string
@@ -19,14 +19,6 @@ type Props = {
   preview: boolean
   guest: boolean
   needsCard: boolean
-}
-
-function parseCents(amount: FormDataEntryValue | null) {
-  if (typeof amount !== 'string') return null
-  const match = /^(\d+)(?:[.,](\d{1,2}))?$/u.exec(amount.trim())
-  if (!match) return null
-  const cents = Number(match[1] + (match[2] ?? '').padEnd(2, '0'))
-  return Number.isSafeInteger(cents) && cents > 0 ? cents : null
 }
 
 export function PledgeForm({ id, locale, petition, preview, guest, needsCard }: Props) {

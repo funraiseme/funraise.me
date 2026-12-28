@@ -1,3 +1,4 @@
+import { requestGrant, decideGrant } from '../../../services/payments/grants.mts'
 import { paymentOperations } from '../../../services/admin/payments.mts'
 import { petitionError } from '../../petition-error.mts'
 import type { Application } from '@jongleberry/api-server'
@@ -28,6 +29,32 @@ export function registerAdminRoutes(app: Application) {
       return ctx.throw(422, 'Unknown payment state')
     }
     return ctx.json(await paymentOperations(state, cursor(ctx)))
+  })
+  app.route('/api/v1/admin/payments/:id/grants').post(async ctx => {
+    const user = await requireStaff(ctx, true)
+    const chargeId = uuid(ctx, ctx.params.id)
+    const { usdCents, verificationReference } = await json(ctx)
+    const reference = text(ctx, verificationReference, 128)
+    if (
+      typeof usdCents !== 'number' ||
+      !Number.isSafeInteger(usdCents) ||
+      usdCents <= 0 ||
+      !/^[a-zA-Z0-9][a-zA-Z0-9:._-]{0,127}$/u.test(reference)
+    )
+      return ctx.throw(422, 'Invalid allocation')
+    const id = await requestGrant(user.id, chargeId, usdCents, reference)
+    if (!id) return ctx.throw(409, 'Grant unavailable')
+    return ctx.json({ id })
+  })
+  app.route('/api/v1/admin/payments/:id/grants/:grantId').post(async ctx => {
+    const user = await requireStaff(ctx, true)
+    const chargeId = uuid(ctx, ctx.params.id)
+    const grantId = uuid(ctx, ctx.params.grantId)
+    const { action } = await json(ctx)
+    if (action !== 'approve' && action !== 'cancel') return ctx.throw(422, 'Invalid decision')
+    if (!(await decideGrant(user.id, chargeId, grantId, action)))
+      return ctx.throw(409, 'Grant unchanged')
+    return ctx.json({ ok: true })
   })
   app.route('/api/v1/admin/accounts').get(async ctx => {
     await requireStaff(ctx, true)

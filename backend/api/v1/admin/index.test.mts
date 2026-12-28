@@ -169,3 +169,18 @@ test('only administrators can inspect payment processing and notification status
     expect(row).not.toHaveProperty('owner_user_id')
   }
 })
+
+test('grant writes require administrator access, exact amounts and a settled charge', async () => {
+  const path = `/payments/${petitionId}/grants`
+  const proposal = { usdCents: 400, verificationReference: 'check-123' }
+  await request(path, null, 401, proposal)
+  await request(path, member, 403, proposal)
+  await request(path, reviewer, 403, proposal)
+  await request(path, admin, 422, { ...proposal, usdCents: 1.5 })
+  await request(path, admin, 422, { ...proposal, verificationReference: 'invalid reference' })
+  await request(path, admin, 409, proposal)
+  const decision = `${path}/${charityId}`
+  await request(decision, reviewer, 403, { action: 'approve' })
+  await request(decision, admin, 422, { action: 'pay' })
+  await request(decision, admin, 409, { action: 'cancel' })
+})
