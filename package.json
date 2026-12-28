@@ -1,0 +1,50 @@
+{
+  "name": "funraise.me",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.5.0",
+  "engines": {
+    "bun": ">=1.5.0",
+    "node": ">=24"
+  },
+  "scripts": {
+    "build:web": "bun --bun next build web",
+    "start:web": "bun --bun next start web -H 127.0.0.1 -p 3100",
+    "build:api": "bun build api/main.mts --compile --aot --outfile dist/api",
+    "build:worker": "bun build cloudflare-worker/index.ts --target browser --outdir dist/worker",
+    "check": "bun run typecheck && no-mistakes check && no-mistakes playwright check && bun run lint && bun run ast-grep && bun run dependencies && bun run duplicates && bun run unused",
+    "typecheck": "bun --bun next typegen web && tsc && tsc -p web",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "ast-grep": "bun dev/check-rules.mts",
+    "dependencies": "depcruise --config .dependency-cruiser.cjs --output-type err api backend cloudflare-worker web/app dev playwright",
+    "duplicates": "jscpd api backend cloudflare-worker web/app dev playwright",
+    "unused": "knip --treat-config-hints-as-errors",
+    "coverage": "bun test ./backend ./cloudflare-worker --coverage",
+    "e2e": "playwright test",
+    "links": "lychee --offline --include-fragments *.md"
+  },
+  "devDependencies": {
+    "@ast-grep/cli": "^0.51.4",
+    "@types/node": "^24.19.5",
+    "eslint-plugin-no-mistakes": "^0.113.0",
+    "no-mistakes": "^0.113.0",
+    "oxlint": "^1.98.0",
+    "oxlint-tsgolint": "^7.1.2000",
+    "typescript": "^6.0.3",
+    "vouchington-tooling": "^8.0.0",
+    "yaml": "^2.9.1",
+    "dependency-cruiser": "^18",
+    "jscpd": "^5",
+    "knip": "^6",
+    "@playwright/test": "^1.66.1",
+    "@types/bun": "^1",
+    "@types/react": "^19",
+    "@types/react-dom": "^19"
+  },
+  "dependencies": {
+    "@jongleberry/api-server": "^3.1.0",
+    "next": "^16",
+    "react": "^19",
+    "react-dom": "^19"
+  }
+}

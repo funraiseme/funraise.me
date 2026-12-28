@@ -1,0 +1,18 @@
+web:
+  type: nextjs
+  root: web
+backend:
+  type: server
+  root: backend
+api:
+  type: server
+  root: api
+cloudflare-worker:
+  type: cloudflare-workers
+  root: cloudflare-worker
+playwright:
+  type: tests
+  root: playwright
+github-actions:
+  type: tests
+  root: .github

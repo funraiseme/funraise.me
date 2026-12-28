@@ -1,0 +1,14 @@
+reportUnusedDisableDirectives: report
+reportUnusedAllowEntries: report
+queues:
+  factories:
+    enqueueAndWaitPatterns: ['^enqueue\w*AndWait$']
+    forbidEnqueueAndWaitDeclarations: true
+reactTraits:
+  frontendRoot: web
+  assertNoFetch: true
+tests:
+  playwright:
+    configs: playwright.config.ts
+    frontendRoot: web/app
+    selectorRoots: [web]

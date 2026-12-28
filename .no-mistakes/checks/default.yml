@@ -1,0 +1,33 @@
+commands:
+  - name: typecheck
+    command: [bun, run, typecheck]
+    fileArgs: none
+    always: true
+  - name: lint
+    command: [bun, run, lint]
+    fileArgs: none
+    always: true
+  - name: ast-grep
+    command: [bun, run, ast-grep]
+    fileArgs: none
+    always: true
+  - name: dependencies
+    command: [bun, run, dependencies]
+    fileArgs: none
+    always: true
+  - name: duplicates
+    command: [bun, run, duplicates]
+    fileArgs: none
+    always: true
+  - name: unused
+    command: [bun, run, unused]
+    fileArgs: none
+    always: true
+  - name: coverage
+    command: [bun, run, coverage]
+    fileArgs: none
+    always: true
+  - name: links
+    command: [bun, run, links]
+    fileArgs: none
+    always: true

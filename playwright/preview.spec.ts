@@ -1,0 +1,30 @@
+import { expect, test } from '@playwright/test'
+
+test('read the fulfillment terms and switch languages while discussing petitions', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('console', message => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
+  await page.setViewportSize({ width: 390, height: 840 })
+  await page.goto('/')
+  await expect(page.getByRole('main')).toHaveCount(1)
+  await expect(page).toHaveTitle('Petitions · funraise.me')
+  await expect(page.getByTestId('petitions')).toHaveAttribute('aria-current', 'page')
+  await page.getByRole('article', { name: 'Evergreen Trails' }).getByTestId('proof-details').click()
+  await expect(page.getByText(/must hold a free repair day/)).toBeVisible()
+  await page.getByRole('link', { name: 'Discussions' }).click()
+  await expect(page).toHaveURL('/?view=discussions')
+  await expect(page.getByTestId('discussions')).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('heading', { name: /repair program/ })).toBeVisible()
+  await page.getByRole('link', { name: 'Español' }).click()
+  await expect(page).toHaveURL('/es?view=discussions')
+  await expect(page).toHaveTitle('Debates · funraise.me')
+  await expect(page.getByTestId('language')).toHaveAttribute('href', '/?view=discussions')
+  await page.getByRole('link', { name: 'Peticiones' }).click()
+  await expect(page).toHaveURL('/es')
+  await page.getByRole('article', { name: 'The Blue Bay Fund' }).getByTestId('proof-details').click()
+  await expect(page.getByText(/Cada ferry/)).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  expect(errors).toEqual([])
+})

@@ -1,0 +1,17 @@
+id: no-card-logging
+language: Tsx
+severity: error
+message: Keep payment tokens and card details out of logs.
+files: ['backend/**/*.mts', 'backend/**/*.ts', 'web/**/*.tsx', 'web/**/*.ts']
+rule:
+  pattern: console.$METHOD($$$ARGS)
+  has:
+    stopBy: end
+    regex: '^(paymentMethodToken|cardNumber|securityCode)$'
+examples:
+  - file: backend/charges.mts
+    code: console.error(pledge.paymentMethodToken)
+    isValid: false
+  - file: backend/charges.mts
+    code: console.error(pledge.id)
+    isValid: true

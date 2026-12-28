@@ -1,0 +1,25 @@
+import { expect, test } from 'bun:test'
+import worker, { forward } from './index.ts'
+
+const env = { WEB_ORIGIN: 'https://web.example', API_ORIGIN: 'https://api.example' }
+
+test('edge keeps API path and query on its fixed origin and blocks caching', async () => {
+  const request = new Request('https://site.example/api//external.example/path?q=a', {
+    headers: { 'x-forwarded-host': 'external.example' },
+  })
+  const result = await forward(request, env, upstream => {
+    expect(upstream.url).toBe('https://api.example//external.example/path?q=a')
+    expect(upstream.headers.has('x-forwarded-host')).toBe(false)
+    expect(upstream.redirect).toBe('manual')
+    return Promise.resolve(new Response('ok'))
+  })
+  expect(result.headers.get('cache-control')).toBe('private, no-store')
+  expect(await result.text()).toBe('ok')
+})
+
+test('edge preserves the web origin and refuses plaintext origins', async () => {
+  const request = new Request('https://site.example/es')
+  const send = (upstream: Request) => Promise.resolve(new Response(upstream.url))
+  expect(await (await forward(request, env, send)).text()).toBe('https://web.example/es')
+  expect((await worker.fetch(request, { ...env, WEB_ORIGIN: 'http://web.example' })).status).toBe(503)
+})

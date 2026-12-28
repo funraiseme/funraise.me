@@ -1,0 +1,17 @@
+{
+  "entry": [
+    "api/main.mts",
+    "cloudflare-worker/index.ts",
+    "dev/*.mts",
+    "backend/**/*.test.mts",
+    "web/app/**/{layout,page}.tsx",
+    "playwright/**/*.ts",
+    "cloudflare-worker/**/*.test.ts"
+  ],
+  "project": [
+    "{web/app,api,cloudflare-worker,backend,playwright,dev}/**/*.{ts,tsx,mts}"
+  ],
+  "ignoreBinaries": [
+    "lychee"
+  ]
+}

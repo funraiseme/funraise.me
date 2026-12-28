@@ -1,0 +1,6 @@
+[install]
+minimumReleaseAge = 604800
+
+[test]
+coverageThreshold = 0.9
+pathIgnorePatterns = ["**/playwright/**"]

@@ -1,0 +1,8 @@
+- rule: complexity
+  scope: repository
+  severity: error
+  include: ['**/*.{js,mts,jsx,ts,tsx}']
+  exclude: ['**/*.test.*', '**/*.spec.*']
+  options:
+    max: 30
+    fileMax: 48

@@ -1,0 +1,12 @@
+node_modules/
+.next/
+coverage/
+.env*
+!.env.example
+dist/
+test-results/
+playwright-report/
+*.tsbuildinfo
+web/next-env.d.ts
+*.sqlite*
+.wrangler/

@@ -1,0 +1,93 @@
+{
+  "plugins": [
+    "typescript",
+    "react",
+    "nextjs",
+    "jsx-a11y",
+    "promise",
+    "oxc",
+    "import"
+  ],
+  "jsPlugins": [
+    {
+      "name": "no-mistakes",
+      "specifier": "eslint-plugin-no-mistakes"
+    }
+  ],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "error"
+  },
+  "options": {
+    "reportUnusedDisableDirectives": "error"
+  },
+  "rules": {
+    "no-mistakes/await-array-methods": "error",
+    "no-mistakes/no-delete-property": "error",
+    "no-mistakes/no-import-only-test-files": "error",
+    "no-mistakes/nextjs-static-fetch-method": "error",
+    "no-mistakes/nextjs-static-fetch-url": "error",
+    "no-mistakes/no-placeholder-never-type-exports": "error",
+    "no-mistakes/playwright-defaults": "error",
+    "no-mistakes/playwright-literals": "error",
+    "no-mistakes/playwright-no-empty": "error",
+    "no-mistakes/playwright-unique": "error",
+    "no-mistakes/react-no-nullish-react-node": "error",
+    "no-mistakes/ts-no-const-aliases": "error",
+    "no-mistakes/ts-no-export-renaming": "error",
+    "no-mistakes/ts-no-function-aliases": "error",
+    "no-mistakes/nextjs-metadata-exports-location": "error",
+    "no-mistakes/nextjs-no-manual-script-tags": "error",
+    "no-mistakes/no-vitest-sequential": "error",
+    "no-mistakes/playwright-assertion-timeout-cap": "error",
+    "no-mistakes/playwright-consistent-attribute": [
+      "error",
+      {
+        "canonicalAttribute": "data-pw"
+      }
+    ],
+    "no-mistakes/playwright-naming-convention": "error",
+    "no-mistakes/playwright-prefer-get-by-test-id": "warn",
+    "no-mistakes/playwright-require-interactive-test-id": "warn",
+    "no-mistakes/playwright-selector-priority": "error",
+    "no-mistakes/react-no-iife-in-jsx": "error",
+    "no-mistakes/react-no-use-promise-resolve": "error",
+    "no-mistakes/test-no-error-message-matching": "error",
+    "no-mistakes/test-no-delayed-rejects": "error",
+    "no-mistakes/test-no-shared-state": "error",
+    "no-mistakes/vitest-mock-test-file-naming": "error"
+  },
+  "ignorePatterns": [
+    "**/.next/**",
+    "dist/**",
+    "web/next-env.d.ts",
+    "coverage/**"
+  ],
+  "overrides": [
+    {
+      "files": [
+        "web/**/*.tsx"
+      ],
+      "rules": {
+        "react/react-in-jsx-scope": "off",
+        "import/no-unassigned-import": [
+          "error",
+          {
+            "allow": [
+              "**/*.css"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "cloudflare-worker/**"
+      ],
+      "rules": {
+        "no-mistakes/nextjs-static-fetch-url": "off"
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "format": [
+    "typescript",
+    "tsx",
+    "javascript",
+    "sql",
+    "css"
+  ],
+  "minLines": 45,
+  "threshold": 0,
+  "exitCode": 1,
+  "failOnEmpty": true,
+  "formatsExts": {
+    "typescript": [
+      "mts",
+      "ts"
+    ],
+    "tsx": [
+      "tsx"
+    ]
+  }
+}
