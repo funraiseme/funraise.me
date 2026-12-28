@@ -52,8 +52,3 @@ export const copy = {
     proofCoast: 'Cada ferry debe contar con una estación de recarga de agua y dejar de vender botellas de agua desechables.',
   },
 }
-
-export type Route = { params: Promise<{ locale?: string[] }> }
-export function language({ locale }: Awaited<Route['params']>) {
-  return locale?.[0] === 'es' ? 'es' : 'en'
-}

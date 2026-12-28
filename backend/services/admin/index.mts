@@ -1,0 +1,56 @@
+import sql from 'sql-template-strings'
+import { psql } from '../../data-stores/psql/index.mts'
+import { page, pageSize } from '../social/pagination.mts'
+
+export async function staffPetitions(cursor: string | null | undefined) {
+  const { rows } = await psql.write<{ id: string; title: string; evidence: string | null; queued: boolean }>(sql`/* staffPetitions */
+    SELECT p.id, p.title, c.evidence, o.petition_id IS NOT NULL AS queued
+    FROM posts p LEFT JOIN completions c ON c.petition_id = p.id
+    LEFT JOIN collection_outbox o ON o.petition_id = p.id
+    WHERE p.type = 'petition' AND (${cursor ?? null}::uuid IS NULL OR p.id < ${cursor ?? null})
+      AND NOT EXISTS (SELECT 1 FROM hidden_posts h WHERE h.post_id = p.id)
+    ORDER BY p.id DESC LIMIT ${pageSize + 1}
+  `)
+  const { items, nextCursor } = page(rows)
+  return { petitions: items, nextCursor }
+}
+
+export async function completionSettings() {
+  const { rows } = await psql.write<{ permissions: Record<string, boolean> }>(sql`/* completionSettings */
+    SELECT jsonb_object_agg(role, is_enabled) AS permissions FROM completion_permissions
+  `)
+  return rows[0]
+}
+
+export async function staffAccounts(cursor: string | null | undefined) {
+  const { rows } = await psql.write<{ id: string; name: string; role: string; suspended: boolean }>(sql`/* staffAccounts */
+    SELECT u.id, p.name, u.role, s.user_id IS NOT NULL AS suspended
+    FROM users u JOIN user_profiles p ON p.user_id = u.id
+    LEFT JOIN user_suspensions s ON s.user_id = u.id
+    WHERE (${cursor ?? null}::uuid IS NULL OR u.id < ${cursor ?? null})
+    ORDER BY u.id DESC LIMIT ${pageSize + 1}
+  `)
+  const { items, nextCursor } = page(rows)
+  return { users: items, nextCursor }
+}
+
+export async function setRole(admin: string, id: string, role: 'member' | 'moderator' | 'staff') {
+  const { rowCount } = await psql.write(sql`/* setStaffRole */
+    UPDATE users SET role = ${role} WHERE id = ${id} AND role <> 'admin'
+      AND EXISTS (SELECT 1 FROM users WHERE id = ${admin} AND role = 'admin')
+  `)
+  return rowCount === 1
+}
+
+export async function suspend(admin: string, id: string, enabled: boolean) {
+  const result = enabled
+    ? await psql.write(sql`/* suspendUser */
+      INSERT INTO user_suspensions (user_id, administrator_id)
+      SELECT id, ${admin} FROM users WHERE id = ${id} AND role <> 'admin'
+        AND EXISTS (SELECT 1 FROM users WHERE id = ${admin} AND role = 'admin')
+      ON CONFLICT DO NOTHING`)
+    : await psql.write(sql`/* unsuspendUser */
+      DELETE FROM user_suspensions WHERE user_id = ${id}
+        AND EXISTS (SELECT 1 FROM users WHERE id = ${admin} AND role = 'admin')`)
+  return result.rowCount === 1
+}

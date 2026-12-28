@@ -1,0 +1,56 @@
+import { ApiError } from '@vouchington/api-client'
+import { notFound } from 'next/navigation'
+import { cache } from 'react'
+import { serverApi } from './instance'
+
+type Totals = { currency: 'USD'; pledgedCents: string }
+type Pledges = Totals & { charities: { charityId: string; charityName: string; pledgedCents: string }[] }
+type Payments = {
+  currency: 'USD'
+  charities: {
+    charityId: string
+    charityName: string
+    pendingCents: string
+    declinedCents: string
+    uncertainCents: string
+    settledCents: string
+    feesCents: string
+    refundsCents: string
+    disputesCents: string
+    payoutsCents: string
+    balanceCents: string
+  }[]
+}
+
+type Summary = Totals & Omit<Payments['charities'][number],
+  'charityId' | 'charityName' | 'pendingCents' | 'uncertainCents' | 'declinedCents'>
+type Index = {
+  accounting: Summary
+  petitions: { id: string; title: string | null; pledgedCents: string }[]
+  nextCursor: string | null
+}
+
+export const allPledges = cache(async function allPledges(cursor?: string) {
+  return serverApi.get<Index>('/api/v1/accounting', { searchParams: { cursor } })
+})
+
+export const petitionLedger = cache(async function petitionLedger(id: string) {
+  if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/iu.test(id)) notFound()
+  try {
+    const [pledges, payments] = await Promise.all([
+      serverApi.get<{ accounting: Pledges }>(`/api/v1/accounting/${id}`),
+      serverApi.get<{ accounting: Payments }>(`/api/v1/payments/accounting/${id}`),
+    ])
+    const amounts = new Map(pledges.accounting.charities.map(item => [item.charityId, item.pledgedCents]))
+    const charities = payments.accounting.charities.map(payment => {
+      const pledgedCents = amounts.get(payment.charityId)
+      if (pledgedCents === undefined) throw new Error('Missing pledge total')
+      return { payment, pledgedCents }
+    })
+    if (charities.length !== amounts.size) throw new Error('Missing payment totals')
+    return { pledgedCents: pledges.accounting.pledgedCents, charities }
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) notFound()
+    throw error
+  }
+})

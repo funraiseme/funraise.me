@@ -1,0 +1,33 @@
+- rule: nextjs-no-api-routes
+  projects: [web]
+  severity: error
+- rule: nextjs-no-caching
+  projects: [web]
+  severity: error
+- rule: playwright-coverage
+  projects: [web]
+  severity: error
+- rule: playwright-unique-test-ids
+  projects: [web]
+  severity: error
+- rule: playwright-unique-html-ids
+  projects: [web]
+  severity: error
+- rule: react-no-nested-buttons-and-links
+  scope: repository
+  include: ['web/**/*.tsx']
+- rule: no-placeholder-never-type-reexports
+  scope: repository
+  include: ['**/*.{ts,tsx,mts,cts}']
+- rule: nextjs-redirect-destinations
+  scope: repository
+  options:
+    configPath: web/next.config.ts
+    appRoot: web/app
+    includeRewrites: false
+    trackedRoutesOnly: true
+- rule: playwright-no-serial
+  scope: repository
+  options:
+    fixtures: [{module: '@playwright/test', export: test}]
+    allowlist: []

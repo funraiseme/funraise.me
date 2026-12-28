@@ -1,18 +1,22 @@
 'use client'
 
-import { ClientRequest } from '@vouchington/api-client'
-
-const clientApi = new ClientRequest()
+import { clientApi } from './instance'
 
 async function ensurePreviewSession() {
   await clientApi.post('/api/v1/preview-sessions', {})
 }
 
-export async function submitPledge(id: string, charityId: string, usdCents: number) {
-  if (navigator.locks) await navigator.locks.request('funraise-preview-session', ensurePreviewSession)
-  else await ensurePreviewSession()
+export async function submitPledge(id: string, charityId: string, usdCents: number, guest: boolean) {
+  if (guest) {
+    if (navigator.locks) await navigator.locks.request('funraise-preview-session', ensurePreviewSession)
+    else await ensurePreviewSession()
+  }
   return clientApi.post<{ pledge: { charityId: string; usdCents: number } }>(
     `/api/v1/petitions/${encodeURIComponent(id)}/pledges`,
     { charityId, usdCents },
   )
+}
+
+export async function revokePledge(id: string, charityId: string) {
+  await clientApi.post(`/api/v1/petitions/${encodeURIComponent(id)}/revoke`, { charityId })
 }

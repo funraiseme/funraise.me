@@ -1,0 +1,62 @@
+import type { Application } from '@jongleberry/api-server'
+import { cursor, json, requireStaff, text, uuid } from '../../response-helpers.mts'
+import { completionSettings, setRole, staffAccounts, staffPetitions, suspend } from '../../../services/admin/index.mts'
+import { CompletionConflict, approveCompletion, requestCollection, setCompletionPermission } from '../../../services/petitions/completion.mts'
+
+export function registerAdminRoutes(app: Application) {
+  app.route('/api/v1/admin/accounts').get(async ctx => {
+    await requireStaff(ctx, true)
+    return ctx.json(await staffAccounts(cursor(ctx)))
+  })
+  app.route('/api/v1/admin/accounts/:id').post(async ctx => {
+    const user = await requireStaff(ctx, true)
+    const id = uuid(ctx, ctx.params.id)
+    const { role, suspended } = await json(ctx)
+    if (typeof suspended === 'boolean') {
+      if (!await suspend(user.id, id, suspended)) return ctx.throw(409, 'Account unchanged')
+    } else if (role === 'member' || role === 'staff' || role === 'moderator') {
+      if (!await setRole(user.id, id, role)) return ctx.throw(409, 'Account unchanged')
+    } else return ctx.throw(422, 'Invalid account change')
+    return ctx.json({ ok: true })
+  })
+  app.route('/api/v1/admin/petitions').get(async ctx => {
+    await requireStaff(ctx)
+    return ctx.json(await staffPetitions(cursor(ctx)))
+  })
+  app.route('/api/v1/admin/permissions').get(async ctx => {
+    await requireStaff(ctx)
+    return ctx.json(await completionSettings())
+  }).post(async ctx => {
+    const user = await requireStaff(ctx, true)
+    const { role, enabled } = await json(ctx)
+    if ((role !== 'staff' && role !== 'moderator') || typeof enabled !== 'boolean') {
+      return ctx.throw(422, 'Invalid permission')
+    }
+    await setCompletionPermission(user.id, role, enabled)
+    return ctx.json({ ok: true })
+  })
+  app.route('/api/v1/admin/petitions/:id/completion').post(async ctx => {
+    const user = await requireStaff(ctx)
+    const id = uuid(ctx, ctx.params.id)
+    const evidence = text(ctx, (await json(ctx)).evidence, 4000)
+    if (!(await completionSettings()).permissions[user.role]) return ctx.throw(403, 'Forbidden')
+    try {
+      await approveCompletion(user.id, id, evidence)
+    } catch (error) {
+      if (error instanceof CompletionConflict) return ctx.throw(409, 'Completion unavailable')
+      throw error
+    }
+    return ctx.json({ ok: true })
+  })
+  app.route('/api/v1/admin/petitions/:id/collection').post(async ctx => {
+    const user = await requireStaff(ctx, true)
+    const id = uuid(ctx, ctx.params.id)
+    try {
+      await requestCollection(user.id, id)
+    } catch (error) {
+      if (error instanceof CompletionConflict) return ctx.throw(409, 'Collection unavailable')
+      throw error
+    }
+    return ctx.json({ ok: true })
+  })
+}

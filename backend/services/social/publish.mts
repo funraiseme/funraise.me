@@ -1,0 +1,56 @@
+import sql from 'sql-template-strings'
+import { psql } from '../../data-stores/psql/index.mts'
+import { createPetition } from '../petitions/create.mts'
+
+export type NewPost = { title: string; body: string; topicId: string } & (
+  | { type: 'petition'; charityIds: string[] }
+  | { type: 'review'; rating: number }
+  | { type: 'discussion' }
+)
+
+export async function publishPost(authorId: string, post: NewPost) {
+  await using tx = await psql.beginTransaction()
+  const id = Bun.randomUUIDv7()
+  if (post.type === 'petition') {
+    if (!post.charityIds.length || new Set(post.charityIds).size !== post.charityIds.length) return null
+    const eligible = await tx(sql`/* eligiblePetitionCharities */
+      SELECT charity_id FROM verified_charities WHERE charity_id = ANY(${post.charityIds}::uuid[])
+    `)
+    if (eligible.rowCount !== post.charityIds.length) return null
+    await createPetition(tx, { id, authorId, title: post.title, charityIds: post.charityIds })
+  } else {
+    await tx(sql`/* publishPost */
+      INSERT INTO posts (id, type, author_user_id, title)
+      VALUES (${id}, ${post.type}, ${authorId}, ${post.title})
+    `)
+  }
+  const details = await tx(sql`/* insertPostDetails */
+    INSERT INTO post_details (post_id, topic_id, body, rating)
+    SELECT ${id}, t.id, ${post.body}, ${post.type === 'review' ? post.rating : null}
+    FROM topics t JOIN topic_review_settings s ON s.type = t.type
+    WHERE t.id = ${post.topicId}
+      AND (${post.type !== 'review'} OR (
+        s.is_enabled AND (t.type <> 'person' OR EXISTS (
+          SELECT 1 FROM public_figures WHERE topic_id = t.id
+        ))
+      ))
+  `)
+  if (!details.rowCount) return null
+  await tx.commit()
+  return { id }
+}
+
+export async function replyToPost(authorId: string, postId: string, body: string) {
+  const { rows } = await psql.write<{ id: string }>(sql`/* replyToPost */
+    INSERT INTO post_replies (author_user_id, post_id, body)
+    SELECT ${authorId}, d.post_id, ${body}
+    FROM post_details d JOIN posts p ON p.id = d.post_id
+    JOIN topics t ON t.id = d.topic_id JOIN topic_review_settings s ON s.type = t.type
+    WHERE d.post_id = ${postId}
+      AND NOT EXISTS (SELECT 1 FROM hidden_posts WHERE post_id = d.post_id)
+      AND (p.type <> 'review' OR (s.is_enabled AND (t.type <> 'person'
+        OR EXISTS (SELECT 1 FROM public_figures WHERE topic_id = t.id))))
+    RETURNING id
+  `)
+  return rows[0] ?? null
+}

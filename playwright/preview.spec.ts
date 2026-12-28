@@ -35,7 +35,7 @@ test('pledges to different charities on the same petition stay separate across l
   await expect(repair.getByTestId('beneficiary')).toHaveCount(2)
   await repair.getByRole('radio', { name: /Repair Together/ }).check()
   await repair.getByTestId('pledge-amount').fill('17.53')
-  const submitted = page.waitForRequest('**/api/v1/petitions/repair/pledges')
+  const submitted = page.waitForRequest('**/api/v1/petitions/*/pledges')
   await repair.getByTestId('pledge-confirm').click()
   const request = await submitted
   expect(request.method()).toBe('POST')

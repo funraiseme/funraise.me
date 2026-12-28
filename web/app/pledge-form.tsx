@@ -1,16 +1,22 @@
 'use client'
 
 import { ApiError } from '@vouchington/api-client'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition, type SubmitEvent } from 'react'
 import { submitPledge } from '../lib/api/client/pledges'
-import type { Petition } from '../lib/api/server/petitions'
+import type { Post } from '../lib/api/server/social'
+import { href, words } from './words'
 import { copy } from './copy'
+import { formatUSD } from './money'
 
 type Props = {
   id: string
   locale: keyof typeof copy
-  petition: Petition
+  petition: Pick<Post, 'charities' | 'pledgedCents' | 'completed'>
+  preview: boolean
+  guest: boolean
+  needsCard: boolean
 }
 
 function parseCents(amount: FormDataEntryValue | null) {
@@ -21,14 +27,14 @@ function parseCents(amount: FormDataEntryValue | null) {
   return Number.isSafeInteger(cents) && cents > 0 ? cents : null
 }
 
-export function PledgeForm({ id, locale, petition }: Props) {
+export function PledgeForm({ id, locale, petition, preview, guest, needsCard }: Props) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [result, setResult] = useState<'saved' | 'failed' | 'unknown' | null>(null)
   const text = copy[locale]
-  const dollars = new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' })
-  const money = (cents: string) => dollars.formatToParts(BigInt(cents) / 100n)
-    .map(part => part.type === 'fraction' ? cents.slice(-2).padStart(2, '0') : part.value).join('')
+  const money = formatUSD(locale)
+  const labels = words[locale]
+  const closed = petition.completed || needsCard
   const available = petition.charities.filter(charity => charity.ownCents === null)
   function confirmPledge(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -36,13 +42,13 @@ export function PledgeForm({ id, locale, petition }: Props) {
     const data = new FormData(event.currentTarget)
     const charityId = data.get('charity')
     const usdCents = parseCents(data.get('amount'))
-    if (!usdCents || typeof charityId !== 'string' || !available.some(item => item.charityId === charityId)) {
+    if (!usdCents || typeof charityId !== 'string' || !available.some(item => item.id === charityId)) {
       setResult('failed')
       return
     }
     startTransition(async () => {
       try {
-        await submitPledge(id, charityId, usdCents)
+        await submitPledge(id, charityId, usdCents, guest)
         setResult('saved')
       } catch (error) {
         setResult(error instanceof ApiError && [409, 422].includes(error.status) ? 'failed' : 'unknown')
@@ -54,29 +60,34 @@ export function PledgeForm({ id, locale, petition }: Props) {
   return (
     <form onSubmit={confirmPledge}>
       <p><strong>{money(petition.pledgedCents)}</strong> {text.pledged}</p>
-      <fieldset disabled={pending} key={available.length}>
-        <legend>{text.choose}</legend>
+      <fieldset disabled={pending || closed} key={available.length}>
+        <legend>{closed ? labels.charity : text.choose}</legend>
         {petition.charities.map(charity => (
-          <label className="beneficiary" key={charity.charityId}>
-            <input type="radio" data-pw="beneficiary" name="charity" value={charity.charityId}
+          <label className="beneficiary" key={charity.id}>
+            <input type="radio" data-pw="beneficiary" name="charity" value={charity.id}
               disabled={charity.ownCents !== null} required
               defaultChecked={petition.charities.length === 1 && charity.ownCents === null} />
-            <b>{charity.charityName}</b>
+            <b>{charity.name}</b>
             <span>{money(charity.pledgedCents)}</span>
-            {charity.ownCents !== null && <small>{text.yourPledge} · {money(charity.ownCents)}</small>}
+            {charity.ownCents !== null && <small>{preview ? text.yourPledge : labels.own} · {money(charity.ownCents)}</small>}
           </label>
         ))}
-        {available.length > 0 && (
+        {!closed && available.length > 0 && (
           <>
             <label className="amount">{text.amount}
               <input data-pw="pledge-amount" name="amount" required inputMode="decimal" placeholder="25.00"
                 pattern="[0-9]+([.,][0-9]{1,2})?" />
             </label>
-            <button data-pw="pledge-confirm" type="submit">{pending ? text.sending : text.submit}</button>
-            <small>{text.previewOnly}</small>
+            <button data-pw="pledge-confirm" type="submit">{pending ? text.sending : preview ? text.submit : labels.confirm}</button>
+            <small>{preview ? text.previewOnly : labels.charge}</small>
+            {!guest && <small>{labels.cancelPolicy}</small>}
           </>
         )}
       </fieldset>
+      {petition.completed && <p className="eyebrow">{labels.complete}</p>}
+      {!petition.completed && needsCard && <Link className="button" data-pw="card-setup" href={href('/account', locale)}>
+        {guest ? labels.signedOut : labels.addCard}
+      </Link>}
       <output>{!pending && result === 'saved' && text.saved}</output>
       {!pending && result === 'failed' && <p role="alert">{text.failed}</p>}
       {!pending && result === 'unknown' && <p role="alert">{text.unknown}</p>}

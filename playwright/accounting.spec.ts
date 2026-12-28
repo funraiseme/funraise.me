@@ -31,3 +31,23 @@ test('API checks session, membership in petition and duplicates for each benefic
   const updated = await request.get(`${api}/petitions/repair`)
   expect((await updated.json()).petition.charities[0].ownCents).toBe('101')
 })
+
+test('the public ledger itemizes payments for each charity without donor identities', async ({ page }) => {
+  await page.goto('/accounting')
+  await expect(page.getByRole('heading', { name: 'Public accounting' })).toBeVisible()
+  await page.getByTestId('accounts-detail').filter({ hasText: 'Pine & Peak' }).click()
+  await expect(page).toHaveURL(/\/accounting\?id=[0-9a-f-]+$/)
+  const first = page.getByRole('article', { name: 'Evergreen Trails' })
+  await expect(first.getByRole('term')).toHaveText([
+    'Pledged', 'Pending', 'Declined', 'Awaiting reconciliation', 'Settled', 'Fees',
+    'Refunds', 'Disputes', 'Paid to charity', 'Remaining balance',
+  ])
+  await expect(page.getByRole('article', { name: 'Repair Together' }).getByRole('definition')).toHaveCount(10)
+  await expect(page.getByTestId('all-accounts')).toHaveAttribute('href', '/accounting')
+  await page.getByTestId('accounted-post').click()
+  await expect(page.getByRole('heading', { name: /Pine & Peak/ })).toBeVisible()
+  await page.getByTestId('post-ledger').click()
+  await page.getByTestId('language').click()
+  await expect(page.getByRole('heading', { name: 'Cuentas de la petición' })).toBeVisible()
+  await expect(first.getByText('Saldo restante')).toBeVisible()
+})

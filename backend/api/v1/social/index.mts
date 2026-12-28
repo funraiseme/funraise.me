@@ -1,0 +1,61 @@
+import type { Application } from '@jongleberry/api-server'
+import { optionalUser, optionalViewerId, requireUser } from '../../auth.mts'
+import { listPosts, postThread } from '../../../services/social/feed.mts'
+import { followedPledges, followUser, users } from '../../../services/social/follows.mts'
+import { publishPost, replyToPost } from '../../../services/social/publish.mts'
+import { cursor, json, text, uuid } from '../../response-helpers.mts'
+import { parsePost, pledgeCursor, postType } from './validation.mts'
+import { registerTopicRoutes } from './topics.mts'
+import { registerReportRoutes } from './reports.mts'
+
+export function registerSocialRoutes(app: Application) {
+  registerTopicRoutes(app)
+  registerReportRoutes(app)
+  app.route('/api/v1/posts').get(async ctx => {
+    const following = ctx.query.following === 'true'
+    const viewerId = following ? (await requireUser(ctx)).id : await optionalViewerId(ctx)
+    const type = postType(ctx, ctx.query.type)
+    return ctx.json(await listPosts(viewerId, {
+      type, following, cursor: cursor(ctx),
+      topicId: ctx.query.topicId === undefined ? undefined : uuid(ctx, ctx.query.topicId),
+    }))
+  }).post(async ctx => {
+    const user = await requireUser(ctx)
+    const input = parsePost(ctx, await json(ctx))
+    const result = await publishPost(user.id, input)
+    if (!result) return ctx.throw(422, 'Post unavailable')
+    ctx.setStatus(201)
+    return ctx.json(result)
+  })
+  app.route('/api/v1/posts/:id').get(async ctx => {
+    const viewerId = await optionalViewerId(ctx)
+    const result = await postThread(viewerId, uuid(ctx, ctx.params.id), cursor(ctx))
+    if (!result) return ctx.throw(404, 'Post not found')
+    return ctx.json(result)
+  })
+  app.route('/api/v1/posts/:id/replies').post(async ctx => {
+    const user = await requireUser(ctx)
+    const postId = uuid(ctx, ctx.params.id)
+    const body = await json(ctx)
+    const result = await replyToPost(user.id, postId, text(ctx, body.body, 2000))
+    if (!result) return ctx.throw(404, 'Post not found')
+    ctx.setStatus(201)
+    return ctx.json(result)
+  })
+  app.route('/api/v1/users').get(async ctx => {
+    const viewer = await optionalUser(ctx)
+    return ctx.json(await users(viewer?.id ?? null, cursor(ctx)))
+  })
+  app.route('/api/v1/users/:id/follow').post(async ctx => {
+    const user = await requireUser(ctx)
+    const { following } = await json(ctx)
+    if (typeof following !== 'boolean') return ctx.throw(422, 'Invalid follow setting')
+    const result = await followUser(user.id, uuid(ctx, ctx.params.id), following)
+    if (!result) return ctx.throw(422, 'Cannot follow this user')
+    return ctx.json(result)
+  })
+  app.route('/api/v1/following/pledges').get(async ctx => {
+    const viewer = await requireUser(ctx)
+    return ctx.json(await followedPledges(viewer.id, pledgeCursor(ctx)))
+  })
+}

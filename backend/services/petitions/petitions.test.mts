@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import sql from 'sql-template-strings'
 import { psql } from '../../data-stores/psql/index.mts'
-import { petitionAccounting, previewAccounting, publicAccounting } from './accounting.mts'
+import { ledgerIndex, petitionAccounting, previewAccounting, publicAccounting } from './accounting.mts'
 import { approveCompletion, requestCollection, setCompletionPermission } from './completion.mts'
 import { createPetition } from './create.mts'
 import { pledgeConfirmation } from './confirmation.mts'
@@ -31,6 +31,8 @@ beforeEach(async () => {
   await tx(sql`/* seedTopics */ INSERT INTO topics (id, type, name) VALUES
     (${parks}, 'charity', 'Parks'), (${forests}, 'charity', 'Forests'),
     (${extra}, 'charity', 'Other'), (${brand}, 'brand', 'Company')`)
+  await tx(sql`/* seedVerifiedCharities */ INSERT INTO verified_charities (charity_id, verified_by_id)
+    VALUES (${parks}, ${admin}), (${forests}, ${admin})`)
   await createPetition(tx, { id: petition, authorId: member, title: 'Plant trees', charityIds: [parks, forests] })
   await tx(sql`/* seedDiscussion */ INSERT INTO posts (id, type, author_user_id, title)
     VALUES (${discussion}, 'discussion', ${member}, 'A question')`)
@@ -43,6 +45,7 @@ afterEach(async () => {
   await tx(sql`/* cleanApprovals */ DELETE FROM completions WHERE petition_id = ${petition}`)
   await tx(sql`/* cleanPledges */ DELETE FROM card_pledges WHERE petition_id = ${petition}`)
   await tx(sql`/* cleanPosts */ DELETE FROM posts WHERE id IN (${petition}, ${discussion})`)
+  await tx(sql`/* cleanVerifiedCharities */ DELETE FROM verified_charities WHERE verified_by_id = ${admin}`)
   await tx(sql`/* cleanTopics */ DELETE FROM topics WHERE id IN (${parks}, ${forests}, ${extra}, ${brand})`)
   await tx(sql`/* cleanCards */ DELETE FROM saved_cards WHERE owner_id = ${member}`)
   await tx(sql`/* cleanPermissions */ UPDATE completion_permissions
@@ -63,6 +66,8 @@ test('beneficiaries are required, must be charity topics and only belong to peti
 
 test('pledges bind to one eligible beneficiary and public totals do not reveal owner amounts', async () => {
   const initial = await publicAccounting()
+  const index = await ledgerIndex(discussion)
+  expect(index.petitions[0].id).toBe(petition)
   await pledgeCard(member, card, petition, parks, 1200)
   expect(await petitionAccounting(petition)).toEqual({
     currency: 'USD', pledgedCents: '1200',

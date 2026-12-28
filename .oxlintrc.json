@@ -26,8 +26,6 @@
     "no-mistakes/await-array-methods": "error",
     "no-mistakes/no-delete-property": "error",
     "no-mistakes/no-import-only-test-files": "error",
-    "no-mistakes/nextjs-static-fetch-method": "error",
-    "no-mistakes/nextjs-static-fetch-url": "error",
     "no-mistakes/no-placeholder-never-type-exports": "error",
     "no-mistakes/playwright-defaults": "error",
     "no-mistakes/playwright-literals": "error",
@@ -83,10 +81,12 @@
     },
     {
       "files": [
-        "cloudflare-worker/**"
+        "web/**/*.ts",
+        "web/**/*.tsx"
       ],
       "rules": {
-        "no-mistakes/nextjs-static-fetch-url": "off"
+        "no-mistakes/nextjs-static-fetch-method": "error",
+        "no-mistakes/nextjs-static-fetch-url": "error"
       }
     }
   ]

@@ -10,7 +10,7 @@ The English and Spanish preview uses sample data. It does not collect real pledg
 ## Following and reviews
 
 Discussions and petitions are separate post feeds. People can also see pledges by accounts
-they follow. The visibility of pledge amounts remains undecided. Reviews belong on eligible
+they follow. The activity feed omits amounts. Reviews belong on eligible
 topics and stay out of both post feeds.
 
 People, brands and charities share the topic model. Charities can also receive funds.
@@ -26,9 +26,10 @@ the server need to apply the public figure rule.
 
 1. The supporter agrees to an amount, beneficiary and fulfillment condition. The payment
    processor stores the card and returns a token. Signing triggers no donation charge.
-2. Someone submits evidence that the target completed the action. Who can submit evidence
-   and how supporters can challenge it remain open questions.
-3. An administrator approves fulfillment and starts collection. A background worker charges
+2. Authorized staff record evidence when approving completion. If the action never happens,
+   no collection is scheduled. Members can cancel each pledge independently in their account
+   before approval. There is no automatic expiration.
+3. An administrator separately starts collection. A background worker charges
    each eligible pledge once. A timeout requires reconciliation with the processor before
    another attempt. A failed charge contributes nothing to collected funds.
 4. Anyone can trace funds by petition and charity. Show pledged amounts separately from
@@ -51,9 +52,9 @@ for delayed charges with the processor before accepting cards.
 
 ## Engineering
 
-The target architecture is web-only. Next.js serves the site, `@jongleberry/api-server`
+The application is web-only. Next.js serves the site, `@jongleberry/api-server`
 hosts the API, and GlideMQ runs background jobs. The deployment target is AWS Fargate.
-Use `@vouchington/image-resize` for image processing. Keep petition and donation policies
+The API uses `@vouchington/image-resize` for private S3 images. Keep petition and donation policies
 here and contribute reusable runtime components to Vouchington Platform.
 
 ### Local preview
@@ -69,11 +70,18 @@ export DATABASE_URL=postgres://localhost/voucha-tmp-funraise
 export VALKEY_URL=redis://127.0.0.1:6379
 bun run db:migrate
 bun run build:api
+bun run build:worker
+bun run build:edge
 bun run build:web
 bun run start:preview-api
 ```
 
-In another terminal, run `bun run start:web` and open port 3100 on localhost.
+In separate terminals with the same environment, run `FUNRAISE_PREVIEW=1 ./dist/worker-api`
+and `bun run start:web`. Open http://127.0.0.1:3100. Sign in with a unique address ending
+in `@example.test`. Enter the code shown locally and add a synthetic card. After pledging,
+sign out and sign in as `admin@example.test` to approve evidence and initiate collection.
+The worker simulates settlement. Check the public accounts for the beneficiary breakdown.
+
 The API runs separately on port 3200. The local Next.js rewrite and Cloudflare Worker
 forward the complete `/api/v1` path. Server rendering uses the shared ServerRequest
 client. Browser mutations use ClientRequest directly. Server actions are prohibited.
@@ -90,7 +98,8 @@ The deferred reference to the first charity ensures at least one beneficiary at 
 Every pledge references both the petition and charity. One supporter can pledge once per
 pair. Completion and pledge creation lock the same post to prevent late pledges.
 
-- `GET /api/v1/accounting` reports the global amount pledged in USD cents as a decimal string.
+- `GET /api/v1/accounting` reports global promises and ledger balances in USD cents as decimal strings.
+  The paginated index retains financial records for moderated petitions and omits their titles.
 - `GET /api/v1/accounting/:id` reports the petition total and each eligible charity’s subtotal,
   including charities without pledges. Public results omit supporter and card identifiers.
 
@@ -99,12 +108,35 @@ database whose name begins with `voucha-tmp-` and listens on loopback. Valkey ho
 the session for 24 hours. The pledges remain in PostgreSQL after the session expires.
 Use a dedicated preview database and Valkey instance. There is no live card processing.
 
-Only administrators can approve completion by default. An administrator may grant
-staff or moderators this permission in the store. Administrators alone can request
-collection. The transaction records an outbox entry. No worker charges cards.
-The preview API exposes no staff actions.
-Authentication, admin screens, email delivery, payment processing, payouts, GlideMQ
-dispatch and cloud deployment are outside this preview.
+### Staff and payments
+
+Only administrators can approve completion by default. In the staff console an administrator
+can grant that permission to staff or moderators, assign roles, suspend users, verify charities,
+classify public figures and configure reviews. Staff can dismiss reports or hide reported content.
+Only administrators can request collection. PostgreSQL records the request and GlideMQ delivers
+the jobs through Valkey. Each charge is claimed before contacting the processor. An ambiguous
+attempt remains blocked from automatic resubmission.
+
+`GET /api/v1/payments/accounting/:id` separates pending, declined, uncertain and settled
+amounts from deductions and balances for each charity. An unpaid pledge is never a settlement.
+Fees, refunds, disputes and payouts require verified event records. There is no automated
+charity disbursement or live gateway. Do not use these totals as evidence of real transfers.
+
+### Sandbox infrastructure
+
+See [Fargate infrastructure](infra/README.md) for prerequisites. Outside preview, configure
+`WEB_ORIGIN` on the API and `API_ORIGIN` when building and running Next.js. The Cloudflare
+Worker uses HTTPS upstreams named `WEB_ORIGIN` and `API_ORIGIN` for routing. Keep those
+upstreams separate from the public Worker hostname. Use a verified SES `EMAIL_FROM`,
+`FUNRAISE_IMAGE_BUCKET` and AWS task roles. Sign-in sends a one-time email code.
+The first administrator must be provisioned by an operator after account verification.
+No preview administrator is created outside the disposable environment.
+
+The API and worker use Braintree sandbox credentials from `BRAINTREE_MERCHANT_ID`,
+`BRAINTREE_PUBLIC_KEY` and `BRAINTREE_PRIVATE_KEY`. Hosted Fields collects test card details
+directly in the browser. Never commit credentials or pass secret keys to the web build.
+Confirm processor approval, funds flow, settlement reporting, refunds and grant operations
+before enabling real donations. Crypto is outside the current scope.
 
 ### Verification
 
@@ -113,5 +145,5 @@ dependency-cruiser, jscpd and Knip. Run `bun run coverage` for the backend and W
 and `bun run links` for local Markdown links. CI uses Vouchington's Lychee workflow
 for both internal links and external link warnings.
 
-Build the API and web preview. Stop both servers before testing, then run `bunx --no-install playwright install chromium`
-and `bun run e2e`. Playwright starts both servers. Leave ports 3100 and 3200 available.
+Build the API, worker and web preview. Stop all three processes before testing, then run `bunx --no-install playwright install chromium`
+and `bun run e2e`. Playwright starts all three processes. Leave ports 3100 and 3200 available.

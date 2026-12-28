@@ -1,0 +1,51 @@
+import Link from 'next/link'
+import { CancelPledge } from './cancel-pledge'
+import { pledgeHistory } from '../lib/api/server/history'
+import { formatUSD } from '../app/money'
+import { href, words } from '../app/words'
+
+const states = {
+  en: {
+    pledged: 'Pledged', approved: 'Completion confirmed', ready: 'Queued for collection',
+    submitted: 'Payment submitted', uncertain: 'Awaiting reconciliation', declined: 'Declined', settled: 'Settled',
+  },
+  es: {
+    pledged: 'Compromiso registrado', approved: 'Cumplimiento confirmado', ready: 'Pendiente de cobro',
+    submitted: 'Pago enviado', uncertain: 'Por conciliar', declined: 'Rechazado', settled: 'Liquidado',
+  },
+}
+
+export async function MyPledges({ es, cursor }: { es: boolean; cursor?: string }) {
+  const locale = es ? 'es' : 'en'
+  const { pledges, nextCursor, hasNextPage } = await pledgeHistory(cursor)
+  const money = formatUSD(locale)
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' })
+  return (
+    <section className="stack" aria-label={es ? 'Mis compromisos' : 'My pledges'}>
+      <h2>{es ? 'Mis compromisos' : 'My pledges'}</h2>
+      <p className="muted">{words[locale].cancelPolicy}</p>
+      {pledges.length === 0 && !hasNextPage && <p className="muted">{words[locale].empty}</p>}
+      {pledges.map(item => (
+        <article className="panel" key={`${item.petitionId}:${item.charityId}`}>
+          <div className="row between">
+            <b>{item.charityName}</b>
+            <strong>{money(item.pledgedCents)}</strong>
+          </div>
+          <p>
+            {item.title ? <Link data-pw="my-petition" href={href(`/posts/${item.petitionId}`, locale)}>{item.title}</Link>
+              : (es ? 'Petición oculta' : 'Hidden petition')}
+          </p>
+          <div className="row between muted">
+            <time dateTime={item.pledgedAt}>{date.format(new Date(item.pledgedAt))}</time>
+            <span>{states[locale][item.status]}</span>
+            <Link data-pw="my-accounting" href={href('/accounting', locale, { id: item.petitionId })}>{words[locale].ledger} →</Link>
+          </div>
+          {item.status === 'pledged' && <CancelPledge es={es} petitionId={item.petitionId} charityId={item.charityId}
+            name={item.charityName} amount={money(item.pledgedCents)} />}
+        </article>
+      ))}
+      {hasNextPage && nextCursor && <Link className="button quiet" data-pw="more-pledges"
+        href={href('/account', locale, { cursor: nextCursor })}>{words[locale].next} →</Link>}
+    </section>
+  )
+}

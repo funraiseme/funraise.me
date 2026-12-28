@@ -9,7 +9,7 @@
     "cloudflare-worker/**/*.test.ts"
   ],
   "project": [
-    "{web/app,web/lib,cloudflare-worker,backend,playwright,dev}/**/*.{ts,tsx,mts}"
+    "{web/app,web/components,web/lib,cloudflare-worker,backend,playwright,dev}/**/*.{ts,tsx,mts}"
   ],
   "ignoreBinaries": [
     "lychee"

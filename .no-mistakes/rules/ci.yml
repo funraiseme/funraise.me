@@ -1,0 +1,31 @@
+- rule: github-actions-pinned-hash
+  scope: repository
+  severity: error
+- rule: github-actions-consistent-action-pins
+  scope: repository
+  severity: error
+- rule: github-actions-composite-step-schema
+  scope: repository
+  severity: error
+- rule: github-actions-local-action-checkout
+  scope: repository
+  severity: error
+- rule: github-actions-download-integrity
+  scope: repository
+  severity: error
+- rule: github-actions-no-required-pr-path-filters
+  options: { workflows: [.github/workflows/ci.yml] }
+  scope: repository
+  severity: error
+- rule: no-sparse-checkout
+  scope: repository
+  severity: error
+- rule: github-actions-script-expressions
+  scope: repository
+  severity: error
+- rule: github-actions-step-timeouts
+  scope: repository
+  options: { maxMinutes: 30 }
+- rule: github-actions-job-timeouts
+  scope: repository
+  options: { maxMinutes: 10, rejectStepExceedingJob: true, rejectJobAtOrAboveStepSum: true }

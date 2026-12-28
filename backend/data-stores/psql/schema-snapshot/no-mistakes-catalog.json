@@ -2,6 +2,30 @@
   "coverage": "complete",
   "currentDatabase": "funraise",
   "enums": {
+    "charge_states": {
+      "values": [
+        "ready",
+        "uncertain",
+        "submitted",
+        "settled",
+        "declined"
+      ]
+    },
+    "ledger_kinds": {
+      "values": [
+        "settlement",
+        "fee",
+        "refund",
+        "dispute",
+        "payout"
+      ]
+    },
+    "payment_providers": {
+      "values": [
+        "preview",
+        "braintree_sandbox"
+      ]
+    },
     "post_types": {
       "values": [
         "discussion",
@@ -148,6 +172,108 @@
       "hasDescendants": false,
       "implicitVarcharToIntegerCast": false,
       "indexes": {
+        "idx_card_pledges__followed_feed": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_card_pledges__followed_feed ON public.card_pledges USING btree (pledged_at, owner_id, petition_id, charity_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "pledged_at",
+              "descending": false,
+              "expression": "pledged_at",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.timestamptz_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "owner_id",
+              "descending": false,
+              "expression": "owner_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "petition_id",
+              "descending": false,
+              "expression": "petition_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "charity_id",
+              "descending": false,
+              "expression": "charity_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_card_pledges__owner_history": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_card_pledges__owner_history ON public.card_pledges USING btree (owner_id, pledged_at, petition_id, charity_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "owner_id",
+              "descending": false,
+              "expression": "owner_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "pledged_at",
+              "descending": false,
+              "expression": "pledged_at",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.timestamptz_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "petition_id",
+              "descending": false,
+              "expression": "petition_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "charity_id",
+              "descending": false,
+              "expression": "charity_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
         "idx_card_pledges__owner_id_card_id": {
           "accessMethod": "btree",
           "constraintBacked": false,
@@ -362,6 +488,39 @@
       "hasDescendants": false,
       "implicitVarcharToIntegerCast": false,
       "indexes": {
+        "idx_collection_outbox__pending": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_collection_outbox__pending ON public.collection_outbox USING btree (requested_at, petition_id) WHERE (dispatched_at IS NULL)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "requested_at",
+              "descending": false,
+              "expression": "requested_at",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.timestamptz_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "petition_id",
+              "descending": false,
+              "expression": "petition_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": "(dispatched_at IS NULL)",
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
         "idx_collection_outbox__requested_by_id": {
           "accessMethod": "btree",
           "constraintBacked": false,
@@ -742,6 +901,597 @@
       "varcharOperators": {},
       "visibleVarcharComparison": false
     },
+    "content_reports": {
+      "checkConstraints": {
+        "ck_content_reports__reason": {
+          "definition": "CHECK (((btrim(reason) <> ''::text) AND (char_length(reason) <= 500)))",
+          "validated": true
+        },
+        "ck_content_reports__resolution": {
+          "definition": "CHECK ((resolution = ANY (ARRAY['hide'::text, 'dismiss'::text])))",
+          "validated": true
+        },
+        "ck_content_reports__resolved": {
+          "definition": "CHECK ((num_nonnulls(resolved_by_id, resolved_at, resolution) = ANY (ARRAY[0, 3])))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "created_at": {
+          "collation": null,
+          "comment": "Time the report entered the staff queue.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "now()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 6
+        },
+        "id": {
+          "collation": null,
+          "comment": "UUIDv7 identifying a report in the staff queue.",
+          "dataType": "uuid",
+          "defaultExpression": "uuidv7()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "post_id": {
+          "collation": null,
+          "comment": "Reported post or parent of the reported reply.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "reason": {
+          "collation": null,
+          "comment": "Private explanation from the reporting member.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 5
+        },
+        "reply_id": {
+          "collation": null,
+          "comment": "Reported reply, null for a report about the post itself.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 3
+        },
+        "reporter_id": {
+          "collation": null,
+          "comment": "Member who requested staff review.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 4
+        },
+        "resolution": {
+          "collation": null,
+          "comment": "Decision to hide the content or dismiss the report, null while pending.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 9
+        },
+        "resolved_at": {
+          "collation": null,
+          "comment": "Time of the staff decision, null while pending.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 8
+        },
+        "resolved_by_id": {
+          "collation": null,
+          "comment": "Staff member who decided the outcome.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 7
+        }
+      },
+      "comment": "A member report and its staff decision, for a post or one reply belonging to it.",
+      "foreignKeys": {
+        "fk_content_reports__post_id": {
+          "columns": [
+            "post_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (post_id) REFERENCES post_details(post_id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "post_id"
+          ],
+          "referencedTable": "post_details",
+          "validated": true
+        },
+        "fk_content_reports__reply": {
+          "columns": [
+            "post_id",
+            "reply_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (post_id, reply_id) REFERENCES post_replies(post_id, id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "post_id",
+            "id"
+          ],
+          "referencedTable": "post_replies",
+          "validated": true
+        },
+        "fk_content_reports__reporter_id": {
+          "columns": [
+            "reporter_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (reporter_id) REFERENCES users(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        },
+        "fk_content_reports__resolved_by_id": {
+          "columns": [
+            "resolved_by_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (resolved_by_id) REFERENCES users(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "idx_content_reports__pending": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_content_reports__pending ON public.content_reports USING btree (id) WHERE (resolution IS NULL)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": "(resolution IS NULL)",
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_content_reports__post_id_reply_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_content_reports__post_id_reply_id ON public.content_reports USING btree (post_id, reply_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "post_id",
+              "descending": false,
+              "expression": "post_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "reply_id",
+              "descending": false,
+              "expression": "reply_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_content_reports__reporter_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_content_reports__reporter_id ON public.content_reports USING btree (reporter_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "reporter_id",
+              "descending": false,
+              "expression": "reporter_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_content_reports__resolved_by_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_content_reports__resolved_by_id ON public.content_reports USING btree (resolved_by_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "resolved_by_id",
+              "descending": false,
+              "expression": "resolved_by_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "pk_content_reports": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_content_reports ON public.content_reports USING btree (id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "id"
+        ],
+        "definition": "PRIMARY KEY (id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "hidden_posts": {
+      "checkConstraints": {},
+      "columns": {
+        "post_id": {
+          "collation": null,
+          "comment": "Post withheld from public display.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "report_id": {
+          "collation": null,
+          "comment": "Staff decision that resulted in hiding the post.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        }
+      },
+      "comment": "Moderated posts excluded from public feeds and new pledges.",
+      "foreignKeys": {
+        "fk_hidden_posts__post_id": {
+          "columns": [
+            "post_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "posts",
+          "validated": true
+        },
+        "fk_hidden_posts__report_id": {
+          "columns": [
+            "report_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (report_id) REFERENCES content_reports(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "content_reports",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "idx_hidden_posts__report_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_hidden_posts__report_id ON public.hidden_posts USING btree (report_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "report_id",
+              "descending": false,
+              "expression": "report_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "pk_hidden_posts": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_hidden_posts ON public.hidden_posts USING btree (post_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "post_id",
+              "descending": false,
+              "expression": "post_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "post_id"
+        ],
+        "definition": "PRIMARY KEY (post_id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "hidden_replies": {
+      "checkConstraints": {},
+      "columns": {
+        "reply_id": {
+          "collation": null,
+          "comment": "Reply withheld from public display.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "report_id": {
+          "collation": null,
+          "comment": "Staff decision that resulted in hiding the reply.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        }
+      },
+      "comment": "Moderated replies excluded from post conversations.",
+      "foreignKeys": {
+        "fk_hidden_replies__reply_id": {
+          "columns": [
+            "reply_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (reply_id) REFERENCES post_replies(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "post_replies",
+          "validated": true
+        },
+        "fk_hidden_replies__report_id": {
+          "columns": [
+            "report_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (report_id) REFERENCES content_reports(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "content_reports",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "idx_hidden_replies__report_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_hidden_replies__report_id ON public.hidden_replies USING btree (report_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "report_id",
+              "descending": false,
+              "expression": "report_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "pk_hidden_replies": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_hidden_replies ON public.hidden_replies USING btree (reply_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "reply_id",
+              "descending": false,
+              "expression": "reply_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "reply_id"
+        ],
+        "definition": "PRIMARY KEY (reply_id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
     "migrations": {
       "checkConstraints": {
         "migrations_id_check": {
@@ -828,6 +1578,866 @@
           "id"
         ],
         "definition": "PRIMARY KEY (id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "payment_charges": {
+      "checkConstraints": {
+        "ck_payment_charges__reference": {
+          "definition": "CHECK (((state <> ALL (ARRAY['submitted'::charge_states, 'settled'::charge_states])) OR (provider_reference IS NOT NULL)))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "charity_id": {
+          "collation": null,
+          "comment": "Beneficiary chosen on the original pledge.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 4
+        },
+        "claimed_at": {
+          "collation": null,
+          "comment": "Time the charge stopped being eligible for automatic retry.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 8
+        },
+        "enqueued_at": {
+          "collation": null,
+          "comment": "Time the queue accepted the job. Stale ready jobs may be dispatched again.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 7
+        },
+        "id": {
+          "collation": null,
+          "comment": "UUIDv7 sent as the gateway order identifier.",
+          "dataType": "uuid",
+          "defaultExpression": "uuidv7()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "owner_id": {
+          "collation": null,
+          "comment": "Supporter on the authorized pledge.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "petition_id": {
+          "collation": null,
+          "comment": "Petition with an administrator collection request.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        },
+        "provider_reference": {
+          "collation": null,
+          "comment": "Unique external transaction reference used during settlement.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 6
+        },
+        "state": {
+          "collation": null,
+          "comment": "A worker commits uncertain before calling the gateway. Only ready charges can be claimed.",
+          "dataType": "charge_states",
+          "defaultExpression": "'ready'::charge_states",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 5
+        }
+      },
+      "comment": "One durable gateway attempt per authorized pledge. Operators reconcile ambiguous outcomes using the order identifier.",
+      "foreignKeys": {
+        "fk_payment_charges__owner_id_petition_id_charity_id": {
+          "columns": [
+            "owner_id",
+            "petition_id",
+            "charity_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (owner_id, petition_id, charity_id) REFERENCES card_pledges(owner_id, petition_id, charity_id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "owner_id",
+            "petition_id",
+            "charity_id"
+          ],
+          "referencedTable": "card_pledges",
+          "validated": true
+        },
+        "fk_payment_charges__petition_id": {
+          "columns": [
+            "petition_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (petition_id) REFERENCES collection_outbox(petition_id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "petition_id"
+          ],
+          "referencedTable": "collection_outbox",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "idx_payment_charges__petition_id_charity_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_payment_charges__petition_id_charity_id ON public.payment_charges USING btree (petition_id, charity_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "petition_id",
+              "descending": false,
+              "expression": "petition_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "charity_id",
+              "descending": false,
+              "expression": "charity_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_payment_charges__ready": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_payment_charges__ready ON public.payment_charges USING btree (enqueued_at NULLS FIRST, id) WHERE (state = 'ready'::charge_states)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "enqueued_at",
+              "descending": false,
+              "expression": "enqueued_at",
+              "nullsFirst": true,
+              "opclass": "pg_catalog.timestamptz_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": "(state = 'ready'::charge_states)",
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "pk_payment_charges": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_payment_charges ON public.payment_charges USING btree (id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        },
+        "uq_payment_charges__owner_id_petition_id_charity_id": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX uq_payment_charges__owner_id_petition_id_charity_id ON public.payment_charges USING btree (owner_id, petition_id, charity_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "owner_id",
+              "descending": false,
+              "expression": "owner_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "petition_id",
+              "descending": false,
+              "expression": "petition_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "charity_id",
+              "descending": false,
+              "expression": "charity_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        },
+        "uq_payment_charges__provider_reference": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX uq_payment_charges__provider_reference ON public.payment_charges USING btree (provider_reference)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": "pg_catalog.\"default\"",
+              "column": "provider_reference",
+              "descending": false,
+              "expression": "provider_reference",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.text_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "id"
+        ],
+        "definition": "PRIMARY KEY (id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {
+        "uq_payment_charges__owner_id_petition_id_charity_id": {
+          "columns": [
+            "owner_id",
+            "petition_id",
+            "charity_id"
+          ],
+          "definition": "UNIQUE (owner_id, petition_id, charity_id)"
+        },
+        "uq_payment_charges__provider_reference": {
+          "columns": [
+            "provider_reference"
+          ],
+          "definition": "UNIQUE (provider_reference)"
+        }
+      },
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "payment_entries": {
+      "checkConstraints": {
+        "ck_payment_entries__positive_amount": {
+          "definition": "CHECK ((usd_cents > 0))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "charge_id": {
+          "collation": null,
+          "comment": "Charge identifying the original supporter and beneficiary.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "event_reference": {
+          "collation": null,
+          "comment": "Stable unique identifier for one external movement allocation, including any charge split.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 5
+        },
+        "id": {
+          "collation": null,
+          "comment": "UUIDv7 ledger entry identifier.",
+          "dataType": "uuid",
+          "defaultExpression": "uuidv7()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "kind": {
+          "collation": null,
+          "comment": "Settlement credits funds. All other entries deduct funds.",
+          "dataType": "ledger_kinds",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        },
+        "recorded_at": {
+          "collation": null,
+          "comment": "Time the verified movement entered the ledger.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "now()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 6
+        },
+        "usd_cents": {
+          "collation": null,
+          "comment": "Positive absolute amount in USD cents.",
+          "dataType": "bigint",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 4
+        }
+      },
+      "comment": "Append-only monetary movements for public beneficiary accounting. One settlement per charge.",
+      "foreignKeys": {
+        "fk_payment_entries__charge_id": {
+          "columns": [
+            "charge_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (charge_id) REFERENCES payment_charges(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "payment_charges",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "idx_payment_entries__charge_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_payment_entries__charge_id ON public.payment_entries USING btree (charge_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "charge_id",
+              "descending": false,
+              "expression": "charge_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "pk_payment_entries": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_payment_entries ON public.payment_entries USING btree (id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        },
+        "uq_payment_entries__event_reference": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX uq_payment_entries__event_reference ON public.payment_entries USING btree (event_reference)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": "pg_catalog.\"default\"",
+              "column": "event_reference",
+              "descending": false,
+              "expression": "event_reference",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.text_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        },
+        "uq_payment_entries__settlement": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE UNIQUE INDEX uq_payment_entries__settlement ON public.payment_entries USING btree (charge_id) WHERE (kind = 'settlement'::ledger_kinds)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "charge_id",
+              "descending": false,
+              "expression": "charge_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": "(kind = 'settlement'::ledger_kinds)",
+          "primary": false,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "id"
+        ],
+        "definition": "PRIMARY KEY (id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {
+        "uq_payment_entries__event_reference": {
+          "columns": [
+            "event_reference"
+          ],
+          "definition": "UNIQUE (event_reference)"
+        }
+      },
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "payment_imports": {
+      "checkConstraints": {
+        "ck_payment_imports__digest": {
+          "definition": "CHECK ((source_sha256 ~ '^[a-f0-9]{64}$'::text))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "administrator_id": {
+          "collation": null,
+          "comment": "Administrator attesting that the external adjustment was verified.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "entry_id": {
+          "collation": null,
+          "comment": "First import of this ledger entry. A replay cannot change attribution.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "imported_at": {
+          "collation": null,
+          "comment": "Time the operator import committed the adjustment.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "now()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 4
+        },
+        "source_sha256": {
+          "collation": null,
+          "comment": "SHA-256 digest of the exact input bytes. No raw files or credentials are stored.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        }
+      },
+      "comment": "Source of each imported adjustment for operator reconciliation. Preserve alongside the ledger entry.",
+      "foreignKeys": {
+        "fk_payment_imports__administrator_id": {
+          "columns": [
+            "administrator_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (administrator_id) REFERENCES users(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        },
+        "fk_payment_imports__entry_id": {
+          "columns": [
+            "entry_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (entry_id) REFERENCES payment_entries(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "payment_entries",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "idx_payment_imports__administrator_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_payment_imports__administrator_id ON public.payment_imports USING btree (administrator_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "administrator_id",
+              "descending": false,
+              "expression": "administrator_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_payment_imports__source_sha256": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_payment_imports__source_sha256 ON public.payment_imports USING btree (source_sha256)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": "pg_catalog.\"default\"",
+              "column": "source_sha256",
+              "descending": false,
+              "expression": "source_sha256",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.text_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "pk_payment_imports": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_payment_imports ON public.payment_imports USING btree (entry_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "entry_id",
+              "descending": false,
+              "expression": "entry_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "entry_id"
+        ],
+        "definition": "PRIMARY KEY (entry_id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "payment_methods": {
+      "checkConstraints": {
+        "ck_payment_methods__token": {
+          "definition": "CHECK ((length(vault_token) > 0))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "card_id": {
+          "collation": null,
+          "comment": "Internal card referenced by the original pledge.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "owner_id": {
+          "collation": null,
+          "comment": "Owner of this card.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "provider": {
+          "collation": null,
+          "comment": "Only sandbox and local preview providers are supported.",
+          "dataType": "payment_providers",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        },
+        "vault_token": {
+          "collation": null,
+          "comment": "Opaque provider reference. Never a card number or security code.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 4
+        }
+      },
+      "comment": "Private credentials for the sandbox or a synthetic preview card. Never included in queue payloads or accounting.",
+      "foreignKeys": {
+        "fk_payment_methods__owner_id_card_id": {
+          "columns": [
+            "owner_id",
+            "card_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (owner_id, card_id) REFERENCES saved_cards(owner_id, card_id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "owner_id",
+            "card_id"
+          ],
+          "referencedTable": "saved_cards",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "pk_payment_methods": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_payment_methods ON public.payment_methods USING btree (owner_id, card_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "owner_id",
+              "descending": false,
+              "expression": "owner_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "card_id",
+              "descending": false,
+              "expression": "card_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "owner_id",
+          "card_id"
+        ],
+        "definition": "PRIMARY KEY (owner_id, card_id)"
       },
       "relationKind": "table",
       "rowSecurity": {
@@ -1018,6 +2628,610 @@
       "varcharOperators": {},
       "visibleVarcharComparison": false
     },
+    "post_details": {
+      "checkConstraints": {
+        "ck_post_details__body": {
+          "definition": "CHECK (((btrim(body) <> ''::text) AND (char_length(body) <= 5000)))",
+          "validated": true
+        },
+        "ck_post_details__rating": {
+          "definition": "CHECK (((rating >= 1) AND (rating <= 5)))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "body": {
+          "collation": null,
+          "comment": "Author description, including the requested action for a petition.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        },
+        "created_at": {
+          "collation": null,
+          "comment": "Time of publication.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "now()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 5
+        },
+        "post_id": {
+          "collation": null,
+          "comment": "Post supplying the author, title and content type.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "rating": {
+          "collation": null,
+          "comment": "One to five stars for a review, otherwise null.",
+          "dataType": "smallint",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 4
+        },
+        "topic_id": {
+          "collation": null,
+          "comment": "Subject of the post, independent of any beneficiaries.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        }
+      },
+      "comment": "Content and target topic shared across petitions, discussions and reviews.",
+      "foreignKeys": {
+        "fk_post_details__post_id": {
+          "columns": [
+            "post_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "posts",
+          "validated": true
+        },
+        "fk_post_details__topic_id": {
+          "columns": [
+            "topic_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (topic_id) REFERENCES topics(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "topics",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "idx_post_details__topic_id_post_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_post_details__topic_id_post_id ON public.post_details USING btree (topic_id, post_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "topic_id",
+              "descending": false,
+              "expression": "topic_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "post_id",
+              "descending": false,
+              "expression": "post_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "pk_post_details": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_post_details ON public.post_details USING btree (post_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "post_id",
+              "descending": false,
+              "expression": "post_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "post_id"
+        ],
+        "definition": "PRIMARY KEY (post_id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "post_images": {
+      "checkConstraints": {
+        "ck_post_images__preview_size": {
+          "definition": "CHECK ((octet_length(preview_bytes) = size_bytes))",
+          "validated": true
+        },
+        "ck_post_images__size_bytes": {
+          "definition": "CHECK (((size_bytes >= 1) AND (size_bytes <= 5242880)))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "post_id": {
+          "collation": null,
+          "comment": "Post controlling visibility and editing rights.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "preview_bytes": {
+          "collation": null,
+          "comment": "Disposable local preview only. Production stores image bytes in a private S3 bucket.",
+          "dataType": "bytea",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 6
+        },
+        "size_bytes": {
+          "collation": null,
+          "comment": "Size of the metadata-stripped WebP rendition.",
+          "dataType": "integer",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 5
+        },
+        "storage_key": {
+          "collation": null,
+          "comment": "UUIDv7 suffix of the private object path. No user file names are retained.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "uploaded_at": {
+          "collation": null,
+          "comment": "Last successful replacement.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "now()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 4
+        },
+        "uploaded_by_id": {
+          "collation": null,
+          "comment": "Post author or administrator who saved this cover.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        }
+      },
+      "comment": "Current cover per post, with a unique storage key per replacement.",
+      "foreignKeys": {
+        "fk_post_images__post_id": {
+          "columns": [
+            "post_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (post_id) REFERENCES post_details(post_id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "post_id"
+          ],
+          "referencedTable": "post_details",
+          "validated": true
+        },
+        "fk_post_images__uploaded_by_id": {
+          "columns": [
+            "uploaded_by_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (uploaded_by_id) REFERENCES users(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "idx_post_images__uploaded_by_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_post_images__uploaded_by_id ON public.post_images USING btree (uploaded_by_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "uploaded_by_id",
+              "descending": false,
+              "expression": "uploaded_by_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "pk_post_images": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_post_images ON public.post_images USING btree (post_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "post_id",
+              "descending": false,
+              "expression": "post_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        },
+        "uq_post_images__storage_key": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX uq_post_images__storage_key ON public.post_images USING btree (storage_key)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "storage_key",
+              "descending": false,
+              "expression": "storage_key",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "post_id"
+        ],
+        "definition": "PRIMARY KEY (post_id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {
+        "uq_post_images__storage_key": {
+          "columns": [
+            "storage_key"
+          ],
+          "definition": "UNIQUE (storage_key)"
+        }
+      },
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "post_replies": {
+      "checkConstraints": {
+        "ck_post_replies__body": {
+          "definition": "CHECK (((btrim(body) <> ''::text) AND (char_length(body) <= 2000)))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "author_user_id": {
+          "collation": null,
+          "comment": "Member who submitted this reply.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        },
+        "body": {
+          "collation": null,
+          "comment": "Text contributed to the conversation.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 4
+        },
+        "created_at": {
+          "collation": null,
+          "comment": "Time the reply was published.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "now()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 5
+        },
+        "id": {
+          "collation": null,
+          "comment": "UUIDv7 used to order replies within the conversation.",
+          "dataType": "uuid",
+          "defaultExpression": "uuidv7()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "post_id": {
+          "collation": null,
+          "comment": "Post containing this conversation.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        }
+      },
+      "comment": "Replies on an individual post.",
+      "foreignKeys": {
+        "fk_post_replies__author_user_id": {
+          "columns": [
+            "author_user_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (author_user_id) REFERENCES users(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        },
+        "fk_post_replies__post_id": {
+          "columns": [
+            "post_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (post_id) REFERENCES post_details(post_id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "post_id"
+          ],
+          "referencedTable": "post_details",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "idx_post_replies__author_user_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_post_replies__author_user_id ON public.post_replies USING btree (author_user_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "author_user_id",
+              "descending": false,
+              "expression": "author_user_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "pk_post_replies": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_post_replies ON public.post_replies USING btree (id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        },
+        "uq_post_replies__post_id_id": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX uq_post_replies__post_id_id ON public.post_replies USING btree (post_id, id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "post_id",
+              "descending": false,
+              "expression": "post_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "id"
+        ],
+        "definition": "PRIMARY KEY (id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {
+        "uq_post_replies__post_id_id": {
+          "columns": [
+            "post_id",
+            "id"
+          ],
+          "definition": "UNIQUE (post_id, id)"
+        }
+      },
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
     "posts": {
       "checkConstraints": {
         "ck_posts__petition_beneficiary": {
@@ -1170,6 +3384,39 @@
           "unique": false,
           "valid": true
         },
+        "idx_posts__type_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_posts__type_id ON public.posts USING btree (type, id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "type",
+              "descending": false,
+              "expression": "type",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.enum_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
         "pk_posts": {
           "accessMethod": "btree",
           "constraintBacked": true,
@@ -1252,6 +3499,401 @@
           "definition": "UNIQUE (id, type)"
         }
       },
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "public_figures": {
+      "checkConstraints": {
+        "ck_public_figures__person": {
+          "definition": "CHECK ((topic_type = 'person'::topic_types))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "classified_by_id": {
+          "collation": null,
+          "comment": "Administrator who confirmed the public role.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        },
+        "topic_id": {
+          "collation": null,
+          "comment": "Person whose public role allows reviews when person reviews are enabled.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "topic_type": {
+          "collation": null,
+          "comment": "Limits classification to person topics.",
+          "dataType": "topic_types",
+          "defaultExpression": "'person'::topic_types",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        }
+      },
+      "comment": "Explicit public figure classifications made by administrators.",
+      "foreignKeys": {
+        "fk_public_figures__classified_by_id": {
+          "columns": [
+            "classified_by_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (classified_by_id) REFERENCES users(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        },
+        "fk_public_figures__topic": {
+          "columns": [
+            "topic_id",
+            "topic_type"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (topic_id, topic_type) REFERENCES topics(id, type) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id",
+            "type"
+          ],
+          "referencedTable": "topics",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "idx_public_figures__classified_by_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_public_figures__classified_by_id ON public.public_figures USING btree (classified_by_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "classified_by_id",
+              "descending": false,
+              "expression": "classified_by_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "pk_public_figures": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_public_figures ON public.public_figures USING btree (topic_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "topic_id",
+              "descending": false,
+              "expression": "topic_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "topic_id"
+        ],
+        "definition": "PRIMARY KEY (topic_id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "revoked_pledges": {
+      "checkConstraints": {
+        "ck_revoked_pledges__positive_amount": {
+          "definition": "CHECK ((usd_cents > 0))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "card_id": {
+          "collation": null,
+          "comment": "Internal reference to the originally selected card.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        },
+        "charity_id": {
+          "collation": null,
+          "comment": "Beneficiary of the canceled promise.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 5
+        },
+        "id": {
+          "collation": null,
+          "comment": "Unique revocation, including repeat pledges to the same charity.",
+          "dataType": "uuid",
+          "defaultExpression": "uuidv7()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "owner_id": {
+          "collation": null,
+          "comment": "Supporter who made and canceled this promise.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "petition_id": {
+          "collation": null,
+          "comment": "Petition that was still open when canceled.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 4
+        },
+        "pledged_at": {
+          "collation": null,
+          "comment": "Original pledge creation time.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 7
+        },
+        "revoked_at": {
+          "collation": null,
+          "comment": "Time the supporter withdrew the promise.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "now()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 8
+        },
+        "usd_cents": {
+          "collation": null,
+          "comment": "Whole USD cents released from the pledge total.",
+          "dataType": "bigint",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 6
+        }
+      },
+      "comment": "History of uncollected promises canceled by their owners before petition completion.",
+      "foreignKeys": {
+        "fk_revoked_pledges__owner_id_card_id": {
+          "columns": [
+            "owner_id",
+            "card_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (owner_id, card_id) REFERENCES saved_cards(owner_id, card_id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "owner_id",
+            "card_id"
+          ],
+          "referencedTable": "saved_cards",
+          "validated": true
+        },
+        "fk_revoked_pledges__petition_id_charity_id": {
+          "columns": [
+            "petition_id",
+            "charity_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (petition_id, charity_id) REFERENCES petition_charities(petition_id, charity_id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "petition_id",
+            "charity_id"
+          ],
+          "referencedTable": "petition_charities",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "idx_revoked_pledges__owner_id_card_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_revoked_pledges__owner_id_card_id ON public.revoked_pledges USING btree (owner_id, card_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "owner_id",
+              "descending": false,
+              "expression": "owner_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "card_id",
+              "descending": false,
+              "expression": "card_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_revoked_pledges__petition_id_charity_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_revoked_pledges__petition_id_charity_id ON public.revoked_pledges USING btree (petition_id, charity_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "petition_id",
+              "descending": false,
+              "expression": "petition_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "charity_id",
+              "descending": false,
+              "expression": "charity_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "pk_revoked_pledges": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_revoked_pledges ON public.revoked_pledges USING btree (id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "id"
+        ],
+        "definition": "PRIMARY KEY (id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
       "varcharComparisonCompetitors": [],
       "varcharComparisonOverloads": [],
       "varcharOperators": {},
@@ -1359,6 +4001,83 @@
       "varcharOperators": {},
       "visibleVarcharComparison": false
     },
+    "topic_review_settings": {
+      "checkConstraints": {},
+      "columns": {
+        "is_enabled": {
+          "collation": null,
+          "comment": "Whether members may publish reviews for eligible topics in this category.",
+          "dataType": "boolean",
+          "defaultExpression": "true",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "type": {
+          "collation": null,
+          "comment": "Topic category controlled by this rule.",
+          "dataType": "topic_types",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        }
+      },
+      "comment": "Per-type review eligibility. People also require public figure classification.",
+      "foreignKeys": {},
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "pk_topic_review_settings": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_topic_review_settings ON public.topic_review_settings USING btree (type)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "type",
+              "descending": false,
+              "expression": "type",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.enum_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "type"
+        ],
+        "definition": "PRIMARY KEY (type)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
     "topics": {
       "checkConstraints": {
         "ck_topics__name": {
@@ -1406,6 +4125,39 @@
       "hasDescendants": false,
       "implicitVarcharToIntegerCast": false,
       "indexes": {
+        "idx_topics__type_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_topics__type_id ON public.topics USING btree (type, id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "type",
+              "descending": false,
+              "expression": "type",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.enum_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
         "pk_topics": {
           "accessMethod": "btree",
           "constraintBacked": true,
@@ -1493,6 +4245,648 @@
       "varcharOperators": {},
       "visibleVarcharComparison": false
     },
+    "user_active_cards": {
+      "checkConstraints": {},
+      "columns": {
+        "card_id": {
+          "collation": null,
+          "comment": "Current card belonging to the supporter.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "user_id": {
+          "collation": null,
+          "comment": "Supporter selecting a card.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        }
+      },
+      "comment": "Default payment method for new pledges. Changing it leaves prior pledges unchanged.",
+      "foreignKeys": {
+        "fk_user_active_cards__user_id_card_id": {
+          "columns": [
+            "user_id",
+            "card_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (user_id, card_id) REFERENCES payment_methods(owner_id, card_id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "owner_id",
+            "card_id"
+          ],
+          "referencedTable": "payment_methods",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "pk_user_active_cards": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_user_active_cards ON public.user_active_cards USING btree (user_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "user_id",
+              "descending": false,
+              "expression": "user_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "user_id"
+        ],
+        "definition": "PRIMARY KEY (user_id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "user_emails": {
+      "checkConstraints": {
+        "ck_user_emails__address": {
+          "definition": "CHECK ((address = lower(btrim(address))))",
+          "validated": true
+        },
+        "ck_user_emails__locale": {
+          "definition": "CHECK ((locale = ANY (ARRAY['en'::text, 'es'::text])))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "address": {
+          "collation": null,
+          "comment": "Normalized address. Exclude from public responses.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "locale": {
+          "collation": null,
+          "comment": "Email language selected at sign in.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        },
+        "user_id": {
+          "collation": null,
+          "comment": "Account controlled by this address.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "verified_at": {
+          "collation": null,
+          "comment": "Time of the most recent email verification.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "now()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 4
+        }
+      },
+      "comment": "Verified private addresses used for sign in and confirmations.",
+      "foreignKeys": {
+        "fk_user_emails__user_id": {
+          "columns": [
+            "user_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "pk_user_emails": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_user_emails ON public.user_emails USING btree (user_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "user_id",
+              "descending": false,
+              "expression": "user_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        },
+        "uq_user_emails__address": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX uq_user_emails__address ON public.user_emails USING btree (address)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": "pg_catalog.\"default\"",
+              "column": "address",
+              "descending": false,
+              "expression": "address",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.text_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "user_id"
+        ],
+        "definition": "PRIMARY KEY (user_id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {
+        "uq_user_emails__address": {
+          "columns": [
+            "address"
+          ],
+          "definition": "UNIQUE (address)"
+        }
+      },
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "user_follows": {
+      "checkConstraints": {
+        "ck_user_follows__distinct": {
+          "definition": "CHECK ((follower_id <> followed_id))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "followed_id": {
+          "collation": null,
+          "comment": "Member whose posts and pledges the follower subscribes to.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "follower_id": {
+          "collation": null,
+          "comment": "Member whose feeds include activity from the followed member.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        }
+      },
+      "comment": "Directional follows used for separate social feeds.",
+      "foreignKeys": {
+        "fk_user_follows__followed_id": {
+          "columns": [
+            "followed_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (followed_id) REFERENCES users(id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        },
+        "fk_user_follows__follower_id": {
+          "columns": [
+            "follower_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (follower_id) REFERENCES users(id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "idx_user_follows__followed_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_user_follows__followed_id ON public.user_follows USING btree (followed_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "followed_id",
+              "descending": false,
+              "expression": "followed_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "pk_user_follows": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_user_follows ON public.user_follows USING btree (follower_id, followed_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "follower_id",
+              "descending": false,
+              "expression": "follower_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "followed_id",
+              "descending": false,
+              "expression": "followed_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "follower_id",
+          "followed_id"
+        ],
+        "definition": "PRIMARY KEY (follower_id, followed_id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "user_profiles": {
+      "checkConstraints": {
+        "ck_user_profiles__name": {
+          "definition": "CHECK (((char_length(btrim(name)) >= 1) AND (char_length(btrim(name)) <= 80)))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "created_at": {
+          "collation": null,
+          "comment": "Profile creation time.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "now()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        },
+        "name": {
+          "collation": null,
+          "comment": "Public name chosen when joining.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "user_id": {
+          "collation": null,
+          "comment": "Account owning this profile.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        }
+      },
+      "comment": "Public display identities for social posts and pledges.",
+      "foreignKeys": {
+        "fk_user_profiles__user_id": {
+          "columns": [
+            "user_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "pk_user_profiles": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_user_profiles ON public.user_profiles USING btree (user_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "user_id",
+              "descending": false,
+              "expression": "user_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "user_id"
+        ],
+        "definition": "PRIMARY KEY (user_id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "user_suspensions": {
+      "checkConstraints": {},
+      "columns": {
+        "administrator_id": {
+          "collation": null,
+          "comment": "Administrator responsible for suspension.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "suspended_at": {
+          "collation": null,
+          "comment": "Suspension start time.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "now()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        },
+        "user_id": {
+          "collation": null,
+          "comment": "Suspended account.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        }
+      },
+      "comment": "Users denied new sessions and authenticated operations.",
+      "foreignKeys": {
+        "fk_user_suspensions__administrator_id": {
+          "columns": [
+            "administrator_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (administrator_id) REFERENCES users(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        },
+        "fk_user_suspensions__user_id": {
+          "columns": [
+            "user_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "idx_user_suspensions__administrator_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_user_suspensions__administrator_id ON public.user_suspensions USING btree (administrator_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "administrator_id",
+              "descending": false,
+              "expression": "administrator_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "pk_user_suspensions": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_user_suspensions ON public.user_suspensions USING btree (user_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "user_id",
+              "descending": false,
+              "expression": "user_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "user_id"
+        ],
+        "definition": "PRIMARY KEY (user_id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
     "users": {
       "checkConstraints": {},
       "columns": {
@@ -1555,6 +4949,165 @@
           "id"
         ],
         "definition": "PRIMARY KEY (id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "verified_charities": {
+      "checkConstraints": {
+        "ck_verified_charities__charity": {
+          "definition": "CHECK ((topic_type = 'charity'::topic_types))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "charity_id": {
+          "collation": null,
+          "comment": "Approved beneficiary available when creating a petition.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "topic_type": {
+          "collation": null,
+          "comment": "Limits verification to charity topics.",
+          "dataType": "topic_types",
+          "defaultExpression": "'charity'::topic_types",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "verified_at": {
+          "collation": null,
+          "comment": "Time of beneficiary approval.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "now()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 4
+        },
+        "verified_by_id": {
+          "collation": null,
+          "comment": "Administrator who approved this beneficiary.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        }
+      },
+      "comment": "Charity topics approved by administrators for new petitions.",
+      "foreignKeys": {
+        "fk_verified_charities__topic": {
+          "columns": [
+            "charity_id",
+            "topic_type"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (charity_id, topic_type) REFERENCES topics(id, type) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id",
+            "type"
+          ],
+          "referencedTable": "topics",
+          "validated": true
+        },
+        "fk_verified_charities__verified_by_id": {
+          "columns": [
+            "verified_by_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (verified_by_id) REFERENCES users(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "idx_verified_charities__verified_by_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_verified_charities__verified_by_id ON public.verified_charities USING btree (verified_by_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "verified_by_id",
+              "descending": false,
+              "expression": "verified_by_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "pk_verified_charities": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_verified_charities ON public.verified_charities USING btree (charity_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "charity_id",
+              "descending": false,
+              "expression": "charity_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "charity_id"
+        ],
+        "definition": "PRIMARY KEY (charity_id)"
       },
       "relationKind": "table",
       "rowSecurity": {

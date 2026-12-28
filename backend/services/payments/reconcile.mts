@@ -1,0 +1,38 @@
+import sql from 'sql-template-strings'
+import { psql } from '../../data-stores/psql/index.mts'
+import { recordSettlement } from './charges.mts'
+import { paymentProvider, settlementStatus } from './gateway.mts'
+
+type Submitted = { id: string; provider_reference: string; usd_cents: string }
+
+async function reconcile(row: Submitted) {
+  const state = await settlementStatus(row.id, row.provider_reference, row.usd_cents)
+  if (state === 'submitted') return
+  if (state === 'settled') {
+    await recordSettlement(row.id, row.provider_reference, row.usd_cents)
+    return
+  }
+  await psql.write(sql`/* quarantineOrDecline */
+    UPDATE payment_charges SET state = ${state}
+    WHERE id = ${row.id} AND provider_reference = ${row.provider_reference} AND state = 'submitted'
+  `)
+}
+
+export async function reconcileSubmitted(afterId: string | null) {
+  if (paymentProvider() !== 'braintree_sandbox') return null
+  const { rows } = await psql.write<Submitted>(sql`/* submittedCharges */
+    SELECT c.id, c.provider_reference, p.usd_cents::text
+    FROM payment_charges AS c
+    JOIN card_pledges AS p USING (owner_id, petition_id, charity_id)
+    JOIN payment_methods AS m USING (owner_id, card_id)
+    WHERE c.state = 'submitted' AND m.provider = 'braintree_sandbox'
+      AND c.id > COALESCE(${afterId}::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
+    ORDER BY c.id LIMIT 4
+  `)
+  // Revisit transient lookup failures next pass without starving other submitted orders.
+  const outcomes = await Promise.allSettled(rows.map(reconcile))
+  if (outcomes.some(outcome => outcome.status === 'rejected')) {
+    console.error('Payment settlement lookup failed')
+  }
+  return rows.length === 4 ? rows[3].id : null
+}

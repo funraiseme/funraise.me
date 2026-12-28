@@ -1,0 +1,27 @@
+import Link from 'next/link'
+import { currentUser } from '../../../lib/api/server/account'
+import { readTopic } from '../../../lib/api/server/social'
+import { Feed } from '../../feed'
+import { words, language, href, type EntityPage } from '../../words'
+
+export const dynamic = 'force-dynamic'
+
+export default async function Page({ params, searchParams }: EntityPage) {
+  const { id } = await params
+  const [topic, query, user] = await Promise.all([readTopic(id), searchParams, currentUser()])
+  const locale = language(query)
+  const text = words[locale]
+  return (
+    <div className="topic" lang={locale}>
+      <p className="eyebrow">{text[topic.type]} {topic.publicFigure && text.publicFigure}</p>
+      <h1 className="page-title">{topic.name}</h1>
+      {topic.type === 'charity' && <p className="muted">{topic.verified ? text.verified : text.unverified}</p>}
+      {!topic.reviewable && <p>{text.disabled}</p>}
+      {user && <div className="row">
+        <Link className="button" href={href('/create', locale, { topic: id })} data-pw="create-on-topic">{text.create}</Link>
+        {topic.reviewable && <Link className="quiet" href={href('/create', locale, { topic: id, type: 'review' })} data-pw="review-on-topic">{text.rate}</Link>}
+      </div>}
+      <Feed locale={locale} query={query} topic={topic} />
+    </div>
+  )
+}

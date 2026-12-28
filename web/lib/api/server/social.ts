@@ -1,0 +1,78 @@
+import { ApiError } from '@vouchington/api-client'
+import { notFound } from 'next/navigation'
+import { cache } from 'react'
+import { serverApi } from './instance'
+
+export type TopicType = 'person' | 'brand' | 'charity'
+export type Topic = { id: string; type: TopicType; name: string; verified: boolean; publicFigure: boolean; reviewable: boolean }
+export type PostType = 'petition' | 'discussion' | 'review'
+export type Reply = {
+  id: string
+  body: string
+  authorId: string
+  authorName: string
+  following: boolean
+  createdAt: string
+}
+export type Post = Reply & {
+  type: PostType
+  title: string
+  topicId: string
+  topicName: string
+  rating: number | null
+  pledgedCents: string
+  charities: { id: string; name: string; pledgedCents: string; ownCents: string | null }[]
+  completed: boolean
+  hasImage: boolean
+}
+type Pledge = {
+  petitionId: string
+  title: string
+  authorId: string
+  authorName: string
+  charityId: string
+  charityName: string
+  createdAt: string
+}
+type Page = { nextCursor: string | null }
+
+export const topics = cache(async function topics(type?: TopicType, cursor?: string, verified?: boolean) {
+  return serverApi.get<Page & { topics: Topic[] }>('/api/v1/topics', { searchParams: { type, cursor, verified } })
+})
+
+export const readTopic = cache(async function readTopic(id: string) {
+  try {
+    const data = await serverApi.get<{ topic: Topic }>(`/api/v1/topics/${encodeURIComponent(id)}`)
+    return data.topic
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) notFound()
+    throw error
+  }
+})
+
+export const posts = cache(async function posts(type: PostType, following: boolean, topicId?: string, cursor?: string) {
+  return serverApi.get<Page & { posts: Post[] }>('/api/v1/posts', {
+    searchParams: { type, following: following || undefined, topicId, cursor },
+  })
+})
+
+export const readPost = cache(async function readPost(id: string, cursor?: string) {
+  try {
+    return await serverApi.get<Page & { post: Post; replies: Reply[] }>(`/api/v1/posts/${encodeURIComponent(id)}`, {
+      searchParams: { cursor },
+    })
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) notFound()
+    throw error
+  }
+})
+
+export const followedPledges = cache(async function followedPledges(cursor?: string) {
+  return serverApi.get<Page & { pledges: Pledge[] }>('/api/v1/following/pledges', { searchParams: { cursor } })
+})
+
+export const people = cache(async function people(cursor?: string) {
+  return serverApi.get<Page & { users: { id: string; name: string; following: boolean }[] }>(
+    '/api/v1/users', { searchParams: { cursor } },
+  )
+})

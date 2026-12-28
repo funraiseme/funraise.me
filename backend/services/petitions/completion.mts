@@ -2,6 +2,8 @@ import sql from 'sql-template-strings'
 import { lockPetition } from './lock.mts'
 import { psql } from '../../data-stores/psql/index.mts'
 
+export class CompletionConflict extends Error {}
+
 export async function setCompletionPermission(
   adminId: string,
   role: 'staff' | 'moderator',
@@ -26,9 +28,10 @@ export async function approveCompletion(actorId: string, petitionId: string, evi
     JOIN completion_permissions USING (role)
     JOIN posts ON posts.id = ${petitionId} AND posts.type = 'petition'
     WHERE users.id = ${actorId} AND is_enabled
+      AND NOT EXISTS (SELECT 1 FROM hidden_posts WHERE post_id = posts.id)
     ON CONFLICT (petition_id) DO NOTHING
   `)
-  if (!result.rowCount) throw new Error('Completion denied or already approved')
+  if (!result.rowCount) throw new CompletionConflict('Completion denied or already approved')
   await transaction.commit()
 }
 
@@ -37,7 +40,12 @@ export async function requestCollection(adminId: string, petitionId: string) {
     INSERT INTO collection_outbox (petition_id, requested_by_id)
     SELECT petition_id, ${adminId} FROM completions WHERE petition_id = ${petitionId}
       AND EXISTS (SELECT 1 FROM users WHERE id = ${adminId} AND role = 'admin')
+      AND NOT EXISTS (SELECT 1 FROM hidden_posts WHERE post_id = ${petitionId})
+      AND NOT EXISTS (
+        SELECT 1 FROM petition_charities pc LEFT JOIN verified_charities vc USING (charity_id)
+        WHERE pc.petition_id = ${petitionId} AND vc.charity_id IS NULL
+      )
     ON CONFLICT (petition_id) DO NOTHING
   `)
-  if (!result.rowCount) throw new Error('Collection denied or already requested')
+  if (!result.rowCount) throw new CompletionConflict('Collection denied or already requested')
 }
