@@ -45,7 +45,18 @@ to the upstream inventory and shared settings. The offline check compares 37
 complete declarations and common options on 41 other rules. It checks advisory
 levels, top-level file and project scopes, and declaration counts across the
 local policy. Display names are ignored and an omitted severity means error.
-Review project-specific options and findings when updating the reference.
+For the other 94 declarations (including the 41 with shared options), the
+inventory records why local settings differ and pins each side separately.
+The local check catches drift without needing access to Vouchington. Supply its
+checkout to check both sides. A matching fingerprint means the reviewed
+configuration is unchanged. It does not imply identical behavior between projects.
+
+Run `bun dev/inspect-standard.mts forbidden-calls ../vouchington` to inspect both
+declarations and their SHA-256 fingerprints. Review each changed setting and its
+passing and failing examples before editing a pair in `reviews`. The first value
+is local and the second is upstream. Mapping order and display names are ignored.
+Declaration and list order matter. Never copy the new fingerprint just to pass CI.
+
 The finite-set check compares PostgreSQL enums and API and browser types for roles,
 topics, posts, locales, providers, fulfillment and charge states. Pledge history
 also distinguishes pledges and approvals before the first charge.
@@ -69,7 +80,10 @@ changed paths for the local command inventory.
 - Bun enforces 90% coverage per measured file. The LCOV audit also rejects unloaded
   backend and edge modules. The migration runner, API, worker and import CLI are
   process entrypoints. CI executes migrations twice, boots the API and worker for
-  Playwright and compiles the import CLI. Import logic runs under Bun tests.
+  Playwright and executes the compiled import CLI against synthetic ledger data.
+  Run `bun run check:import` after migrations with the same disposable services.
+  It verifies authorization, concurrent replay, rollback, disputes, public balances
+  and private refund history.
 - `bun run ast-grep` verifies the local parser configuration against Vouchington
   tooling before running examples and scanning with both rule packs.
 - Run `bun run knip:production-exports` to detect backend exports used only by

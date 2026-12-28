@@ -14,6 +14,38 @@
   scope: repository
   options:
     policies:
+      - files: ['.oxlintrc.json']
+        valueAssertions:
+          - { key: 'overrides.[].files.[]', kind: string-prefix, prefix: '**/' }
+          - { key: 'overrides.[].files.[]', kind: not-single-file }
+          - { key: 'rules.no-restricted-properties.0', kind: equals, value: error }
+          - { key: 'rules.radix', kind: equals, value: error }
+          - { key: 'rules.node/no-path-concat', kind: equals, value: error }
+          - { key: 'rules.unicorn/no-empty-file', kind: equals, value: error }
+          - { key: 'rules.unicorn/no-array-fill-with-reference-type', kind: equals, value: error }
+          - { key: 'rules.unicorn/prefer-array-find', kind: equals, value: error }
+          - { key: 'rules.unicorn/no-array-reverse', kind: equals, value: error }
+          - { key: 'rules.unicorn/no-anonymous-default-export', kind: equals, value: error }
+          - { key: 'rules.unicorn/prefer-array-some', kind: equals, value: error }
+          - { key: 'rules.typescript/no-base-to-string', kind: equals, value: error }
+          - { key: 'rules.typescript/no-misused-spread', kind: equals, value: error }
+          - key: 'rules.no-restricted-properties.[]'
+            kind: object-shape
+            match: any
+            requiredKeys: [message]
+            forbiddenKeys: [object]
+            requiredValues: { property: bind }
+          - key: 'overrides.[].rules.no-restricted-properties.[]'
+            kind: object-shape
+            match: any
+            requiredKeys: [message]
+            forbiddenKeys: [object]
+            requiredValues: { property: bind }
+      - files: ['**/.oxlintrc.json']
+        when: [{ key: extends }]
+        valueAssertions:
+          - { kind: ancestor-override-subset }
+          - { key: plugins, kind: equals-file, file: '.oxlintrc.json', fromKey: plugins }
       - files: [package.json]
         requiredKeys:
           [packageManager, devDependencies.typescript, devDependencies.no-mistakes, scripts.check]
@@ -36,10 +68,44 @@
         bannedExtensions: [.js, .mjs, .cjs, .cts, .mts]
       - path: dev
         bannedExtensions: [.js, .mjs, .cjs, .cts, .ts]
+      - path: cloudflare-worker
+        bannedExtensions: [.js, .mjs, .cjs, .cts, .mts]
+      - path: playwright
+        bannedExtensions: [.js, .mjs, .cjs, .cts, .mts]
 - rule: banned-paths
   scope: repository
   options:
     bannedPaths:
+      - glob: '**/*test-helpers*'
+        message:
+          'File basenames must not contain test-helpers; use a descriptive name under an allowed
+          helper directory.'
+      - glob: '*/*/**/test-helpers/**'
+        message: 'Test helpers must live under test-helpers/** or <top-level>/test-helpers/**.'
+      - glob: '**/test-helper/**'
+        message: 'Test helpers must live under test-helpers/** or <top-level>/test-helpers/**.'
+      - glob: '**/test-support/**'
+        message: 'Test helpers must live under test-helpers/** or <top-level>/test-helpers/**.'
+      - glob: '**/test-utils/**'
+        message: 'Test helpers must live under test-helpers/** or <top-level>/test-helpers/**.'
+      - glob: '**/testutils/**'
+        message: 'Test helpers must live under test-helpers/** or <top-level>/test-helpers/**.'
+      - glob: '**/test-utilities/**'
+        message: 'Test helpers must live under test-helpers/** or <top-level>/test-helpers/**.'
+      - glob: '**/testutilities/**'
+        message: 'Test helpers must live under test-helpers/** or <top-level>/test-helpers/**.'
+      - glob: '**/testing-helper/**'
+        message: 'Test helpers must live under test-helpers/** or <top-level>/test-helpers/**.'
+      - glob: '**/testing-helpers/**'
+        message: 'Test helpers must live under test-helpers/** or <top-level>/test-helpers/**.'
+      - { glob: 'web/pages/**', message: 'Next.js pages router files are not allowed' }
+      - { glob: 'web/src/pages/**', message: 'Next.js pages router files are not allowed' }
+      - glob: 'web/app/**/[[]topicType[]]/**'
+        message: 'Use explicit routes for each topic type.'
+      - glob: '**/*.[pP][aA][tT][cC][hH]'
+        message: 'Fix dependency issues upstream instead of committing patch files.'
+      - glob: '**/*.[dD][iI][fF][fF]'
+        message: 'Fix dependency issues upstream instead of committing patch files.'
       - glob: '**/schema.sql'
         message: Use versioned PostgreSQL migrations and refresh the catalog.
 - rule: forbidden-dependencies
@@ -51,7 +117,25 @@
   scope: repository
   options:
     roots: [playwright]
-    forbiddenFiles: ['backend/entrypoints/**']
+    forbiddenFiles:
+      - 'backend/entrypoints/**'
+      - 'backend/api/**'
+- rule: forbidden-dependencies
+  scope: repository
+  options:
+    roots: [backend]
+    relationships: [import]
+    forbiddenModules: [supertest]
+- rule: forbidden-dependencies
+  scope: repository
+  options:
+    roots: [backend/entrypoints/api/index.mts, backend/entrypoints/worker/index.mts]
+    forbiddenModules: [sharp, 'sharp/**', '@jongleberry/vurst-ai', '@jongleberry/vurst-ai/**']
+- rule: forbidden-dependencies
+  scope: repository
+  options:
+    roots: [backend/entrypoints/api/index.mts]
+    forbiddenModules: [web-push, 'web-push/**', pg-copy-streams, 'pg-copy-streams/**']
 - rule: unique-exports
   projects: [web]
 - name: Next.js middleware files are renamed to proxy
@@ -86,42 +170,34 @@
   scope: repository
   options:
     sets:
-      - {
-          name: apiTopics,
-          file: backend/api/v1/social/validation.mts,
-          kind: ts-array-literal,
-          target: topicTypes,
-        }
+      - name: apiTopics
+        file: backend/api/v1/social/validation.mts
+        kind: ts-array-literal
+        target: topicTypes
       - {
           name: webTopics,
           file: web/lib/api/server/social.ts,
           kind: ts-array-literal,
           target: topicTypes,
         }
-      - {
-          name: sqlTopics,
-          file: backend/data-stores/psql/migrations/0060-00-00-topics.sql,
-          kind: sql-enum,
-          target: topic_types,
-        }
-      - {
-          name: apiPosts,
-          file: backend/api/v1/social/validation.mts,
-          kind: ts-array-literal,
-          target: postTypes,
-        }
+      - name: sqlTopics
+        file: backend/data-stores/psql/migrations/0060-00-00-topics.sql
+        kind: sql-enum
+        target: topic_types
+      - name: apiPosts
+        file: backend/api/v1/social/validation.mts
+        kind: ts-array-literal
+        target: postTypes
       - {
           name: webPosts,
           file: web/lib/api/server/social.ts,
           kind: ts-array-literal,
           target: postTypes,
         }
-      - {
-          name: sqlPosts,
-          file: backend/data-stores/psql/migrations/0070-00-00-posts.sql,
-          kind: sql-enum,
-          target: post_types,
-        }
+      - name: sqlPosts
+        file: backend/data-stores/psql/migrations/0070-00-00-posts.sql
+        kind: sql-enum
+        target: post_types
       - name: sqlRoles
         kind: sql-enum
         file: backend/data-stores/psql/migrations/0010-00-00-users.sql
@@ -130,12 +206,12 @@
         kind: ts-literal-union
         file: backend/services/accounts/index.mts
         target: Account
-        property: 'role'
+        property: role
       - name: webRoles
         kind: ts-literal-union
         file: web/lib/api/server/account.ts
         target: User
-        property: 'role'
+        property: role
       - name: sqlLocales
         kind: sql-enum
         file: backend/data-stores/psql/migrations/0230-00-00-domain-enums.sql
@@ -144,7 +220,7 @@
         kind: ts-literal-union
         file: backend/services/payments/notifications.mts
         target: Notice
-        property: 'locale'
+        property: locale
       - name: webLocales
         kind: ts-literal-union
         file: web/app/words.ts
@@ -169,7 +245,7 @@
         kind: ts-literal-union
         file: web/lib/api/server/fulfillment.ts
         target: Submission
-        property: 'kind'
+        property: kind
       - name: sqlDecisions
         kind: sql-enum
         file: backend/data-stores/psql/migrations/0160-00-00-fulfillment.sql
@@ -186,7 +262,7 @@
         kind: ts-literal-union
         file: backend/services/accounts/pledges.mts
         target: PledgeRow
-        property: 'status'
+        property: status
       - name: historyStatus
         kind: ts-literal-union
         file: web/lib/api/server/history.ts
@@ -241,15 +317,13 @@
       - file: cloudflare-worker/index.ts
         exports: [default]
     testGlobs:
-      [
-        '**/*.test.*',
-        '**/*.spec.*',
-        '**/*-fixture.mts',
-        '**/__tests__/**',
-        '**/test-helpers/**',
-        'backend/api/v1/petitions/listener.mts',
-        'playwright/**',
-      ]
+      - '**/*.test.*'
+      - '**/*.spec.*'
+      - '**/*-fixture.mts'
+      - '**/__tests__/**'
+      - '**/test-helpers/**'
+      - 'backend/api/v1/petitions/listener.mts'
+      - 'playwright/**'
 - rule: tsconfig-gate-coverage
   scope: repository
 

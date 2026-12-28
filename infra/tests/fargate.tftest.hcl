@@ -75,3 +75,18 @@ run "services" {
     error_message = "Fargate services must stay in private subnets."
   }
 }
+
+run "reject_shared_database_credentials" {
+  command = plan
+  variables {
+    parameters = {
+      database_url                  = "/test/database"
+      migration_database_url        = "/test/database"
+      valkey_url                    = "/test/valkey"
+      braintree_sandbox_merchant_id = "/test/merchant"
+      braintree_sandbox_public_key  = "/test/public"
+      braintree_sandbox_private_key = "/test/private"
+    }
+  }
+  expect_failures = [var.parameters]
+}

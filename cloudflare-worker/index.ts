@@ -16,8 +16,15 @@ export async function forward(
 ): Promise<Response> {
   const url = new URL(request.url)
   const api = url.pathname === '/api' || url.pathname.startsWith('/api/')
-  const origin = new URL(api ? env.API_ORIGIN : env.WEB_ORIGIN)
-  if (origin.protocol !== 'https:') return new Response(null, { status: 503 })
+  const origin = URL.parse(api ? env.API_ORIGIN : env.WEB_ORIGIN)
+  if (
+    !origin ||
+    origin.protocol !== 'https:' ||
+    origin.href !== `${origin.origin}/` ||
+    origin.origin === url.origin
+  ) {
+    return new Response(null, { status: 503, headers: { 'Cache-Control': 'no-store' } })
+  }
   origin.pathname = url.pathname
   origin.search = url.search
   const upstream = new Request(origin, request)

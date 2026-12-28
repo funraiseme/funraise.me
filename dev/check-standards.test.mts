@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fingerprint } from './reviewed-settings.mts'
 import { checkStandards } from './check-standards.mts'
 
 const accepted = `
@@ -23,6 +24,11 @@ function policy(dir: string, contents: string) {
   writeFileSync(join(rules, 'sample.yml'), contents)
 }
 
+const boundary = fingerprint([{ include: ['backend/**/*.mts'] }, { include: ['web/**/*.tsx'] }])
+function budget(localPath: string) {
+  return fingerprint([{ scope: 'repository', options: { max: 30, localPath } }])
+}
+
 function check(local: string, upstream?: string) {
   const root = mkdtempSync(join(tmpdir(), 'policy-test-'))
   try {
@@ -42,6 +48,11 @@ localScopes:
 advisory: []
 upstreamAdvisory: []
 differences: []
+reviews:
+  - reason: Runtime source locations differ.
+    rules:
+      boundary: [${boundary}, ${boundary}]
+      budget: [${budget('src')}, ${budget('lib')}]
 `,
     )
     policy(root, local)
@@ -70,4 +81,16 @@ test.each([
 
 test('checks upstream options even when the list of IDs is unchanged', () => {
   expect(() => check(accepted, accepted.replace('max: 30', 'max: 24'))).toThrow('budget.max')
+})
+
+test('an adapted option cannot drift independently of the shared limit', () => {
+  expect(() => check(accepted.replace('src', 'elsewhere'))).toThrow('budget local')
+  expect(() => check(accepted, accepted.replace('src', 'elsewhere'))).toThrow('budget upstream')
+})
+
+test('key order is cosmetic but nested values and rule order affect the review', () => {
+  const first = { scope: 'repository', options: { max: 30 } }
+  const second = { scope: 'repository', options: { max: 10 } }
+  expect(fingerprint([first])).toBe(fingerprint([{ options: { max: 30 }, scope: 'repository' }]))
+  expect(fingerprint([first, second])).not.toBe(fingerprint([second, first]))
 })

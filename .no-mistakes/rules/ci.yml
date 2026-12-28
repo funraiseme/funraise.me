@@ -151,6 +151,10 @@
   scope: repository
   options:
     actions:
+      - uses: actions/upload-artifact
+        require: { retention-days: 7, overwrite: true }
+      - uses: actions/upload-artifact/merge
+        require: { retention-days: 7 }
       - uses: actions/setup-node
         ban: [cache, node-version]
         require:

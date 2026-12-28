@@ -12,6 +12,7 @@
     importSpecifier: ../../data-stores/psql/index.mts
     executorFactoryNames:
       - beginTransaction
+    extraExecutorNames: [readPool, writePool, psql]
     executorTypeNames:
       - TransactionQuery
       - QueryExecutor

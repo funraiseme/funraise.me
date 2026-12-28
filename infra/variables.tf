@@ -84,6 +84,10 @@ variable "parameters" {
     condition     = alltrue([for path in var.parameters : can(regex("^/[A-Za-z0-9._/-]+$", path))])
     error_message = "Parameter paths must start with a slash and cannot include wildcards."
   }
+  validation {
+    condition     = var.parameters.database_url != var.parameters.migration_database_url
+    error_message = "Application and migration tasks must reference separate database parameters."
+  }
 }
 
 variable "email_from" {

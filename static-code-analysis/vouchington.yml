@@ -511,7 +511,7 @@ localScopes:
     - repository
     - repository
     - repository
-  forbidden-dependencies: [repository, repository]
+  forbidden-dependencies: [repository, repository, repository, repository, repository]
   forbidden-lint-suppressions: [repository, repository]
   integration-test-no-mocks:
     - scope: repository
@@ -589,3 +589,214 @@ localScopes:
     - repository
     - repository
     - repository
+
+# Each pair records the local and upstream declarations, in that order.
+reviews:
+  - reason: One Bun manifest uses a root lockfile and separate web and backend compiler projects. The same release delay applies to Bun and Dependabot.
+    rules:
+      config-path-references:
+        [Rp0TBcukoYAbXhSeuXhs_tvf3uwplZTccdqK17zdVuY, g46FAV5Pam0pI2NBUjMeGd3CPptLHWhRHSW-_VgsPfo]
+      dependabot-cooldown-policy:
+        [R9t1VjK9jhm_1lpi_bGJWzXt5KsmonceFrZEsD5iCfo, mksA_sbsCuiFzc6ax4SXrG0wDP4NRmYaPbDi-2lfyD8]
+      lockfile-allowlist:
+        [dbAjHCkFzPk2sTe4QFhCEwdy1R_R4sLW2cq0GBx_46c, -2KGh851KnwCHmkVtLfQOHTAPH0Qf6kPHWbkDdpNQyA]
+      package-json-registry-only:
+        [c5FjSvuDjhavXoY3BLAE1OFHBlm0elhULO52_paGpyI, MIZQ6mG8iiuzqvXHcLrafCY6LJMjwYbvtci5pH9ykx4]
+      package-json-required-fields:
+        [3FDuPIIGFCQO9sMCHPtYq6agoZcaeYf0DoI4nBYGbpI, 5bUqHznHvicdCmIjhTKyktI8HT6wNQFUpOzjpauXDV0]
+      tsconfig-file-coverage:
+        [Y6TiQC7T49n9d8wNyp16YOhIOaCpBe746sBrluxmsMU, fBWxs4oP39xplPYc4lKuihopxJBim0jIqChAJMhPgm4]
+      tsconfig-gate-coverage:
+        [Y6TiQC7T49n9d8wNyp16YOhIOaCpBe746sBrluxmsMU, CVgnZ2qZfyxOsbT5rxWaaA_azPiuzCC4cZl4NvH0CrE]
+      version-pin-consistency:
+        [3dvUxr-XzLQKEKDuX5rnbzRS_kVvFnLh-puRaBBCP-o, -QT_kK9rO2HrJ65flx1EQvmpaqggnI79ayDw4VGRSqg]
+  - reason: The documentation tree consists of the root guide, infrastructure notes and queue runbook. Keep the root agent budget and Markdown limits without article or native-client exceptions.
+    rules:
+      agents-md-max-size:
+        [Jxp6EkG0DCqv5pcdqqKPzC46C4oryP3DOk53DJKb6Kc, 8YzXquhqf3dtyJS4-dcQcj_GkBiXkxunXKKLtJv0rsw]
+      doc-consistency:
+        [V4H5xf3cP6-4wRMFLY2GuWiCg1PqhO_2JvL4hakkpaA, CQ_n1lkbZwKCpey5Wdmxra7_qWtGqwoPeXH4j6pdTk8]
+      markdown-child-links:
+        [jkz0a5vYWXSwRNvxVISAODIG94MBZXXeomEm2LubU0s, scUQaSpHxw3bdvSW27Np5T1_cVwztcawdH7qdg0loKU]
+      markdown-reachability:
+        [jg3hdvhBnevPw8quf3LImA0aFqbYZ1bd_dyjCNi78gY, E5aZ7krCeKQUcfrz09s2O3HG-NEndsXaWbYq7J3bdd0]
+      markdown-structure-budget:
+        [wXDydAZRopG1KCsG4Jjw3sdad9cb5RSxiJx6I8Ov92w, y1jPpVbQ0MaEuujHV8mgMVwkKuNWQo9_xZjcwtdUOug]
+  - reason: The single CI workflow has a dedicated ARM64 image job, pinned service images, no secret exemptions, local shell scripts and no publishing timeout exceptions.
+    rules:
+      bash-empty-array-nounset:
+        [j9TFAEPOQem5PT85vIrKsXNfPqgJaOBxdAQgZ4Jy4cM, Q94uie4YDUPnez2prTqfpDzToy5wR27SkZv433LDt0E]
+      gh-api-argument-safety:
+        [zUBoLjdQ-s856K3HnwbnHdBHu-hmuhINxlPrrtOsLSY, Y6TiQC7T49n9d8wNyp16YOhIOaCpBe746sBrluxmsMU]
+      github-actions-action-input-policy:
+        [P9wbbzY6MjPyQesDAkDzB5QtcrhBs7vJ1JTPSt3Yuc0, wTMPv41TMEJaVP3ekMmIaYpy8iFzfEdVklE9nJ_lNkQ]
+      github-actions-download-integrity:
+        [j2FTb8EAn7btKA_tbeYQXxosq2T3n2XqkG7vt2Ffg70, Sv2vkxbeB33VooHHf5i1X-nzLznihANK5MH64iVPnaY]
+      github-actions-job-timeouts:
+        [HdhyqPK_-h1bXk4IzeiU0Li23y_2RktmgBcPGfcdtUk, V-MQdHXdujGhIYygUiwaE8AJvT99h3217DHHYryfu0Y]
+      github-actions-no-required-pr-path-filters:
+        [2CNZW9XoHUeUIx2gv1Hi9SVwfZN2pinxEW7yBahHjac, Zi5tkHT7-EEzdpudD8f63A22p_aTIYKA2ATxfp_sIPk]
+      github-actions-pinned-hash:
+        [1dE0rizcVUupoeoRHM0gnAvpKi3km6uS0ZfFvGVc1UY, Y6TiQC7T49n9d8wNyp16YOhIOaCpBe746sBrluxmsMU]
+      github-actions-runner-policy:
+        [ps_p4uyx3NrRZd-YNV-KZ1vI_FR7GpjEhUIgwbSNB_U, jRU83CbULMOeWlWYbwqqpq3afTdN4X9Dud_7SVuyZ9E]
+      github-actions-script-expressions:
+        [fBZprdZ4mW1ftyb5_K0E6ytdKLfPD8KrORcIii-Lypg, Wf4DI2aILKxBLEHNqkle37NVsG1tuYBM2S3WBHzX6ws]
+      github-actions-secret-allowlist:
+        [br19yf4AbONnDYvvedeBdJi1Af7efzZENxMq4n3s9Xc, EWmnR1gabBKzKqm_sbhRYMYq9hqt-TpLRm55XwL-udM]
+      github-actions-workflow-script-paths:
+        [aAaEX8q6FRWBhDfSaehwMg3-t4FOJhfJyZ7toNORyhw, MLjGYAHPbmkDWUlYoFIRHanU_i-WseGVw5I4HNRnPiM]
+      shellcheck-runner:
+        [_voW3v_4YwkkIPASWzRjhgJBGwq3Z486eCYWLgpn978, ZgHLWxmViiJZt_MGWElw6jrIAI7SKL9LumGgWtYEmeM]
+      workflow-topology-policy:
+        [clVAprEWpilDcMgUOF-kAGCydnfgGps4b1dlTBFjQeg, ljxyXBXATHpyisN-BcOfJVUKw5YP0Qj4yKxmfVGRDpU]
+  - reason: The backend uses .mts, browser tests and the edge worker use .ts and Next.js uses the App Router. Keep test helpers and the standalone API outside web routes.
+    rules:
+      banned-paths:
+        [wOwFa551XduIqObLSrncbN6z4AJw5qWULPI7TORjDOg, kVXk1jJ9RUFDmHXE_GCV6PiqLo9G95OjNqhlQbBTqD0]
+      banned-renamed-files:
+        [KzDc1s1jiKO5n4diqcVnCP_5tlg2Jx91WEiFwBnwxeM, rgZUIZpXQtmdIfnWQT41Lnc-8bBvJvR9swer2FCHULQ]
+      file-extension-policy:
+        [KbjFTwAy6RA_lqEzTDljt6zMhiyKbS9CZtIMykjD80E, JFrzmGQiFIhf3mL7-XwsEZy9_FEekPRwVw7xTWh6nko]
+      forbidden-dependencies:
+        [IWF2nssDoFSQbbS8boxTTM6RTFhnD5uq_YmuQxpkVZs, UgsmAUuvR_Ad1rik3xnK4zlH3SOO2TeAroa8HEtaLbc]
+      nextjs-no-api-routes:
+        [aKpY1GT2rI3OgH7XGsnxa7owmBLkeeMk8AMZ3iNeAEA, UXvlkv_1GB_rPivZEinVJDZ9P4Z4MfUIifgIPa5MllM]
+      no-empty-or-comments-only-files:
+        [uPE4_3TQb-pMpD35gnYn2m7AdPMFyugr0cyLdLLziqk, dCx-1uKmQSaLDHJufmyIImGg4n5RdYlvWHsM-MgDroU]
+      no-placeholder-never-type-reexports:
+        [n8Jv_N8cN0oDkCpuqJnvoZoUw2NMl8GVvCch8t_YJxo, LoRGkbgLL3dNZmYEveGM8wfEMgfCLzv8O42IPwCtKEQ]
+      react-no-nested-buttons-and-links:
+        [HoRJDO8vfQ7gApfOXHQP4EICoW9dFlPk8gt4VjK4HR8, qng2PfP9AaOy5rHBtU0M2PwNZIXz0TCLkKc-j5Hams8]
+      server-route-client-boundary:
+        [T8-RoPXSEWjdw6HcLRiwn_LollKS4mHND4388Rte0Wc, lIKoMQ3HGai7T7cBOYhDBH7YR_PtdgCzECBj6lYS5dg]
+      unique-exports:
+        [fXCBANXWNxJwpiW8hU7rZs3ZUmzR_DOMr-WsiKkWOBI, 2akrXYdMWkH-3_GMMiyq8eWVlVtsHfmwNyhRctzT7ls]
+  - reason: Enforce the root Oxlint rules in child projects. The local complexity limits need no grandfathered files. Only backend queues and workers have GlideMQ entrypoints.
+    rules:
+      complexity:
+        [s87kbd2T0STnI_JDy7yFvPQ9m9Sz43cZWTPsc223zNk, uYX0Yeod5V_MC9nGyLkyMxk_6LBXlLXNxuPpyGKnkMk]
+      forbidden-lint-suppressions:
+        [r5pI08HVz7aFc6q4vDFs3jweSALzHx8QLUH0DBqA3bo, UCVXV4VaSHMCGVvD4kPAh0CR29qu_t3YQ4ID-64LS3E]
+      no-single-enqueue-in-loop:
+        [KywYVoi_0y1zyxHvviNa85OEM8-U06gktIB3FUKFeSs, 2V8fSI_radIaL-3jDAyC_led9mOHVbuRYw_Zs4Nfd-w]
+      production-exports-only-used-by-tests:
+        [p40MtkZxUGW2J1E5F5zTJFrfTOeq7fXxmKENeUSDJdk, gXY-pkVdveDrUKn3cepyQEtxGtA-3jkRh_oIOyT8NuE]
+      require-files-in-subdirs:
+        [cdWktKWgPgMbrjajnQgnBXoq5Xm95_1eb5QK3sjihVg, 1o7AFoPxo3Z73ia6v3g1LS7XflBSa-C63jehMVgKT7g]
+      required-entrypoint-reachability:
+        [uV6kYargGp0UYCbm-jmZ_L4hdCvjnPDhIkz3ORCL5PQ, pMrN0RmFRyidqnni6MHzYS7U77PKk6a79_nQFdqkoLY]
+      structured-config-policy:
+        [7wfJE18Qk0nQg6g-GBNlKG918yExBosTQ3Pofj2eo0w, t3cTrG8Zy10u9ukb91ytnjSwZO3vs1LXyQuacMz-d-s]
+  - reason: Synthetic preview data and Bun tests replace Vitest fixtures. Chromium uses the monitored local fixture. No timer sleeps, service mocks in browser tests or test retries.
+    rules:
+      forbidden-calls:
+        [BKajMExHqgr6Et2n2-QgJRAHcb_NvrpabDH8bgnRSgI, 2SJY0rZOfZ59amx6PUfXCndwIaoARI9xPuLal_-yN7I]
+      integration-test-no-mocks:
+        [NvcY-bmP7giOw0EzZnb6AUvbnjhsjDFL4kUxy30o0zc, R2QCM99Qvon5O3QRXmmuoLCqZ5AvNpxJUR4iqoFdvX0]
+      no-test-git-sha:
+        [8MPO3B1gY41OZtGWcB51jdCG9D6r0HtpLKU6MM0TDRU, RSjRVvzXdI_8kyK71vYCz-HNE7xhdj1bDVIj7UgIkJ4]
+      playwright-no-serial:
+        [L79tmh_MZgNCt8MfLM-TZoQW5qt4PCsEAlb-7hI6-s4, R98HT7hpfxjhvg6WxF7xAGMF8NGWSD-Oi28eyYpoIq4]
+      test-email-domain-policy:
+        [VIJ5e8Gtz6SXsoSI0f_iiJSnqJES4TaWjeuPgQZPAMQ, 9RhY5Yl2UiONbwFm13BPc3zfycz7GJ3hN1ZPGxgWAas]
+      test-fixture-size-cap:
+        [XWTSj70Kld8IIsvLIA-mgrQtVC4kMrWnZj09OVc5w9M, AZzAVSuYdVFsuaE3TxfSMPwNgxyKHenRuqHuN130ErA]
+      test-no-duplicate-bodies:
+        [cfnnghpevPcDHvSExvRmnEUarCSKz5swkX6XdxF4ptc, eiqRhWphUm--xlPDNHM1CasaqR_PZCWGCvPD20oO1Fs]
+      test-no-live-repository-scan:
+        [n2qv_IJRy_bUK9uWq5mtp8pk5CrL3x4ZHvoJ7jvA0OE, z4xdtX2aotkJGfguwgm6KOoRfTeCuLT97pBx67LilWw]
+      test-no-retries:
+        [TdiOMNivMvFVods4B3H019ZuZUAGMNHXU8P2mQJusWc, 6zQHnrZCLYvHCFrZMdLsMk1neWPv2MwEk-kb530jKhU]
+      unconstructed-error-class:
+        [vz5fPFpyxekPSCcwbY6okw6k-Ffd8fIHT6d8K9xzfMo, v2DmNusKf9NDxY7wg4gBfrh8E2Pjsb1S4DBM66Vo9Pk]
+  - reason: Compare typed account, pledge, fulfillment, payment and social values directly against the PostgreSQL enums and web clients. No native fixture manifest is consumed.
+    rules:
+      finite-set-consistency:
+        [b01Ddvn_AmQr98jcylRsURoBDOdyt7baO1lOgif93_I, On6o2knkjDk4zSBVR39Zw7hi_mGl6iUavjqo6wb6Jes]
+  - reason: Use the local PostgreSQL module and transaction factory. Include worker, service, migration and view SQL as appropriate. Procedural migration bodies stay visible as advisories.
+    rules:
+      postgres-conflict-ordering:
+        [6Mp2VZu6R1IetKZCYC_ZovmMWI60QOnKP6fjDrTl_AY, Ki-LPwschmpfabXVsSdCOYJjvi4hnOJN4iZnXAl6TY8]
+      postgres-explain-write-rollback:
+        [hwJ43Gpy5Q5ZxTwj8v62c1HJlgA4ug8mrohQgL6gink, pC-Gffqy6swmbZOkvXi6avrmlaWQUcsSEWiDLj0Tv4Y]
+      postgres-explicit-columns:
+        [7Az3kqFuDKdB2XKrwNJcFVQ9bpArPOX0q2iJU3PacDk, 4yFFpf_AgqAdXv00sKW_TSfIVbze298-y9CkyxC3-78]
+      postgres-generated-column-predicates:
+        [Bi5agIKo-lioYOaTm7dzDncUsTu9f2RHIFyo_dQ6cpw, rNZKIfnlICg7i7y2XFOwwxFs53HSgowqQyd9-9-ciyU]
+      postgres-grouping-not-aggregation:
+        [D103HPfhW8TbJ3YoMFFlXE5pKij2sBRoOZv-36XzTOk, s4_N2pEsfd8aTHhPJHYyxEg_C3E5TtZ6mmbmR1L3f5E]
+      postgres-idempotent-insert:
+        [pXGZKJOjZLEYqqy_8xGeRzchbnW7pdRILwuP1TlOjUA, NkoFNLxRxyxsjuG013GCqNRc3v2DyOPRzfg8paYVloM]
+      postgres-no-generated-column-writes:
+        [uWSlc6pyBH39GVU6xl1ArHl53oz3N_dSl88_9D6LlxU, opfHGxkv2cEqTHD2OjmzqM8XTdgmJElkBri5_5-cPCE]
+      postgres-no-mutable-sql-registry:
+        [lCEj-azjHNbeXe0HflPoVbzwA0N5K2zM_kBsu3AHPL0, DtR03wNYxIbsDH96b_Pa0N0i9WqNU8X49nYgt5tV3GE]
+      postgres-no-offset:
+        [F_T4Y2Acsx2QOu1GrZxXBpstTXhiIY_BSKfN-vHvTmY, bF088azAcbnF8sJaPR-Fq5G_x8mDu7L-WPogrLHqEzo]
+      postgres-no-test-state-mutation:
+        [RgH3nWP57zPAgmPqETHp9fT1v_uzmSmpkOLA9UrVzRY, b-72fho1bS6geLX5jhBCHplWj9njdVfYo8TLZD08uCI]
+      postgres-no-transformed-uuid-predicates:
+        [GlTgIE8ALQlELn2o0yK7rbYhEQMWv9p9wo6110fYI6E, ivwV0yL0C4PkJnl9dCBlsOqSiI4CPpR41fOqMN7fPmU]
+      postgres-no-unbounded-sql-identifier:
+        [LdUF1ej5CWou9eOVEiqg8wC9OJZk4AkR4c003DgiuM0, IKnUurI3uhWyYKy9Qtkq_8p9itmwoksFDTM369ljLB4]
+      postgres-require-query-annotation:
+        [HwFY3vTssRV47MrQIN1C4VC7dBgvEuDL5Md2LUOIIIo, u6NCtazjFc_V7Q3D4lv2OsjgzmC-K_bPDgu2L4yVY8Y]
+      postgres-required-predicates:
+        [HknQFRAXZC75s81rHtbr2eUsYQN3cOdgQFSHDEmTJAs, eYfe2JkKVLGsLNC-SVq1L7PMlndDdf5Fi-6AQPuv7WI]
+      postgres-sql-fragment-escape:
+        [YjNQpfZlAq7j_P-l0nPzq0vqrqJXYb-co4D7pT2HTaA, adpXeJs3Sr_rwfMPnW7E0jbSWsEd0b63tJ-_5eCP2fY]
+      postgres-sql-shape-policy:
+        [Bpr9XifXoxw6xVXHmqlIC2eM5Ybnz86kwv6KRv40BRY, qr4vlGi9TF7ynlMISr60zpLCKEcEncx2Au2PLwNj2k4]
+      postgres-sql-statement-policy:
+        [nlIQ2HYHjPOuF04gajAnU8T0WRPexR35qx_Odqs0yLc, 0WmSkV9odjeEl1FIghodoGnh11EuJXeSO3dXwXghwig]
+  - reason: Review parent locks, bounded batches, query counts and per-item work against the local schema. Payment and email results must persist independently.
+    rules:
+      postgres-bounded-statements:
+        [K1coDt9uXQEl2o-v6_RIf9JsQtsMuar63O_wc1Iq370, f9EU-IeBOMBeGQysWvftmfuxlIu05j07WW7GGyKiz9s]
+      postgres-catalog-counts:
+        [yCQxH761yb8I6srOli4Qz0jeTJRyJeKZKX7k3HTs3vk, NlJMnIZjbFb95iIVlwK0VlQ-LJmIxWT-VrzgGjv5PUE]
+      postgres-held-client-imported-calls:
+        [u09eStj_8up84HjD8mjbB_N5v_NYmK74Z7KJQ-wzfLo, -4VH_V-9VU2ekgKWoMjkrmS9KNnaS_5bK80eBiTKQ5U]
+      postgres-lock-inventory:
+        [lbWZZCar1ZBVveGv2XiWiDpDoWv-6QEe0yeDbcmFZao, jvUUe8c_kwao4uGYDNQhrAMZfJ6TkvYdtx4wMqorLJs]
+      postgres-lock-ordering:
+        [VuptitCKqChBZwtR1zyCTqD9eb24Mdl_s99gBxXRHDM, X0lYu889sxecBpJ03eH8ZilDgFOWs6fEJa_pF3II9iM]
+      postgres-lock-reason:
+        [9awxwmVd7avFb6pbI3SB6KvD4OD4dDDQckzhpWUXx5I, HRmIwOGwLRkDhXay7-_gesoxeJIcFiTVtf04XDWvghE]
+      postgres-lock-written-rows-only:
+        [dFgN9fKm2VKVKj5KjP7696eozTKfb_GKiQAcj8aMtd0, 0hQqEF-udevZoHdI1IlOjD6zf-UtpGfhQ3nNnbqtp14]
+      query-reached-per-item:
+        [4u92mLUa6_ik5aAZCmiVKBaEJAFGeYf8mGcviLxuxiE, 06A_7LOviOJEDdsCYDf-R-2bSHIDJWz0CucKVcugFbw]
+  - reason: The catalog contains petition and charity tables, a processor ledger and a private image key. Foreign-key and schema rules have their own reviewed exceptions.
+    rules:
+      postgres-array-columns:
+        [lfEp15Pa4CNKq2RFsf4TKzOIaGpFoXF0t14YFSeA9Jk, h7bzJ_5Sdqzp3sYp480Yu5SthxOxk-K0xWC2NDeQlyQ]
+      postgres-column-check-constraints:
+        [SO2ZkZf9AkQvxzsyi2AZtEFLPM0lCg3fxZCenhr4R8Y, L2JvnD0fkm7hJbl8A83fDb5F3ebUPzXu4Z3P8sjOKmA]
+      postgres-column-naming:
+        [dZ3rqQ9P5nXq8kJk97v1uWqN2fqdx9V69sJMvEqGcoQ, M4BALDPI5Gyeo6K8ZuVjxUc8ISrReShd8fnK8uoYEaQ]
+      postgres-column-requires-trigger:
+        [zZgztQBfbKPEoVuNvnz8UpD_ENvgacnb5Ba1hLRfOzU, 7xOaN9grqfYBSevB4oY4F8pi4eJvSUzC4oO_yqcM8Vc]
+      postgres-finite-text-columns:
+        [My0a3iP8juduHvt4L3On3Qx_vxSkOnsAxpvqD41-tjU, wSaLWZFSX_Ipsa06b2lkDwayfNEHNYkSx_0_1HWpafc]
+      postgres-json-relation-ids:
+        [zJ6kdFEGIcm3aqwGm5EquEMjSEAqOvR42JiPJWuBdDI, VoHbF4I505JicXvNKV3f1Wd8OXpHCe3fAbHt9mdt3jQ]
+      postgres-key-column-types:
+        [ThyWkSlzDkxJAgrfRlB4za_jdAE4A-RDq6SHYhe9y08, 1phk_-NjD0wHBDrHYZo8uoXhvPryOuNZdRvWh2f2kkg]
+      postgres-materialized-view-shape:
+        [SdJ1uefPhuZ0aBDde6N2AiUjEgigo1gWlEhlp_8jKGQ, _70DettatM7eKauv1peOlyOZ_a_y4y2aqeibFgryMT0]
+      postgres-object-naming:
+        [pb6OlwoDt0j0e2qa3MIKRrsLRYNHvaTwH8FVAZAd4TQ, p4VL6VARRnXNcDEgNY7ULLGtGp2gqeTbuRHFikD6g-w]
+      postgres-polymorphic-target:
+        [ZCQJqNQyr-P41NY8lz8EXJIRFvdwQirQZLfPSmmk6R8, C6OoDv3STDDQtsZPAgWCk3vxpK66zB3rHVA5bMsFDG4]
+      postgres-redundant-index:
+        [s5tSbNKLAfH2Iy29bXK58xC62oP3v6TkM8O33wOBvV8, s5tSbNKLAfH2Iy29bXK58xC62oP3v6TkM8O33wOBvV8]
+      postgres-relational-storage:
+        [B1t0BHiWBNYu1GJhtPkWwkuWgY0wE5bNhlsBosZCbWE, jN_qwHNrKJ8RboQw6JKM3f4pPRZb5W_Hl08KB4vIpNA]
+      postgres-require-fk-on-delete:
+        [f-kPTjSv9hnj2_DjkeuwQwdinm6s49P4Q9urHOBzcDs, XseQKxgOxpKErFW6JSq1LI_7E6Hi63TIsm_-9hDAShM]
+      postgres-required-comments:
+        [W-KCSy0lO3s_eoX9M9Z3R4loOuLnIVBtBUheWll-OGs, mf7HyVnpKXZgxWR5lhz_4LhnqGp6dYcys8C6aUQFYFI]
+      postgres-table-shape:
+        [L4q2LUgzVnhm1xdlCWJz6yOoubYccUfuXzHpwZFhuQA, hiXDV_ZbZ7kArVim268_InuLNQi5tr1Jl80u9EGeGbY]

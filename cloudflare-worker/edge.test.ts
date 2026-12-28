@@ -27,3 +27,20 @@ test('edge preserves the web origin and refuses plaintext origins', async () => 
     503,
   )
 })
+
+test.each([
+  '',
+  'missing-origin',
+  'https://site.example',
+  'https://api.example/path',
+  'https://api.example?query=1',
+  'https://api.example#fragment',
+  'https://user@api.example',
+])('invalid edge binding %s stops before forwarding', async binding => {
+  const request = new Request('https://site.example/api/v1/me')
+  const result = await forward(request, { ...env, API_ORIGIN: binding }, () => {
+    throw new Error('Invalid origin must not receive a request')
+  })
+  expect(result.status).toBe(503)
+  expect(result.headers.get('cache-control')).toBe('no-store')
+})

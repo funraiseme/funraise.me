@@ -64,7 +64,7 @@ here and contribute reusable runtime components to Vouchington Platform.
 
 ### Local preview
 
-Use Bun 1.5, Node.js 24 for CLI dependencies, PostgreSQL 18 and Valkey. Start both data
+Use Bun 1.5, the Node.js version in `.nvmrc` for CLI dependencies, PostgreSQL 18 and Valkey. Start both data
 services first. The following commands use an isolated development database and local
 Valkey. Keep the connection settings in the shells that run the API and tests.
 

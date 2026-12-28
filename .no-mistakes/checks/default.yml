@@ -36,6 +36,11 @@ commands:
     command: [bun, run, unused]
     fileArgs: none
     always: true
+  - name: payment-import
+    command: [bun, run, check:import]
+    fileArgs: none
+    include:
+      ['backend/**/*.mts', 'backend/**/*.sql', dev/import-payments.test.mts, package.json, bun.lock]
   - name: coverage
     command: [bun, run, coverage]
     fileArgs: none

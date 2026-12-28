@@ -84,6 +84,8 @@ jobs:
         timeout-minutes: 2
       - run: bun run build:import
         timeout-minutes: 2
+      - run: bun run test:import
+        timeout-minutes: 2
       - run: bun run build:edge
         timeout-minutes: 2
       - run: bun run build:web

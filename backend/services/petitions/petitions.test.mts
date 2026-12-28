@@ -11,7 +11,8 @@ import { approveCompletion, requestCollection, setCompletionPermission } from '.
 import { createPetition } from './create.mts'
 import { pledgeConfirmation } from './confirmation.mts'
 import { pledgeHistory } from '../accounts/pledges.mts'
-import { resolveFulfillment, submitFulfillment } from './fulfillment.mts'
+import { memberFulfillment, resolveFulfillment, submitFulfillment } from './fulfillment.mts'
+import { lockPetition } from './lock.mts'
 import { pledgeCard, PledgeUnavailableError, revokePledge } from './pledge.mts'
 
 const admin = '019d0000-0000-7000-8000-000000000001'
@@ -183,16 +184,50 @@ test('completion applies to all charities and only an admin may request collecti
   await expect(requestCollection(admin, petition)).rejects.toThrow()
 })
 
-test('approval in flight cannot miss a late pledge', async () => {
+// Pause each writer before commit so the other connection still sees the previous state.
+test('approval in flight freezes both new pledges and existing commitments', async () => {
+  await pledgeCard(member, card, petition, forests, 750)
   await using tx = await beginTransaction()
-  await tx(sql`/* holdPetition */ SELECT id FROM posts WHERE id = ${petition} FOR NO KEY UPDATE`)
+  await lockPetition(tx, petition)
   await tx(sql`/* pendingCompletion */ INSERT INTO petition_completions (petition_id, approved_by_id, evidence)
     VALUES (${petition}, ${admin}, 'proof')`)
   await expect(pledgeCard(member, card, petition, parks, 500)).rejects.toMatchObject({
     code: '55P03',
   })
+  await expect(revokePledge(member, petition, forests)).rejects.toThrow()
   await tx.commit()
-  expect((await petitionAccounting(petition))?.pledgedCents).toBe('0')
+  expect((await petitionAccounting(petition))?.pledgedCents).toBe('750')
+  expect((await pledgeHistory(member)).pledges).toMatchObject([
+    { charityId: forests, status: 'approved', pledgedCents: '750' },
+  ])
+})
+
+test('a challenge in flight prevents collection from bypassing review', async () => {
+  await approveCompletion(admin, petition, 'Done')
+  await using tx = await beginTransaction()
+  await lockPetition(tx, petition)
+  await tx(sql`/* pendingChallenge */
+    INSERT INTO fulfillment_submissions
+      (petition_id, submitted_by_id, kind, body, approved_at, approved_by_id, approval_evidence)
+    SELECT petition_id, ${member}, 'challenge', 'Incomplete', approved_at, approved_by_id, evidence
+    FROM petition_completions WHERE petition_id = ${petition}`)
+  await expect(requestCollection(admin, petition)).rejects.toThrow()
+  await tx.commit()
+  expect(await memberFulfillment(member, petition)).toMatchObject({
+    queued: false,
+    items: [{ kind: 'challenge', resolution: null }],
+  })
+})
+
+test('a collection in flight cannot leave a pending challenge on a queued petition', async () => {
+  await approveCompletion(admin, petition, 'Done')
+  await using tx = await beginTransaction()
+  await lockPetition(tx, petition)
+  await tx(sql`/* pendingCollection */ INSERT INTO collection_requests (petition_id, requested_by_id)
+    VALUES (${petition}, ${admin})`)
+  await expect(submitFulfillment(member, petition, 'challenge', 'Incomplete')).rejects.toThrow()
+  await tx.commit()
+  expect(await memberFulfillment(member, petition)).toMatchObject({ queued: true, items: [] })
 })
 
 test('create rejects empty and repeated beneficiary lists before inserting the post', async () => {

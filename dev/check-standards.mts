@@ -2,10 +2,12 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
+import { type Review, verifyReviews } from './reviewed-settings.mts'
 
 type Declaration = { scope?: string; severity?: string; options?: Record<string, unknown> }
 type Reference = {
   revision: string
+  reviews: Review[]
   localScopes: Record<string, unknown[]>
   otherRules: string[]
   advisory: string[]
@@ -15,7 +17,7 @@ type Reference = {
   differences: { reason: string; rules: string[] }[]
 }
 
-function declarations(repository: string) {
+export function declarations(repository: string) {
   const groups = new Map<string, Declaration[]>()
   const cwd = join(repository, '.no-mistakes/rules')
   const files = new Bun.Glob('**/*.{yml,yaml}').scanSync({ cwd, absolute: true })
@@ -92,7 +94,7 @@ function verifySettings(repository: string, reference: Reference, local: boolean
       assert.deepEqual(actual[key], value, `${repository} differs from the pinned ${id}.${key}`)
     }
   }
-  return new Set(groups.keys())
+  return groups
 }
 
 export function checkStandards(root: string, checkout?: string) {
@@ -108,10 +110,11 @@ export function checkStandards(root: string, checkout?: string) {
     policies.length && adapted.length && expected.size === all.length,
     'Empty or duplicate rule IDs',
   )
-  if (checkout) {
-    const upstream = verifySettings(checkout, reference, false)
-    compare(upstream, expected, 'Reference inventory')
-    compare(expected, upstream, 'Supplied checkout')
+  const upstream = checkout ? verifySettings(checkout, reference, false) : undefined
+  if (upstream) {
+    const ids = new Set(upstream.keys())
+    compare(ids, expected, 'Reference inventory')
+    compare(expected, ids, 'Supplied checkout')
   }
   const local = verifySettings(root, reference, true)
   for (const { reason, rules } of reference.differences) {
@@ -121,8 +124,10 @@ export function checkStandards(root: string, checkout?: string) {
       assert(!local.has(id), `Remove obsolete difference: ${id}`)
     }
   }
-  compare(expected, local, 'Local policy')
-  return `Verified ${expected.size} shared rule IDs against ${reference.revision}, ${all.length - expected.size} documented differences. Checked ${policies.length} complete declarations and common options for ${adapted.length} rules.`
+  compare(expected, new Set(local.keys()), 'Local policy')
+  const reviewed = new Set([...expected].filter(id => !Object.hasOwn(reference.exact, id)))
+  verifyReviews(reference.reviews, reviewed, local, upstream)
+  return `Verified ${expected.size} shared rule IDs against ${reference.revision}, ${all.length - expected.size} documented differences. Checked ${policies.length} complete declarations and common options for ${adapted.length} rules. Verified ${reviewed.size} reviewed adaptations.`
 }
 
 if (import.meta.main) console.info(checkStandards('.', process.argv[2]))

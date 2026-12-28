@@ -20,7 +20,14 @@
 - rule: test-no-retries
   scope: repository
   options:
-    testCommands: [[bun, test], [bun, run, test], [bun, run, coverage], [bun, run, e2e]]
+    testCommands:
+      [
+        [bun, test],
+        [bun, run, test],
+        [bun, run, coverage],
+        [bun, run, test:import],
+        [bun, run, e2e],
+      ]
     files: [playwright.config.ts]
 - rule: test-fixture-size-cap
   scope: repository
