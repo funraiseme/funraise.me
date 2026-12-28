@@ -11,6 +11,18 @@
         "declined"
       ]
     },
+    "fulfillment_decisions": {
+      "values": [
+        "accept",
+        "dismiss"
+      ]
+    },
+    "fulfillment_kinds": {
+      "values": [
+        "evidence",
+        "challenge"
+      ]
+    },
     "ledger_kinds": {
       "values": [
         "settlement",
@@ -391,6 +403,491 @@
           "charity_id"
         ],
         "definition": "PRIMARY KEY (owner_id, petition_id, charity_id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "charity_applications": {
+      "checkConstraints": {
+        "ck_charity_applications__decision": {
+          "definition": "CHECK (((num_nonnulls(approved_at, rejected_at) = ((reviewed_by_id IS NOT NULL))::integer) AND ((rejected_at IS NOT NULL) = (rejection_reason IS NOT NULL)) AND ((rejection_reason IS NULL) OR ((char_length(btrim(rejection_reason)) >= 1) AND (char_length(btrim(rejection_reason)) <= 500)))))",
+          "validated": true
+        },
+        "ck_charity_applications__ein": {
+          "definition": "CHECK (((ein ~ '^[0-9]{9}$'::text) AND (ein <> '000000000'::text)))",
+          "validated": true
+        },
+        "ck_charity_applications__evidence": {
+          "definition": "CHECK (((char_length(btrim(evidence)) >= 1) AND (char_length(btrim(evidence)) <= 2000)))",
+          "validated": true
+        },
+        "ck_charity_applications__legal_name": {
+          "definition": "CHECK (((char_length(btrim(legal_name)) >= 1) AND (char_length(btrim(legal_name)) <= 180)))",
+          "validated": true
+        },
+        "ck_charity_applications__revocation": {
+          "definition": "CHECK ((((revoked_at IS NULL) = (revoked_by_id IS NULL)) AND ((revoked_at IS NULL) OR (approved_at IS NOT NULL))))",
+          "validated": true
+        },
+        "ck_charity_applications__type": {
+          "definition": "CHECK ((topic_type = 'charity'::topic_types))",
+          "validated": true
+        },
+        "ck_charity_applications__website": {
+          "definition": "CHECK (((website ~~ 'https://%'::text) AND (char_length(website) <= 2048)))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "approved_at": {
+          "collation": null,
+          "comment": "Time an administrator accepted this application for use on the platform.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 11
+        },
+        "charity_id": {
+          "collation": null,
+          "comment": "Charity topic seeking eligibility for new petitions.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "created_at": {
+          "collation": null,
+          "comment": "Time submitted for review.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "now()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 9
+        },
+        "ein": {
+          "collation": null,
+          "comment": "Applicant supplied employer identification number, nine digits without punctuation.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 6
+        },
+        "evidence": {
+          "collation": null,
+          "comment": "Supporting material supplied privately for administrator review. Never include on public profiles.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 8
+        },
+        "id": {
+          "collation": null,
+          "comment": "UUIDv7 identifying the exact submission being reviewed.",
+          "dataType": "uuid",
+          "defaultExpression": "uuidv7()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "legal_name": {
+          "collation": null,
+          "comment": "Public name of the legal entity supplied by the applicant.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 5
+        },
+        "rejected_at": {
+          "collation": null,
+          "comment": "Time an administrator declined the submission.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 12
+        },
+        "rejection_reason": {
+          "collation": null,
+          "comment": "Private explanation for the applicant when declined.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 13
+        },
+        "reviewed_by_id": {
+          "collation": null,
+          "comment": "Administrator recording the decision, null while pending.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 10
+        },
+        "revoked_at": {
+          "collation": null,
+          "comment": "Time this profile ceased being eligible for new petitions.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 15
+        },
+        "revoked_by_id": {
+          "collation": null,
+          "comment": "Administrator who withdrew approval.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 14
+        },
+        "submitted_by_id": {
+          "collation": null,
+          "comment": "Member entitled to read private rejection feedback.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 4
+        },
+        "topic_type": {
+          "collation": null,
+          "comment": "Restricts applications to charity topics.",
+          "dataType": "topic_types",
+          "defaultExpression": "'charity'::topic_types",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        },
+        "website": {
+          "collation": null,
+          "comment": "Public HTTPS website supplied for administrator review.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 7
+        }
+      },
+      "comment": "Member submissions for administrator review, approved topic profiles and applicant feedback. Retain decisions with the charity record.",
+      "foreignKeys": {
+        "fk_charity_applications__charity_id_topic_type": {
+          "columns": [
+            "charity_id",
+            "topic_type"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (charity_id, topic_type) REFERENCES topics(id, type) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id",
+            "type"
+          ],
+          "referencedTable": "topics",
+          "validated": true
+        },
+        "fk_charity_applications__reviewed_by_id": {
+          "columns": [
+            "reviewed_by_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (reviewed_by_id) REFERENCES users(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        },
+        "fk_charity_applications__revoked_by_id": {
+          "columns": [
+            "revoked_by_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (revoked_by_id) REFERENCES users(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        },
+        "fk_charity_applications__submitted_by_id": {
+          "columns": [
+            "submitted_by_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (submitted_by_id) REFERENCES users(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "idx_charity_applications__charity_id_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_charity_applications__charity_id_id ON public.charity_applications USING btree (charity_id, id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "charity_id",
+              "descending": false,
+              "expression": "charity_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_charity_applications__pending": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_charity_applications__pending ON public.charity_applications USING btree (id) WHERE (reviewed_by_id IS NULL)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": "(reviewed_by_id IS NULL)",
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_charity_applications__reviewed_by_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_charity_applications__reviewed_by_id ON public.charity_applications USING btree (reviewed_by_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "reviewed_by_id",
+              "descending": false,
+              "expression": "reviewed_by_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_charity_applications__revoked_by_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_charity_applications__revoked_by_id ON public.charity_applications USING btree (revoked_by_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "revoked_by_id",
+              "descending": false,
+              "expression": "revoked_by_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_charity_applications__submitted_by_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_charity_applications__submitted_by_id ON public.charity_applications USING btree (submitted_by_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "submitted_by_id",
+              "descending": false,
+              "expression": "submitted_by_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "pk_charity_applications": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_charity_applications ON public.charity_applications USING btree (id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        },
+        "uq_charity_applications__approved_ein": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE UNIQUE INDEX uq_charity_applications__approved_ein ON public.charity_applications USING btree (ein) WHERE ((approved_at IS NOT NULL) AND (revoked_at IS NULL))",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": "pg_catalog.\"default\"",
+              "column": "ein",
+              "descending": false,
+              "expression": "ein",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.text_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": "((approved_at IS NOT NULL) AND (revoked_at IS NULL))",
+          "primary": false,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        },
+        "uq_charity_applications__current": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE UNIQUE INDEX uq_charity_applications__current ON public.charity_applications USING btree (charity_id) WHERE ((rejected_at IS NULL) AND (revoked_at IS NULL))",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "charity_id",
+              "descending": false,
+              "expression": "charity_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": "((rejected_at IS NULL) AND (revoked_at IS NULL))",
+          "primary": false,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "id"
+        ],
+        "definition": "PRIMARY KEY (id)"
       },
       "relationKind": "table",
       "rowSecurity": {
@@ -1232,6 +1729,480 @@
       "varcharOperators": {},
       "visibleVarcharComparison": false
     },
+    "fulfillment_submissions": {
+      "checkConstraints": {
+        "ck_fulfillment_submissions__body": {
+          "definition": "CHECK (((length(btrim(body)) >= 1) AND (length(btrim(body)) <= 4000)))",
+          "validated": true
+        },
+        "ck_fulfillment_submissions__post_type": {
+          "definition": "CHECK ((post_type = 'petition'::post_types))",
+          "validated": true
+        },
+        "ck_fulfillment_submissions__resolution": {
+          "definition": "CHECK ((((resolution IS NULL) AND (reason IS NULL) AND (resolved_at IS NULL) AND (resolved_by_id IS NULL)) OR ((resolution IS NOT NULL) AND (reason IS NOT NULL) AND ((length(btrim(reason)) >= 1) AND (length(btrim(reason)) <= 4000)) AND (resolved_at IS NOT NULL) AND (resolved_by_id IS NOT NULL))))",
+          "validated": true
+        },
+        "ck_fulfillment_submissions__snapshot": {
+          "definition": "CHECK ((((kind = 'challenge'::fulfillment_kinds) AND (approved_at IS NOT NULL) AND (approved_by_id IS NOT NULL) AND (approval_evidence IS NOT NULL)) OR ((kind = 'evidence'::fulfillment_kinds) AND (approved_at IS NULL) AND (approved_by_id IS NULL) AND (approval_evidence IS NULL))))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "approval_evidence": {
+          "collation": null,
+          "comment": "Original completion evidence preserved for the challenge.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 10
+        },
+        "approved_at": {
+          "collation": null,
+          "comment": "Approval time at the point of challenge.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 8
+        },
+        "approved_by_id": {
+          "collation": null,
+          "comment": "Original approving staff member.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 9
+        },
+        "body": {
+          "collation": null,
+          "comment": "Member statement visible to the sender and staff.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 6
+        },
+        "created_at": {
+          "collation": null,
+          "comment": "Time the statement was filed.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "now()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 7
+        },
+        "id": {
+          "collation": null,
+          "comment": "UUIDv7 identifying one submission.",
+          "dataType": "uuid",
+          "defaultExpression": "uuidv7()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "kind": {
+          "collation": null,
+          "comment": "Supporting evidence or a challenge to an approval.",
+          "dataType": "fulfillment_kinds",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 5
+        },
+        "petition_id": {
+          "collation": null,
+          "comment": "Petition to which this review applies.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "post_type": {
+          "collation": null,
+          "comment": "Restricts this workflow to petitions.",
+          "dataType": "post_types",
+          "defaultExpression": "'petition'::post_types",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        },
+        "reason": {
+          "collation": null,
+          "comment": "Decision rationale shared with the submitter.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 12
+        },
+        "resolution": {
+          "collation": null,
+          "comment": "Staff decision. Null during review.",
+          "dataType": "fulfillment_decisions",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 11
+        },
+        "resolved_at": {
+          "collation": null,
+          "comment": "Time staff closed the review.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 13
+        },
+        "resolved_by_id": {
+          "collation": null,
+          "comment": "Staff member who recorded the decision.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 14
+        },
+        "submitted_by_id": {
+          "collation": null,
+          "comment": "Account that supplied the information.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 4
+        }
+      },
+      "comment": "Member evidence and challenges with staff decisions. A challenge preserves the original approval even after reopening.",
+      "foreignKeys": {
+        "fk_fulfillment_submissions__approved_by_id": {
+          "columns": [
+            "approved_by_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (approved_by_id) REFERENCES users(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        },
+        "fk_fulfillment_submissions__petition_id_post_type": {
+          "columns": [
+            "petition_id",
+            "post_type"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (petition_id, post_type) REFERENCES posts(id, type) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id",
+            "type"
+          ],
+          "referencedTable": "posts",
+          "validated": true
+        },
+        "fk_fulfillment_submissions__resolved_by_id": {
+          "columns": [
+            "resolved_by_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (resolved_by_id) REFERENCES users(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        },
+        "fk_fulfillment_submissions__submitted_by_id": {
+          "columns": [
+            "submitted_by_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (submitted_by_id) REFERENCES users(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "idx_fulfillment_submissions__approved_by_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_fulfillment_submissions__approved_by_id ON public.fulfillment_submissions USING btree (approved_by_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "approved_by_id",
+              "descending": false,
+              "expression": "approved_by_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_fulfillment_submissions__pending": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_fulfillment_submissions__pending ON public.fulfillment_submissions USING btree (id) WHERE (resolution IS NULL)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": "(resolution IS NULL)",
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_fulfillment_submissions__petition_id_post_type": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_fulfillment_submissions__petition_id_post_type ON public.fulfillment_submissions USING btree (petition_id, post_type)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "petition_id",
+              "descending": false,
+              "expression": "petition_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "post_type",
+              "descending": false,
+              "expression": "post_type",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.enum_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_fulfillment_submissions__resolved_by_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_fulfillment_submissions__resolved_by_id ON public.fulfillment_submissions USING btree (resolved_by_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "resolved_by_id",
+              "descending": false,
+              "expression": "resolved_by_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_fulfillment_submissions__submitted_by_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_fulfillment_submissions__submitted_by_id ON public.fulfillment_submissions USING btree (submitted_by_id, petition_id, id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "submitted_by_id",
+              "descending": false,
+              "expression": "submitted_by_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "petition_id",
+              "descending": false,
+              "expression": "petition_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "pk_fulfillment_submissions": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_fulfillment_submissions ON public.fulfillment_submissions USING btree (id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        },
+        "uq_fulfillment_submissions__pending": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE UNIQUE INDEX uq_fulfillment_submissions__pending ON public.fulfillment_submissions USING btree (petition_id, kind, submitted_by_id) WHERE (resolution IS NULL)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "petition_id",
+              "descending": false,
+              "expression": "petition_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "kind",
+              "descending": false,
+              "expression": "kind",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.enum_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "submitted_by_id",
+              "descending": false,
+              "expression": "submitted_by_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": "(resolution IS NULL)",
+          "primary": false,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "id"
+        ],
+        "definition": "PRIMARY KEY (id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
     "hidden_posts": {
       "checkConstraints": {},
       "columns": {
@@ -1789,6 +2760,39 @@
           ],
           "live": true,
           "predicate": "(state = 'ready'::charge_states)",
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_payment_charges__state_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_payment_charges__state_id ON public.payment_charges USING btree (state, id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "state",
+              "descending": false,
+              "expression": "state",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.enum_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
           "primary": false,
           "ready": true,
           "unique": false,
@@ -2453,6 +3457,292 @@
       "varcharOperators": {},
       "visibleVarcharComparison": false
     },
+    "payment_notification_outbox": {
+      "checkConstraints": {
+        "ck_payment_notification_outbox__attempts": {
+          "definition": "CHECK (((attempts >= 0) AND (attempts <= 5)))",
+          "validated": true
+        },
+        "ck_payment_notification_outbox__delivery": {
+          "definition": "CHECK ((((claimed_at IS NULL) AND (sent_at IS NULL) AND (attempts < 5)) OR ((claimed_at IS NOT NULL) AND (attempts > 0))))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "attempts": {
+          "collation": null,
+          "comment": "Count of delivery claims, capped at five.",
+          "dataType": "smallint",
+          "defaultExpression": "0",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 4
+        },
+        "charge_id": {
+          "collation": null,
+          "comment": "Receipt reference and unique key for the terminal outcome.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "claimed_at": {
+          "collation": null,
+          "comment": "Committed before SES dispatch. A stale unsent claim requires operator review.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 5
+        },
+        "created_at": {
+          "collation": null,
+          "comment": "Time the charge outcome was recorded.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "now()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "next_attempt_at": {
+          "collation": null,
+          "comment": "Earliest delivery time after explicit provider throttling.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "now()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        },
+        "sent_at": {
+          "collation": null,
+          "comment": "Time SES acknowledged the message, without implying inbox delivery.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 6
+        }
+      },
+      "comment": "One private result notice per settled or declined charge. Preview charges never send.",
+      "foreignKeys": {
+        "fk_payment_notification_outbox__charge_id": {
+          "columns": [
+            "charge_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (charge_id) REFERENCES payment_charges(id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "payment_charges",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "idx_payment_notification_outbox__pending": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_payment_notification_outbox__pending ON public.payment_notification_outbox USING btree (next_attempt_at, charge_id) WHERE (claimed_at IS NULL)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "next_attempt_at",
+              "descending": false,
+              "expression": "next_attempt_at",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.timestamptz_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "charge_id",
+              "descending": false,
+              "expression": "charge_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": "(claimed_at IS NULL)",
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "pk_payment_notification_outbox": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_payment_notification_outbox ON public.payment_notification_outbox USING btree (charge_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "charge_id",
+              "descending": false,
+              "expression": "charge_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "charge_id"
+        ],
+        "definition": "PRIMARY KEY (charge_id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "payment_refund_reviews": {
+      "checkConstraints": {
+        "ck_payment_refund_reviews__reason": {
+          "definition": "CHECK ((reason = ANY (ARRAY['sale'::text, 'credits'::text, 'ledger'::text])))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "charge_id": {
+          "collation": null,
+          "comment": "Settled charge whose refund history needs review.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "created_at": {
+          "collation": null,
+          "comment": "First time the worker detected conflicting evidence.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "now()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        },
+        "reason": {
+          "collation": null,
+          "comment": "Mismatch in the sale, refund credits or existing ledger. Never store raw provider payloads.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        }
+      },
+      "comment": "Quarantined sandbox charges excluded from automated and imported refunds pending independent review.",
+      "foreignKeys": {
+        "fk_payment_refund_reviews__charge_id": {
+          "columns": [
+            "charge_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (charge_id) REFERENCES payment_charges(id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "payment_charges",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "pk_payment_refund_reviews": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_payment_refund_reviews ON public.payment_refund_reviews USING btree (charge_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "charge_id",
+              "descending": false,
+              "expression": "charge_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "charge_id"
+        ],
+        "definition": "PRIMARY KEY (charge_id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
     "petition_charities": {
       "checkConstraints": {
         "ck_petition_charities__post_type": {
@@ -2613,6 +3903,130 @@
           "charity_id"
         ],
         "definition": "PRIMARY KEY (petition_id, charity_id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "petition_deadlines": {
+      "checkConstraints": {
+        "ck_petition_deadlines__expires_at": {
+          "definition": "CHECK (isfinite(expires_at))",
+          "validated": true
+        },
+        "ck_petition_deadlines__post_type": {
+          "definition": "CHECK ((post_type = 'petition'::post_types))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "expires_at": {
+          "collation": null,
+          "comment": "Exclusive deadline for pledging or approving. An existing approval remains collectible afterward.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        },
+        "petition_id": {
+          "collation": null,
+          "comment": "Petition with a creator-selected deadline.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "post_type": {
+          "collation": null,
+          "comment": "Restricts deadlines to petition posts.",
+          "dataType": "post_types",
+          "defaultExpression": "'petition'::post_types",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        }
+      },
+      "comment": "Optional creator-selected cutoffs for new pledges and completion approval. Petitions without a row remain open until approved.",
+      "foreignKeys": {
+        "fk_petition_deadlines__petition_id_post_type": {
+          "columns": [
+            "petition_id",
+            "post_type"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (petition_id, post_type) REFERENCES posts(id, type) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id",
+            "type"
+          ],
+          "referencedTable": "posts",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "pk_petition_deadlines": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_petition_deadlines ON public.petition_deadlines USING btree (petition_id, post_type)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "petition_id",
+              "descending": false,
+              "expression": "petition_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "post_type",
+              "descending": false,
+              "expression": "post_type",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.enum_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "petition_id",
+          "post_type"
+        ],
+        "definition": "PRIMARY KEY (petition_id, post_type)"
       },
       "relationKind": "table",
       "rowSecurity": {
@@ -4638,6 +6052,296 @@
       "varcharOperators": {},
       "visibleVarcharComparison": false
     },
+    "user_notifications": {
+      "checkConstraints": {
+        "ck_user_notifications__distinct": {
+          "definition": "CHECK ((user_id <> actor_user_id))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "actor_user_id": {
+          "collation": null,
+          "comment": "Follower or reply author.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        },
+        "created_at": {
+          "collation": null,
+          "comment": "When the follow or reply was recorded.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "now()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 5
+        },
+        "id": {
+          "collation": null,
+          "comment": "UUIDv7 keyset cursor for this event.",
+          "dataType": "uuid",
+          "defaultExpression": "uuidv7()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "read_at": {
+          "collation": null,
+          "comment": "First acknowledgement by the recipient.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 6
+        },
+        "reply_id": {
+          "collation": null,
+          "comment": "Reply to the recipient. Null denotes a follow, removed on unfollow.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 4
+        },
+        "user_id": {
+          "collation": null,
+          "comment": "Only this recipient may read or acknowledge the event.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        }
+      },
+      "comment": "Personal inbox of new follows and replies to authored posts.",
+      "foreignKeys": {
+        "fk_user_notifications__actor_user_id": {
+          "columns": [
+            "actor_user_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        },
+        "fk_user_notifications__reply_id": {
+          "columns": [
+            "reply_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (reply_id) REFERENCES post_replies(id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "post_replies",
+          "validated": true
+        },
+        "fk_user_notifications__user_id": {
+          "columns": [
+            "user_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "idx_user_notifications__actor_user_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_user_notifications__actor_user_id ON public.user_notifications USING btree (actor_user_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "actor_user_id",
+              "descending": false,
+              "expression": "actor_user_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_user_notifications__user_id_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_user_notifications__user_id_id ON public.user_notifications USING btree (user_id, id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "user_id",
+              "descending": false,
+              "expression": "user_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "pk_user_notifications": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_user_notifications ON public.user_notifications USING btree (id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        },
+        "uq_user_notifications__follow": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE UNIQUE INDEX uq_user_notifications__follow ON public.user_notifications USING btree (user_id, actor_user_id) WHERE (reply_id IS NULL)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "user_id",
+              "descending": false,
+              "expression": "user_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "actor_user_id",
+              "descending": false,
+              "expression": "actor_user_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": "(reply_id IS NULL)",
+          "primary": false,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        },
+        "uq_user_notifications__reply_id": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX uq_user_notifications__reply_id ON public.user_notifications USING btree (reply_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "reply_id",
+              "descending": false,
+              "expression": "reply_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "id"
+        ],
+        "definition": "PRIMARY KEY (id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {
+        "uq_user_notifications__reply_id": {
+          "columns": [
+            "reply_id"
+          ],
+          "definition": "UNIQUE (reply_id)"
+        }
+      },
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
     "user_profiles": {
       "checkConstraints": {
         "ck_user_profiles__name": {
@@ -5125,6 +6829,19 @@
     }
   },
   "views": {
+    "view_collectible_charges": {
+      "columns": {
+        "charge_id": {
+          "dataType": "uuid",
+          "ordinalPosition": 1
+        }
+      },
+      "comment": "Ready charges still eligible at dispatch and again when claimed by a worker.",
+      "definition": " SELECT c.id AS charge_id\n   FROM payment_charges c\n     JOIN verified_charities v ON v.charity_id = c.charity_id\n  WHERE c.state = 'ready'::charge_states AND NOT (EXISTS ( SELECT 1\n           FROM hidden_posts h\n          WHERE h.post_id = c.petition_id));",
+      "indexes": {},
+      "materialized": false,
+      "visibleVarcharComparison": false
+    },
     "view_petition_charities": {
       "columns": {
         "charity_id": {

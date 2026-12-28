@@ -28,7 +28,10 @@ the server need to apply the public figure rule.
    processor stores the card and returns a token. Signing triggers no donation charge.
 2. Authorized staff record evidence when approving completion. If the action never happens,
    no collection is scheduled. Members can cancel each pledge independently in their account
-   before approval. There is no automatic expiration.
+   before approval. A creator can set an approval deadline in UTC. With no deadline,
+   the petition stays open. At the deadline, an unapproved petition closes to new pledges,
+   evidence and completion approval. Its existing pledges remain uncharged. Approval before
+   the deadline permits later collection, subject to challenges.
 3. An administrator separately starts collection. A background worker charges
    each eligible pledge once. A timeout requires reconciliation with the processor before
    another attempt. A failed charge contributes nothing to collected funds.
@@ -108,6 +111,41 @@ database whose name begins with `voucha-tmp-` and listens on loopback. Valkey ho
 the session for 24 hours. The pledges remain in PostgreSQL after the session expires.
 Use a dedicated preview database and Valkey instance. There is no live card processing.
 
+### Evidence and challenges
+
+Sign in and open the petition to submit evidence. Staff review incoming evidence under
+**Verification** and record a reason for each decision. Accepting an evidence submission
+does not authorize collection. An authorized reviewer must separately approve completion.
+Members can challenge an approval before an administrator requests collection. There is
+no mandatory waiting period between approval and collection.
+
+The same petition lock serializes pledges, approval, cancellation, challenges and the
+collection request. Pending challenges block collection. Upholding a challenge reopens
+the petition, subject to its original deadline, and preserves the earlier approval in
+the challenge record. Reviewers cannot decide their own submissions. An administrator
+must approve again or delegate approval before a reopened petition can be collected.
+
+### Charity applications
+
+Choose a charity topic and submit the registered name, US EIN, HTTPS website and private
+supporting evidence. In **Staff → Charities**, review the evidence independently before
+approving or give a reason for rejection. Applicants can correct and resubmit. An admin
+cannot approve their own submission. Only approved identity details appear publicly.
+This workflow does not query the IRS or verify a bank account.
+
+Revoking verification stops new pledges to that charity. A previously approved topic
+retains its EIN when applying again. The worker checks beneficiary verification and
+petition visibility before claiming a job, including one already in the queue. Revocation
+cannot recall an in-flight payment. Check **Staff → Payments** for held charges.
+
+### Notifications and receipts
+
+The private inbox lists replies and new followers. Unfollowing removes the notification,
+and moderation hides affected content from the inbox. Members can mark individual items
+as read. **My pledges** shows amounts, deadlines, settlement receipts and recorded refunds.
+Sandbox receipts are not tax documents. The [operator guide](infra/README.md) covers
+email delivery, uncertain outcomes and refund reconciliation.
+
 ### Staff and payments
 
 Only administrators can approve completion by default. In the staff console an administrator
@@ -119,7 +157,9 @@ attempt remains blocked from automatic resubmission.
 
 `GET /api/v1/payments/accounting/:id` separates pending, declined, uncertain and settled
 amounts from deductions and balances for each charity. An unpaid pledge is never a settlement.
-Fees, refunds, disputes and payouts require verified event records. There is no automated
+The sandbox worker reconciles settled refunds against the original Braintree sale.
+Conflicting evidence appears under **Staff → Payments → Refund review**. Other fees,
+disputes and payouts require verified reports through the operator import. There is no automated
 charity disbursement or live gateway. Do not use these totals as evidence of real transfers.
 
 ### Sandbox infrastructure

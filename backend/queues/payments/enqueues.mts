@@ -37,6 +37,7 @@ export async function dispatchCollections(queue: Queue<ChargeJob, void>) {
   await prepareCharges()
   const { rows } = await psql.write<{ id: string }>(sql`/* readyCharges */
     SELECT c.id FROM payment_charges AS c
+    JOIN view_collectible_charges eligible ON eligible.charge_id = c.id
     JOIN card_pledges AS p USING (owner_id, petition_id, charity_id)
     JOIN payment_methods AS m USING (owner_id, card_id)
     WHERE c.state = 'ready' AND m.provider = ${paymentProvider()}

@@ -11,14 +11,15 @@ async function login(page: Page, email: string) {
   await expect(page.getByTestId('sign-out')).toBeVisible()
 }
 
-test('only authorized staff approve evidence and an admin collects each beneficiary separately', async ({ page }) => {
-  await login(page, crypto.randomUUID() + '@example.test')
-  await expect(page.getByTestId('save-card')).toHaveCount(0)
-  await page.getByTestId('test-card').click()
-  await expect(page.getByTestId('card-saved')).toBeVisible()
+test('only authorized staff approve evidence and an admin collects each beneficiary separately', async ({ page: donor, browser }) => {
+  const supporter = crypto.randomUUID() + '@example.test'
+  await login(donor, supporter)
+  await expect(donor.getByTestId('save-card')).toHaveCount(0)
+  await donor.getByTestId('test-card').click()
+  await expect(donor.getByTestId('card-saved')).toBeVisible()
   const title = 'Keep parks open ' + crypto.randomUUID()
   const charityIds = ['019d1100-0000-7000-8000-000000000002', '019d1100-0000-7000-8000-000000000003']
-  const publish = await page.request.post('/api/v1/posts', { data: {
+  const publish = await donor.request.post('/api/v1/posts', { data: {
     title, type: 'petition', body: 'Publish the extended park hours.',
     topicId: '019d1100-0000-7000-8000-000000000008', charityIds,
   } })
@@ -26,17 +27,16 @@ test('only authorized staff approve evidence and an admin collects each benefici
   const { id } = await publish.json()
   async function pledgeTo(index: number) {
     const charityId = charityIds[index]
-    const pledge = await page.request.post('/api/v1/petitions/' + id + '/pledges', { data: { charityId, usdCents: 1000 + index } })
+    const pledge = await donor.request.post('/api/v1/petitions/' + id + '/pledges', { data: { charityId, usdCents: 1000 + index } })
     expect(pledge.status()).toBe(201)
   }
   await pledgeTo(0)
   await pledgeTo(1)
-  const report = await page.request.post('/api/v1/reports', { data: { postId: id, reason: 'Please remove private information' } })
+  const report = await donor.request.post('/api/v1/reports', { data: { postId: id, reason: 'Please remove private information' } })
   expect(report.status()).toBe(201)
-  const forbidden = await page.request.post('/api/v1/admin/petitions/' + id + '/completion', { data: { evidence: 'hours' } })
+  const forbidden = await donor.request.post('/api/v1/admin/petitions/' + id + '/completion', { data: { evidence: 'hours' } })
   expect(forbidden.status()).toBe(403)
-  await page.getByTestId('sign-out').click()
-  await expect(page.getByTestId('login-name')).toBeVisible()
+  const page = await browser.newPage()
   await login(page, 'admin@example.test')
   await page.getByTestId('staff').click()
   await expect(page).toHaveURL('/admin')
@@ -51,6 +51,11 @@ test('only authorized staff approve evidence and an admin collects each benefici
     const { accounting } = await response.json()
     return accounting.charities.map((row: { settledCents: string }) => row.settledCents).sort()
   }).toEqual(['1000', '1001'])
+  await page.getByTestId('admin-tab').filter({ hasText: 'Payments' }).click()
+  await page.getByTestId('payment-filter').filter({ hasText: 'Settled' }).click()
+  await expect(page.getByTestId('payment-filter').filter({ hasText: 'Settled' })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByTestId('payment-public').first()).toBeVisible()
+  await expect(page.getByTestId('payment-next')).toHaveCount(0)
   await page.getByTestId('admin-tab').filter({ hasText: 'Reports' }).click()
   const reported = page.getByRole('article').filter({ hasText: title })
   await reported.getByTestId('apply-change').filter({ hasText: 'Hide content' }).click()
@@ -63,4 +68,13 @@ test('only authorized staff approve evidence and an admin collects each benefici
   await expect(page.getByTestId('admin-more')).toHaveCount(0)
   await page.getByTestId('admin-tab').filter({ hasText: 'Permissions' }).click()
   await expect(page.getByRole('heading', { name: 'Approve completed petitions' })).toBeVisible()
+  await page.getByTestId('account').click()
+  await expect(page.getByTestId('payment-receipt')).toHaveCount(0)
+  await page.getByTestId('sign-out').click()
+  await expect(page.getByTestId('login-name')).toBeVisible()
+  await page.close()
+  await donor.reload()
+  await expect(donor.getByTestId('payment-receipt')).toHaveCount(2)
+  await donor.getByTestId('payment-receipt').first().click()
+  await expect(donor.getByText('Sandbox payment. This is not a tax receipt.').filter({ visible: true })).toHaveCount(1)
 })

@@ -8,12 +8,13 @@ import { submitPledge } from '../lib/api/client/pledges'
 import type { Post } from '../lib/api/server/social'
 import { href, words } from './words'
 import { copy } from './copy'
+import { Deadline } from './components/deadline'
 import { formatUSD } from './money'
 
 type Props = {
   id: string
   locale: keyof typeof copy
-  petition: Pick<Post, 'charities' | 'pledgedCents' | 'completed'>
+  petition: Pick<Post, 'charities' | 'pledgedCents' | 'completed' | 'expired' | 'expiresAt'>
   preview: boolean
   guest: boolean
   needsCard: boolean
@@ -34,11 +35,11 @@ export function PledgeForm({ id, locale, petition, preview, guest, needsCard }: 
   const text = copy[locale]
   const money = formatUSD(locale)
   const labels = words[locale]
-  const closed = petition.completed || needsCard
+  const closed = petition.completed || petition.expired || needsCard
   const available = petition.charities.filter(charity => charity.ownCents === null)
   function confirmPledge(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (pending) return
+    if (pending || closed) return
     const data = new FormData(event.currentTarget)
     const charityId = data.get('charity')
     const usdCents = parseCents(data.get('amount'))
@@ -60,6 +61,7 @@ export function PledgeForm({ id, locale, petition, preview, guest, needsCard }: 
   return (
     <form onSubmit={confirmPledge}>
       <p><strong>{money(petition.pledgedCents)}</strong> {text.pledged}</p>
+      <Deadline es={locale === 'es'} expiresAt={petition.expiresAt} expired={petition.expired} completed={petition.completed} />
       <fieldset disabled={pending || closed} key={available.length}>
         <legend>{closed ? labels.charity : text.choose}</legend>
         {petition.charities.map(charity => (
@@ -85,7 +87,7 @@ export function PledgeForm({ id, locale, petition, preview, guest, needsCard }: 
         )}
       </fieldset>
       {petition.completed && <p className="eyebrow">{labels.complete}</p>}
-      {!petition.completed && needsCard && <Link className="button" data-pw="card-setup" href={href('/account', locale)}>
+      {!petition.completed && !petition.expired && needsCard && <Link className="button" data-pw="card-setup" href={href('/account', locale)}>
         {guest ? labels.signedOut : labels.addCard}
       </Link>}
       <output>{!pending && result === 'saved' && text.saved}</output>

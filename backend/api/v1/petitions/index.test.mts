@@ -13,6 +13,7 @@ import { lockPetition } from '../../../services/petitions/lock.mts'
 import { seedPreview } from '../../../services/preview/fixtures.mts'
 import { readPreviewSession } from '../../../services/preview-session/index.mts'
 import { previewSessionKey } from '../../../services/preview-session/key.mts'
+import { registerAdminRoutes } from '../admin/index.mts'
 import { registerPetitionRoutes } from './index.mts'
 
 if (!new URL(process.env.DATABASE_URL ?? '').pathname.startsWith('/voucha-tmp-')) {
@@ -22,6 +23,8 @@ if (!new URL(process.env.DATABASE_URL ?? '').pathname.startsWith('/voucha-tmp-')
 const petitionId = Bun.randomUUIDv7()
 const charityId = Bun.randomUUIDv7()
 const otherId = Bun.randomUUIDv7()
+const reviewId = Bun.randomUUIDv7()
+const proofId = Bun.randomUUIDv7()
 const path = '/petitions/' + petitionId
 const pledge = { charityId, usdCents: 1234 }
 const previousPreview = process.env.FUNRAISE_PREVIEW
@@ -36,27 +39,36 @@ async function member(name: string) {
 type Member = Awaited<ReturnType<typeof member>>
 let owner: Member
 let admin: Member
+let moderator: Member
 
 beforeAll(async () => {
   process.env.FUNRAISE_PREVIEW = '1'
   owner = await member('Owner')
   admin = await member('Admin')
+  moderator = await member('Moderator')
   await attachCard(owner.id, 'fake-valid-nonce')
   await using tx = await psql.beginTransaction()
+  await tx(sql`/* grantPetitionModerator */ UPDATE users SET role = 'moderator' WHERE id = ${moderator.id}`)
   await tx(sql`/* grantPetitionAdmin */ UPDATE users SET role = 'admin' WHERE id = ${admin.id}`)
   await tx(sql`/* seedChoice */ INSERT INTO topics (id, type, name)
     VALUES (${charityId}, 'charity', 'Food bank'), (${otherId}, 'charity', 'Community center')`)
   await tx(sql`/* verifyChoice */ INSERT INTO verified_charities (charity_id, verified_by_id)
     VALUES (${charityId}, ${admin.id}), (${otherId}, ${admin.id})`)
   await createPetition(tx, { id: petitionId, authorId: admin.id, title: 'Free entry', charityIds: [charityId, otherId] })
+  await createPetition(tx, { id: proofId, authorId: owner.id, title: 'Trail map', charityIds: [charityId] })
+  await createPetition(tx, { id: reviewId, authorId: owner.id, title: 'New trails', charityIds: [charityId] })
   await tx.commit()
 })
 
 afterAll(async () => {
   if (previousPreview === undefined) Reflect.deleteProperty(process.env, 'FUNRAISE_PREVIEW')
   else process.env.FUNRAISE_PREVIEW = previousPreview
-  await Promise.all([revokeSession(owner.session), revokeSession(admin.session)])
+  await Promise.all([revokeSession(owner.session), revokeSession(admin.session), revokeSession(moderator.session)])
   await using tx = await psql.beginTransaction()
+  await tx(sql`/* clearReviewDispatch */ DELETE FROM collection_outbox WHERE petition_id = ${reviewId}`)
+  await tx(sql`/* clearReviews */ DELETE FROM fulfillment_submissions WHERE petition_id IN (${reviewId}, ${proofId})`)
+  await tx(sql`/* clearReviewApproval */ DELETE FROM completions WHERE petition_id = ${reviewId}`)
+  await tx(sql`/* clearReviewPost */ DELETE FROM posts WHERE id IN (${reviewId}, ${proofId})`)
   await tx(sql`/* clearDecisions */ DELETE FROM completions WHERE petition_id = ${petitionId}`)
   await tx(sql`/* clearRevocations */ DELETE FROM revoked_pledges WHERE petition_id = ${petitionId}`)
   await tx(sql`/* clearPromises */ DELETE FROM card_pledges WHERE petition_id = ${petitionId}`)
@@ -64,13 +76,14 @@ afterAll(async () => {
   await tx(sql`/* clearPetitionFixture */ DELETE FROM posts WHERE id = ${petitionId}`)
   await tx(sql`/* clearVerification */ DELETE FROM verified_charities WHERE verified_by_id = ${admin.id}`)
   await tx(sql`/* clearChoice */ DELETE FROM topics WHERE id IN (${charityId}, ${otherId})`)
-  await tx(sql`/* clearSupporters */ DELETE FROM users WHERE id IN (${owner.id}, ${admin.id})`)
+  await tx(sql`/* clearSupporters */ DELETE FROM users WHERE id IN (${owner.id}, ${admin.id}, ${moderator.id})`)
   await tx.commit()
 })
 
 async function serve(preview: boolean) {
   const app = createApp()
   registerPetitionRoutes(app, preview)
+  registerAdminRoutes(app)
   const server = createServer(app.callback()).listen(0, '127.0.0.1')
   await once(server, 'listening')
   const address = server.address()
@@ -173,4 +186,85 @@ test('a database outage is reported separately from a closed petition', async ()
   } finally {
     begin.mockRestore()
   }
+})
+
+test('member evidence is private, accepted separately from approval and reviewed with an explanation', async () => {
+  await using api = await serve(true)
+  const route = '/petitions/' + proofId + '/fulfillment'
+  const queue = '/admin/fulfillment'
+  const user = owner.cookie
+  const staff = admin.cookie
+  const evidence = { kind: 'evidence', body: 'The park has published a trail map.' }
+  const challenge = { kind: 'challenge', body: 'One trail is still closed.' }
+  const accept = { decision: 'accept', reason: 'Verified against the park map.' }
+  await api.request(route, 401)
+  await api.request(queue, 403, user)
+  await api.request('/petitions/' + Bun.randomUUIDv7() + '/fulfillment', 404, user)
+  await api.request(route, 422, user, { kind: 'approve' })
+  await api.request(route, 422, user, { kind: 'evidence', body: ' ' })
+  await api.request(route, 409, user, challenge)
+  const { id } = await (await api.request(route, 201, user, evidence)).json()
+  await api.request(route, 409, user, evidence)
+  const review = '/admin' + route + '/' + id
+  const pending = await (await api.request(queue, 200, staff)).json()
+  expect(pending.items).toContainEqual(expect.objectContaining({ ...evidence, id, own: false }))
+  expect((await (await api.request(route, 200, staff)).json()).items).toEqual([])
+  await api.request(review, 403, user, accept)
+  await api.request(review, 422, staff, { decision: 'skip' })
+  await api.request(review, 422, staff, { decision: 'accept', reason: ' ' })
+  {
+    await using locked = await psql.beginTransaction()
+    await lockPetition(locked, proofId)
+    await api.request(review, 409, staff, accept)
+  }
+  await api.request(review, 200, staff, accept)
+  await api.request(review, 409, staff, accept)
+  const history = await (await api.request(route, 200, user)).json()
+  expect(history.items).toContainEqual({ ...evidence, id, resolution: 'accept', reason: accept.reason })
+  expect(history.approval).toBeNull()
+  const self = await (await api.request(route, 201, staff, evidence)).json()
+  await api.request('/admin' + route + '/' + self.id, 409, staff, accept)
+})
+
+test('challenge filing serializes with collection, preserving approval evidence when the petition reopens', async () => {
+  await using api = await serve(true)
+  const base = '/petitions/' + reviewId
+  const route = base + '/fulfillment'
+  const collect = '/admin' + base + '/collection'
+  const complete = '/admin' + base + '/completion'
+  const staff = admin.cookie
+  const user = owner.cookie
+  const challenge = { kind: 'challenge', body: 'Trail 3 was not opened.' }
+  const accept = { decision: 'accept', reason: 'The trail is still under construction.' }
+  await api.request(complete, 200, staff, { evidence: 'Map posted.' })
+  {
+    await using locked = await psql.beginTransaction()
+    await lockPetition(locked, reviewId)
+    await api.request(collect, 409, staff, {})
+    await api.request(route, 409, user, challenge)
+  }
+  const first = await (await api.request(route, 201, user, challenge)).json()
+  const review = '/admin' + route + '/' + first.id
+  await api.request(collect, 409, staff, {})
+  const listing = await (await api.request('/admin/petitions', 200, staff)).json()
+  expect(listing.petitions).toContainEqual(expect.objectContaining({ id: reviewId, challenged: true }))
+  const related = await (await api.request(route, 201, moderator.cookie, challenge)).json()
+  await api.request(review, 409, moderator.cookie, accept)
+  await api.request(review, 200, staff, accept)
+  const sibling = await (await api.request(route, 200, moderator.cookie)).json()
+  expect(sibling.items).toContainEqual(expect.objectContaining({ id: related.id, resolution: 'accept' }))
+  await api.request(collect, 409, staff, {})
+  const state = await (await api.request(route, 200, user)).json()
+  expect(state.approval).toBeNull()
+  const archived = await psql.read(sql`/* archivedDecision */ SELECT approval_evidence, approved_by_id, resolved_by_id
+    FROM fulfillment_submissions WHERE id = ${first.id}`)
+  expect(archived.rows).toEqual([{ approval_evidence: 'Map posted.', approved_by_id: admin.id, resolved_by_id: admin.id }])
+  await api.request(complete, 200, staff, { evidence: 'The opening ceremony took place.' })
+  const next = await (await api.request(route, 201, user, challenge)).json()
+  await api.request(collect, 409, staff, {})
+  await api.request('/admin' + route + '/' + next.id, 200, staff, { decision: 'dismiss', reason: 'Trail 3 is now open.' })
+  await api.request(collect, 403, user, {})
+  await api.request(collect, 200, staff, {})
+  await api.request(route, 409, user, challenge)
+  expect((await (await api.request(route, 200, user)).json()).queued).toBe(true)
 })

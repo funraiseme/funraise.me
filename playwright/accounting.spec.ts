@@ -47,6 +47,7 @@ test('the public ledger itemizes payments for each charity without donor identit
   await page.getByTestId('accounted-post').click()
   await expect(page.getByRole('heading', { name: /Pine & Peak/ })).toBeVisible()
   await page.getByTestId('post-ledger').click()
+  await expect(page).toHaveURL(/\/accounting\?id=[0-9a-f-]+$/)
   await page.getByTestId('language').click()
   await expect(page.getByRole('heading', { name: 'Cuentas de la petición' })).toBeVisible()
   await expect(first.getByText('Saldo restante')).toBeVisible()

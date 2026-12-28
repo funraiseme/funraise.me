@@ -4,6 +4,14 @@ import { cache } from 'react'
 import { serverApi } from './instance'
 
 export type TopicType = 'person' | 'brand' | 'charity'
+type CharityProfile = { legalName: string; ein: string; website: string }
+type CharityApplication = CharityProfile & { own: boolean; id: string; name: string; charityId: string; evidence: string; createdAt: string }
+export type ApplicationStatus = {
+  pending?: boolean
+  rejectionReason?: string | null
+  profile?: CharityProfile | null
+  limits: { legalName: number; website: number; evidence: number }
+}
 export type Topic = { id: string; type: TopicType; name: string; verified: boolean; publicFigure: boolean; reviewable: boolean }
 export type PostType = 'petition' | 'discussion' | 'review'
 export type Reply = {
@@ -22,6 +30,8 @@ export type Post = Reply & {
   rating: number | null
   pledgedCents: string
   charities: { id: string; name: string; pledgedCents: string; ownCents: string | null }[]
+  expiresAt: string | null
+  expired: boolean
   completed: boolean
   hasImage: boolean
 }
@@ -42,7 +52,7 @@ export const topics = cache(async function topics(type?: TopicType, cursor?: str
 
 export const readTopic = cache(async function readTopic(id: string) {
   try {
-    const data = await serverApi.get<{ topic: Topic }>(`/api/v1/topics/${encodeURIComponent(id)}`)
+    const data = await serverApi.get<{ topic: Topic & { application?: ApplicationStatus } }>(`/api/v1/topics/${encodeURIComponent(id)}`)
     return data.topic
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) notFound()
@@ -76,3 +86,9 @@ export const people = cache(async function people(cursor?: string) {
     '/api/v1/users', { searchParams: { cursor } },
   )
 })
+
+export function pendingCharities(cursor?: string) {
+  return serverApi.get<Page & { applications: CharityApplication[]; reasonLimit: number }>(
+    '/api/v1/admin/charity-applications', { searchParams: { cursor } },
+  )
+}

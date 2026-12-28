@@ -58,6 +58,15 @@ run "services" {
     enable_services = true
   }
   assert {
+    condition = (
+      local.environment.worker.EMAIL_FROM == var.email_from &&
+      jsondecode(aws_iam_role_policy.worker.policy).Statement == [local.send_email] &&
+      local.send_email.Action == ["ses:SendEmail"] &&
+      local.send_email.Condition.StringEquals["ses:FromAddress"] == var.email_from
+    )
+    error_message = "The worker may only send mail using the configured sender."
+  }
+  assert {
     condition     = keys(aws_ecs_service.app) == ["api", "web", "worker"] && keys(aws_cloudwatch_metric_alarm.unavailable) == keys(aws_ecs_service.app)
     error_message = "Every long-running service needs an availability alarm."
   }

@@ -1,3 +1,5 @@
+import { reconcileRefunds } from '../../services/payments/refunds.mts'
+import { sendPaymentNotices } from '../../services/payments/notifications.mts'
 import { reconcileSubmitted } from '../../services/payments/reconcile.mts'
 import { psql } from '../../data-stores/psql/index.mts'
 import { dispatchCollections } from '../../queues/payments/enqueues.mts'
@@ -20,6 +22,21 @@ function sweep() {
     .finally(() => { dispatch = undefined })
 }
 
+let notifying: Promise<void> | undefined
+function notify() {
+  notifying ??= sendPaymentNotices()
+    .then(() => undefined, () => console.error('Payment notification sweep failed'))
+    .finally(() => { notifying = undefined })
+}
+
+let refundCursor: string | null = null
+let checkingRefunds: Promise<void> | undefined
+function refunds() {
+  checkingRefunds ??= reconcileRefunds(refundCursor)
+    .then(next => { refundCursor = next; return undefined }, () => console.error('Refund sweep failed'))
+    .finally(() => { checkingRefunds = undefined })
+}
+
 let cursor: string | null = null
 let pending: Promise<void> | undefined
 function reconcile() {
@@ -33,12 +50,18 @@ try {
   console.info('Payment worker ready')
   sweep()
   reconcile()
+  notify()
+  refunds()
+  const refundTimer = setInterval(refunds, 60000)
+  const notificationTimer = setInterval(notify, 5000)
   const settlementTimer = setInterval(reconcile, 15000)
   const timer = setInterval(sweep, 2000)
   await stop.promise
+  clearInterval(notificationTimer)
+  clearInterval(refundTimer)
   clearInterval(timer)
   clearInterval(settlementTimer)
-  await Promise.all([dispatch, pending])
+  await Promise.all([dispatch, pending, notifying, checkingRefunds])
 } finally {
   await Promise.all([worker.close(), queue.close()])
   await psql.close()

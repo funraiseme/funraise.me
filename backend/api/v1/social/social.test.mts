@@ -5,6 +5,7 @@ import { createApp } from '@jongleberry/api-server'
 import sql from 'sql-template-strings'
 import { psql } from '../../../data-stores/psql/index.mts'
 import { revokeSession, startChallenge, verifyChallenge } from '../../../services/accounts/index.mts'
+import { staffPetitions } from '../../../services/admin/index.mts'
 import { pledgeCard } from '../../../services/petitions/pledge.mts'
 import { registerMediaRoutes } from '../media/index.mts'
 import { registerSocialRoutes } from './index.mts'
@@ -54,6 +55,7 @@ afterAll(async () => {
   await tx(sql`/* cleanSocialCards */ DELETE FROM saved_cards WHERE owner_id = ANY(${ids}::uuid[])`)
   await tx(sql`/* cleanSocialPosts */ DELETE FROM posts WHERE author_user_id = ANY(${ids}::uuid[])`)
   await tx(sql`/* cleanSocialVerifications */ DELETE FROM verified_charities WHERE charity_id = ANY(${topicIds}::uuid[])`)
+  await tx(sql`/* cleanSocialApplications */ DELETE FROM charity_applications WHERE charity_id = ANY(${topicIds}::uuid[])`)
   await tx(sql`/* cleanSocialFigures */ DELETE FROM public_figures WHERE topic_id = ANY(${topicIds}::uuid[])`)
   await tx(sql`/* cleanSocialTopics */ DELETE FROM topics WHERE id = ANY(${topicIds}::uuid[])`)
   await tx(sql`/* cleanSocialUsers */ DELETE FROM users WHERE id = ANY(${ids}::uuid[])`)
@@ -79,6 +81,88 @@ async function topic(type: string, name: string) {
   return id
 }
 
+const applicationsPath = '/admin/charity-applications'
+const details = { legalName: 'Parks Inc.', ein: '45-6789012', website: 'https://parks.example.test/', evidence: 'Private reference' }
+
+async function approveCharity(id: string, ein: string) {
+  const submission = await call('/topics/' + id + '/applications', 1, { ...details, ein }, 201)
+  await call(applicationsPath + '/' + submission.id, 0, { action: 'approve' })
+}
+
+test('charity review requires a decision, protects evidence and supports resubmission after rejection', async () => {
+  const target = await topic('charity', 'Parks Foundation')
+  const route = '/topics/' + target
+  const submit = route + '/applications'
+  await call(route, 0, { verified: true }, 422)
+  await call(submit, undefined, details, 401)
+  await call('/topics/' + await topic('brand', 'Outside') + '/applications', 1, details, 409)
+  const invalidFields = [{ ein: 'bad' }, { ein: '00-0000000' }, { website: 'javascript:alert(1)' },
+    { website: 'https://user:pw@example.test/' }, { legalName: 'x'.repeat(181) }, { evidence: ' '.repeat(30) },
+    { evidence: 'x'.repeat(2001) }]
+  await Promise.all(invalidFields.map(invalid => call(submit, 1, { ...details, ...invalid }, 422)))
+  const first = await call(submit, 1, details, 201)
+  await call(submit, 2, details, 409)
+  const pending = (await call(route)).topic.application
+  expect(pending.pending).toBe(true)
+  expect(pending.profile).toBeNull()
+  expect(pending).not.toHaveProperty('evidence')
+  await call(applicationsPath, 2, undefined, 403)
+  const queue = await call(applicationsPath, 0)
+  expect(queue.applications).toContainEqual(expect.objectContaining({ id: first.id, evidence: details.evidence }))
+  expect((await call(applicationsPath + '?cursor=' + first.id, 0)).applications).toEqual([])
+  const decision = applicationsPath + '/' + first.id
+  await call(decision, 2, { action: 'approve' }, 403)
+  await call(decision, 0, { action: 'ignore' }, 422)
+  await call(decision, 0, { action: 'reject', reason: '' }, 422)
+  const reason = 'Please include a public registry reference.'
+  await call(decision, 0, { action: 'reject', reason })
+  await call(decision, 0, { action: 'approve' }, 409)
+  expect((await call(route, 1)).topic.application.rejectionReason).toBe(reason)
+  expect((await call(route, 2)).topic.application.rejectionReason).toBeNull()
+  await approveCharity(target, details.ein)
+  const approved = (await call(route)).topic
+  expect(approved.verified).toBe(true)
+  expect(approved.application.profile).toEqual({ legalName: details.legalName, website: details.website, ein: '456789012' })
+  expect(JSON.stringify(approved)).not.toContain(details.evidence)
+  await call(submit, 2, details, 409)
+  const other = await topic('charity', 'Another parks foundation')
+  const duplicate = await call('/topics/' + other + '/applications', 1, details, 201)
+  await call(applicationsPath + '/' + duplicate.id, 0, { action: 'approve' }, 409)
+  await call(route, 0, { verified: false })
+  const withdrawn = (await call(route)).topic
+  expect(withdrawn.verified).toBe(false)
+  expect(withdrawn.application.profile).toBeNull()
+  await call(submit, 2, { ...details, ein: '89-7654321' }, 409)
+  const own = await call(submit, 0, details, 201)
+  expect((await call(applicationsPath, 0)).applications).toContainEqual(expect.objectContaining({ id: own.id, own: true }))
+  await call(applicationsPath + '/' + own.id, 0, { action: 'approve' }, 409)
+  expect((await call(route)).topic.verified).toBe(false)
+  await call(applicationsPath + '/' + own.id, 0, { action: 'reject', reason: 'Withdrawn by applicant.' })
+  await call(applicationsPath + '/' + duplicate.id, 0, { action: 'approve' })
+})
+
+test('concurrent decisions cannot both apply to the same submission', async () => {
+  const id = await topic('charity', 'Reading room')
+  const path = '/topics/' + id
+  const { limits } = (await call(path)).topic.application
+  const fields = { ...details, legalName: 'a'.repeat(limits.legalName), evidence: 'b'.repeat(limits.evidence), ein: '56-7890123' }
+  const application = await call(path + '/applications', 1, fields, 201)
+  const review = applicationsPath + '/' + application.id
+  await call(review, 0, { action: 'reject', reason: 'x'.repeat(limits.reason + 1) }, 422)
+  const reason = 'x'.repeat(limits.reason)
+  const outcomes = await Promise.all([{ action: 'approve' }, { action: 'reject', reason }].map(body =>
+    fetch(base + review, {
+      method: 'POST', headers: { cookie: 'funraise-session=' + actors[0].session, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    })))
+  expect(outcomes.map(response => response.status).sort((a, b) => a - b)).toEqual([200, 409])
+  const final = (await call(path, 1)).topic
+  const approved = outcomes[0].ok
+  expect(final.verified).toBe(approved)
+  expect(final.application.rejectionReason).toBe(approved ? null : reason)
+  expect(final.application.pending).toBe(false)
+})
+
 test('verified beneficiaries and following feeds stay separate and hide private pledge amounts', async () => {
   const target = await topic('brand', 'Gear')
   const charity = await topic('charity', 'Parks')
@@ -86,11 +170,11 @@ test('verified beneficiaries and following feeds stay separate and hide private 
   const input = { type: 'petition', title: 'Repair', body: 'Fix equipment', topicId: target, charityIds: [charity, other] }
   await call('/posts', 1, input, 422)
   await call('/topics/' + charity, 1, { verified: true }, 403)
-  await call('/topics/' + charity, 0, { verified: true })
-  await call('/topics/' + other, 0, { verified: true })
+  await approveCharity(charity, '12-3456789')
+  await approveCharity(other, '34-5678901')
   await call('/topics/' + other, 0, { verified: false })
   await call('/posts', 1, input, 422)
-  await call('/topics/' + other, 0, { verified: true })
+  await approveCharity(other, '34-5678901')
   const options = await call('/topics?type=charity&verified=true')
   expect(options.topics).toContainEqual(expect.objectContaining({ id: charity, verified: true }))
   const post = await call('/posts', 1, input, 201)
@@ -197,7 +281,7 @@ test('post covers require ownership, retain only a WebP and stop serving on mode
 test('following pagination keeps tied pledge timestamps distinct and excludes other authors', async () => {
   const target = await topic('brand', 'Repair network')
   const charity = await topic('charity', 'Food rescue')
-  await call('/topics/' + charity, 0, { verified: true })
+  await approveCharity(charity, '23-4567890')
   const owner = actors[2].id
   const card = Bun.randomUUIDv7()
   await psql.write(sql`/* createFeedCard */ INSERT INTO saved_cards (owner_id, card_id)
@@ -232,4 +316,59 @@ test('following pagination keeps tied pledge timestamps distinct and excludes ot
   expect((await call(path + '&cursor=' + feed.nextCursor, 1)).posts).toHaveLength(1)
   expect((await call('/posts?type=discussion&following=true&topicId=' + target, 1)).posts).toEqual([])
   await call('/users/' + owner + '/follow', 1, { following: false })
+})
+
+test('notifications are private, deduplicate follows and respect reply moderation', async () => {
+  const target = await topic('brand', 'Community library')
+  const post = await call('/posts', 0, { type: 'discussion', topicId: target, title: 'Opening hours', body: 'Planning' }, 201)
+  const follow = '/users/' + actors[0].id + '/follow'
+  await call('/notifications', undefined, undefined, 401)
+  await call(follow, 2, { following: true })
+  await call(follow, 2, { following: true })
+  const replies = '/posts/' + post.id + '/replies'
+  await call(replies, 0, { body: 'My own reply' }, 201)
+  const reply = await call(replies, 2, { body: 'Please include weekends' }, 201)
+  const { items } = await call('/notifications', 0)
+  expect(items).toHaveLength(2)
+  expect(items[0]).toMatchObject({ postId: post.id, actorName: 'Reader', read: false })
+  expect(items[1].postId).toBeNull()
+  const read = '/notifications/' + items[0].id + '/read'
+  await call(read, 2, {}, 404)
+  await call(read, 0, {})
+  await call(read, 0, {})
+  expect((await call('/notifications', 0)).items[0].read).toBe(true)
+  expect((await call('/notifications?cursor=' + items[0].id, 0)).items).toEqual([items[1]])
+  await call(follow, 2, { following: false })
+  const report = await call('/reports', 1, { reason: 'Duplicate', postId: post.id, replyId: reply.id }, 201)
+  await call('/reports/' + report.id, 0, { action: 'hide' })
+  expect((await call('/notifications', 0)).items).toEqual([])
+})
+
+test('petition deadlines are optional future UTC instants, preserved across feed and details', async () => {
+  const topicId = await topic('brand', 'Cinema')
+  const charityId = await topic('charity', 'Film archive')
+  await approveCharity(charityId, '72-8866886')
+  const input = {
+    type: 'petition', topicId, title: 'Host a screening', body: 'Show the restored film.', charityIds: [charityId],
+  }
+  const expiresAt = new Date(Date.now() + 86_400_000).toISOString()
+  await call('/posts', 1, { ...input, type: 'discussion', expiresAt }, 422)
+  const invalid = [true, '', '2030-02-30T12:00:00Z', '2099-03-01T24:00:00Z', '2099-01-01T00:00:00',
+    '2099-01-01T00:00:00-03:00', '2020-01-01T00:00:00Z', '2099-12-01T99:00:00Z']
+  await Promise.all(invalid.map(value => call('/posts', 1, { ...input, expiresAt: value }, 422)))
+  const open = await call('/posts', 1, { ...input, expiresAt: null }, 201)
+  const cutoff = await call('/posts', 1, { ...input, expiresAt }, 201)
+  const route = '/posts/' + cutoff.id
+  expect((await call(route)).post).toMatchObject({ expiresAt, expired: false })
+  const feed = '/posts?type=petition&topicId=' + topicId
+  const { posts } = await call(feed)
+  expect(posts).toContainEqual(expect.objectContaining({ id: open.id, expiresAt: null, expired: false }))
+  expect(posts).toContainEqual(expect.objectContaining({ id: cutoff.id, expiresAt, expired: false }))
+  await psql.write(sql`/* simulateDeadline */ UPDATE petition_deadlines
+    SET expires_at = '2020-01-01T00:00:00Z' WHERE petition_id = ${cutoff.id}`)
+  expect((await call(route)).post).toMatchObject({ expired: true, completed: false })
+  expect((await staffPetitions(null)).petitions).toContainEqual(expect.objectContaining({
+    id: cutoff.id, expired: true, expiresAt: new Date('2020-01-01T00:00:00Z'),
+  }))
+  expect((await call(feed)).posts).toContainEqual(expect.objectContaining({ id: cutoff.id, expired: true }))
 })

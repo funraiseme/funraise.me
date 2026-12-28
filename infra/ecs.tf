@@ -9,7 +9,7 @@ locals {
       FUNRAISE_IMAGE_BUCKET = aws_s3_bucket.images.id
     }
     web     = { API_ORIGIN = var.api_origin, WEB_ORIGIN = var.web_origin }
-    worker  = {}
+    worker  = { EMAIL_FROM = var.email_from }
     migrate = {}
   }
 }
@@ -36,7 +36,7 @@ resource "aws_ecs_task_definition" "task" {
   cpu                      = "512"
   memory                   = "1024"
   execution_role_arn       = aws_iam_role.execution[each.key].arn
-  task_role_arn            = each.key == "api" ? aws_iam_role.api.arn : null
+  task_role_arn            = lookup({ api = aws_iam_role.api.arn, worker = aws_iam_role.worker.arn }, each.key, null)
   runtime_platform {
     cpu_architecture        = "ARM64"
     operating_system_family = "LINUX"
@@ -88,7 +88,7 @@ resource "aws_ecs_service" "app" {
       container_port   = local.ports[each.key]
     }
   }
-  depends_on = [aws_iam_role_policy.execution, aws_iam_role_policy.api, aws_s3_bucket_policy.images]
+  depends_on = [aws_iam_role_policy.execution, aws_iam_role_policy.api, aws_iam_role_policy.worker, aws_s3_bucket_policy.images]
 }
 
 resource "aws_cloudwatch_metric_alarm" "unavailable" {

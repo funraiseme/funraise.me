@@ -102,3 +102,5 @@ output:not(:empty) {display:block;margin-top:12px;color:var(--green)}
 .ledger>div:last-child {font-weight:700}
 
 .cancel-pledge {margin-top:14px}
+.receipt { margin-top: 1rem; padding: 1rem; background: #f5f7f1; border-radius: 12px; overflow-wrap: anywhere }
+.receipt summary { cursor: pointer; font-weight: 650 }

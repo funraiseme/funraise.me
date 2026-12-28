@@ -5,7 +5,9 @@ import { ledgerIndex, petitionAccounting, previewAccounting, publicAccounting } 
 import { approveCompletion, requestCollection, setCompletionPermission } from './completion.mts'
 import { createPetition } from './create.mts'
 import { pledgeConfirmation } from './confirmation.mts'
-import { pledgeCard, PledgeUnavailableError } from './pledge.mts'
+import { pledgeHistory } from '../accounts/pledges.mts'
+import { resolveFulfillment, submitFulfillment } from './fulfillment.mts'
+import { pledgeCard, PledgeUnavailableError, revokePledge } from './pledge.mts'
 
 const admin = '019d0000-0000-7000-8000-000000000001'
 const staff = '019d0000-0000-7000-8000-000000000002'
@@ -41,6 +43,8 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await using tx = await psql.beginTransaction()
+  await tx(sql`/* cleanTestReviews */ DELETE FROM fulfillment_submissions WHERE petition_id = ${petition}`)
+  await tx(sql`/* cleanTestRevocations */ DELETE FROM revoked_pledges WHERE petition_id = ${petition}`)
   await tx(sql`/* cleanOutbox */ DELETE FROM collection_outbox WHERE petition_id = ${petition}`)
   await tx(sql`/* cleanApprovals */ DELETE FROM completions WHERE petition_id = ${petition}`)
   await tx(sql`/* cleanPledges */ DELETE FROM card_pledges WHERE petition_id = ${petition}`)
@@ -150,4 +154,38 @@ test('create rejects empty and repeated beneficiary lists before inserting the p
     SELECT charity_id FROM petition_charities WHERE petition_id = ${post.id} ORDER BY charity_id
   `)
   expect(result.rows.map(row => row.charity_id)).toEqual([parks, forests, extra])
+})
+
+test('expired petitions reject new pledges, evidence and approval while retaining cancellation rights', async () => {
+  await pledgeCard(member, card, petition, parks, 500)
+  await psql.write(sql`/* expirePetition */ INSERT INTO petition_deadlines (petition_id, expires_at)
+    VALUES (${petition}, statement_timestamp())`)
+  await expect(pledgeCard(member, card, petition, forests, 500)).rejects.toBeInstanceOf(PledgeUnavailableError)
+  await expect(approveCompletion(admin, petition, 'Too late')).rejects.toThrow()
+  await expect(requestCollection(admin, petition)).rejects.toThrow()
+  expect(await submitFulfillment(member, petition, 'evidence', 'Too late')).toBeNull()
+  const { pledges } = await pledgeHistory(member)
+  expect(pledges[0]).toMatchObject({ expired: true, status: 'pledged', receiptReference: null, settledAt: null })
+  expect(pledges[0].expiresAt).toBeInstanceOf(Date)
+  await revokePledge(member, petition, parks)
+  expect((await pledgeHistory(member)).pledges).toEqual([])
+})
+
+test('an approval made before the deadline remains collectible after it passes', async () => {
+  await psql.write(sql`/* setFutureDeadline */ INSERT INTO petition_deadlines (petition_id, expires_at)
+    VALUES (${petition}, statement_timestamp() + INTERVAL '1 day')`)
+  await pledgeCard(member, card, petition, parks, 500)
+  await approveCompletion(admin, petition, 'Done')
+  await psql.write(sql`/* simulateEarlierApproval */ UPDATE completions
+    SET approved_at = statement_timestamp() - INTERVAL '2 days' WHERE petition_id = ${petition}`)
+  await psql.write(sql`/* passDeadline */ UPDATE petition_deadlines
+    SET expires_at = statement_timestamp() - INTERVAL '1 day' WHERE petition_id = ${petition}`)
+  expect((await pledgeHistory(member)).pledges[0]).toMatchObject({ expired: false, status: 'approved' })
+  await expect(revokePledge(member, petition, parks)).rejects.toBeInstanceOf(PledgeUnavailableError)
+  const dispute = await submitFulfillment(member, petition, 'challenge', 'Please verify the date')
+  if (!dispute) throw new Error('Approved petitions must remain open to challenges until collection')
+  await expect(requestCollection(admin, petition)).rejects.toThrow()
+  expect(await resolveFulfillment(admin, petition, dispute.id, 'dismiss', 'Checked date')).toBe(true)
+  await requestCollection(admin, petition)
+  expect((await pledgeHistory(member)).pledges[0]).toMatchObject({ expired: false, status: 'ready' })
 })

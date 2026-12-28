@@ -1,5 +1,5 @@
 export type Locale = 'en' | 'es'
-export type Query = { id?: string; lang?: string; type?: string; view?: string; following?: string; cursor?: string; topic?: string }
+export type Query = { history?: string; id?: string; lang?: string; type?: string; view?: string; following?: string; cursor?: string; topic?: string }
 export type SearchPage = { searchParams: Promise<Query> }
 export type EntityPage = SearchPage & { params: Promise<{ id: string }> }
 
@@ -19,6 +19,8 @@ export function href(path: string, locale: Locale, query: Query = {}) {
 
 export const words = {
   en: {
+    deadline: 'Approval deadline in UTC (optional)', future: 'Choose a future time in UTC.',
+    deadlineHelp: 'Leave blank for no deadline. If staff do not approve completion by this time, pledges expire without a charge.',
     cancelPolicy: 'You can cancel in My pledges until staff confirm completion. If the action never happens, you won’t be charged.',
     topics: 'Topics', people: 'People', account: 'Account', admin: 'Staff', ledger: 'Accounting',
     signIn: 'Sign in', create: 'Create', all: 'Everyone', following: 'Following', pledges: 'Pledges',
@@ -43,6 +45,8 @@ export const words = {
     sentReply: 'Reply posted.', reported: 'Report sent.', error: 'This page couldn’t load.', retry: 'Try again',
   },
   es: {
+    deadline: 'Fecha límite de aprobación en UTC (opcional)', future: 'Elige una hora futura en UTC.',
+    deadlineHelp: 'Deja el campo vacío para no fijar un plazo. Si el equipo no confirma el cumplimiento a tiempo, los compromisos vencerán sin cargo.',
     cancelPolicy: 'Puedes cancelar en Mis compromisos hasta que el equipo confirme la acción. Si nunca se realiza, no se cobrará nada.',
     topics: 'Temas', people: 'Personas', account: 'Cuenta', admin: 'Equipo', ledger: 'Contabilidad',
     signIn: 'Iniciar sesión', create: 'Crear', all: 'Todos', following: 'Siguiendo', pledges: 'Compromisos',

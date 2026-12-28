@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { currentUser } from '../../../lib/api/server/account'
 import { readTopic } from '../../../lib/api/server/social'
+import { Charity } from '../charity'
 import { Feed } from '../../feed'
 import { words, language, href, type EntityPage } from '../../words'
 
@@ -15,7 +16,7 @@ export default async function Page({ params, searchParams }: EntityPage) {
     <div className="topic" lang={locale}>
       <p className="eyebrow">{text[topic.type]} {topic.publicFigure && text.publicFigure}</p>
       <h1 className="page-title">{topic.name}</h1>
-      {topic.type === 'charity' && <p className="muted">{topic.verified ? text.verified : text.unverified}</p>}
+      {topic.application && <Charity id={id} locale={locale} signedIn={!!user} verified={topic.verified} application={topic.application} />}
       {!topic.reviewable && <p>{text.disabled}</p>}
       {user && <div className="row">
         <Link className="button" href={href('/create', locale, { topic: id })} data-pw="create-on-topic">{text.create}</Link>

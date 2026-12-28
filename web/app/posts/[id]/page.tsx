@@ -1,3 +1,4 @@
+import { Fulfillment } from '../../components/fulfillment'
 import { accountState } from '../../../lib/api/server/account'
 import { readPost } from '../../../lib/api/server/social'
 import { More, SignIn } from '../../feed'
@@ -15,6 +16,7 @@ export default async function Page({ params, searchParams }: EntityPage) {
   return (
     <div className="stack narrow" lang={locale}>
       <PostCard post={post} viewer={viewer} locale={locale} detail />
+      {viewer.user && post.type === 'petition' && <Fulfillment id={post.id} expired={post.expired} es={locale === 'es'} cursor={query.history} />}
       <h2>{text.replies}</h2>
       {viewer.user ? <ReplyForm locale={locale} postId={id} /> : <SignIn locale={locale} />}
       {replies.map(reply => (

@@ -9,6 +9,11 @@ type History = {
     title: string | null
     charityId: string
     charityName: string
+    refundedCents: string
+    receiptReference: string | null
+    settledAt: string | null
+    expiresAt: string | null
+    expired: boolean
     pledgedAt: string
     pledgedCents: string
     status: 'pledged' | 'approved' | 'ready' | 'submitted' | 'uncertain' | 'declined' | 'settled'

@@ -3,7 +3,7 @@ import { psql } from '../../data-stores/psql/index.mts'
 import { createPetition } from '../petitions/create.mts'
 
 export type NewPost = { title: string; body: string; topicId: string } & (
-  | { type: 'petition'; charityIds: string[] }
+  | { type: 'petition'; charityIds: string[]; expiresAt: Date | null }
   | { type: 'review'; rating: number }
   | { type: 'discussion' }
 )
@@ -18,6 +18,13 @@ export async function publishPost(authorId: string, post: NewPost) {
     `)
     if (eligible.rowCount !== post.charityIds.length) return null
     await createPetition(tx, { id, authorId, title: post.title, charityIds: post.charityIds })
+    if (post.expiresAt) {
+      const deadline = await tx(sql`/* setPetitionDeadline */
+        INSERT INTO petition_deadlines (petition_id, expires_at)
+        SELECT ${id}, ${post.expiresAt}::timestamptz WHERE ${post.expiresAt}::timestamptz > statement_timestamp()
+      `)
+      if (!deadline.rowCount) return null
+    }
   } else {
     await tx(sql`/* publishPost */
       INSERT INTO posts (id, type, author_user_id, title)
@@ -42,15 +49,23 @@ export async function publishPost(authorId: string, post: NewPost) {
 
 export async function replyToPost(authorId: string, postId: string, body: string) {
   const { rows } = await psql.write<{ id: string }>(sql`/* replyToPost */
-    INSERT INTO post_replies (author_user_id, post_id, body)
-    SELECT ${authorId}, d.post_id, ${body}
-    FROM post_details d JOIN posts p ON p.id = d.post_id
-    JOIN topics t ON t.id = d.topic_id JOIN topic_review_settings s ON s.type = t.type
-    WHERE d.post_id = ${postId}
-      AND NOT EXISTS (SELECT 1 FROM hidden_posts WHERE post_id = d.post_id)
-      AND (p.type <> 'review' OR (s.is_enabled AND (t.type <> 'person'
-        OR EXISTS (SELECT 1 FROM public_figures WHERE topic_id = t.id))))
-    RETURNING id
+    WITH added AS (
+      INSERT INTO post_replies (author_user_id, post_id, body)
+      SELECT ${authorId}, d.post_id, ${body}
+      FROM post_details d JOIN posts p ON p.id = d.post_id
+      JOIN topics t ON t.id = d.topic_id JOIN topic_review_settings s ON s.type = t.type
+      WHERE d.post_id = ${postId}
+        AND NOT EXISTS (SELECT 1 FROM hidden_posts WHERE post_id = d.post_id)
+        AND (p.type <> 'review' OR (s.is_enabled AND (t.type <> 'person'
+          OR EXISTS (SELECT 1 FROM public_figures WHERE topic_id = t.id))))
+      RETURNING id, post_id, author_user_id
+    ), notified AS (
+      INSERT INTO user_notifications (user_id, actor_user_id, reply_id)
+      SELECT p.author_user_id, a.author_user_id, a.id
+      FROM added a JOIN posts p ON p.id = a.post_id
+      WHERE p.author_user_id <> a.author_user_id
+    )
+    SELECT id FROM added
   `)
   return rows[0] ?? null
 }

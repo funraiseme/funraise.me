@@ -1,6 +1,6 @@
 import sql from 'sql-template-strings'
 import { psql } from '../../data-stores/psql/index.mts'
-import { recordSettlement } from './charges.mts'
+import { recordDecline, recordSettlement } from './charges.mts'
 import { paymentProvider, settlementStatus } from './gateway.mts'
 
 type Submitted = { id: string; provider_reference: string; usd_cents: string }
@@ -12,8 +12,12 @@ async function reconcile(row: Submitted) {
     await recordSettlement(row.id, row.provider_reference, row.usd_cents)
     return
   }
-  await psql.write(sql`/* quarantineOrDecline */
-    UPDATE payment_charges SET state = ${state}
+  if (state === 'declined') {
+    await recordDecline(row.id, row.provider_reference)
+    return
+  }
+  await psql.write(sql`/* quarantineCharge */
+    UPDATE payment_charges SET state = 'uncertain'
     WHERE id = ${row.id} AND provider_reference = ${row.provider_reference} AND state = 'submitted'
   `)
 }

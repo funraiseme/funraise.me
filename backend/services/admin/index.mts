@@ -3,9 +3,17 @@ import { psql } from '../../data-stores/psql/index.mts'
 import { page, pageSize } from '../social/pagination.mts'
 
 export async function staffPetitions(cursor: string | null | undefined) {
-  const { rows } = await psql.write<{ id: string; title: string; evidence: string | null; queued: boolean }>(sql`/* staffPetitions */
-    SELECT p.id, p.title, c.evidence, o.petition_id IS NOT NULL AS queued
+  const { rows } = await psql.write<{
+    id: string; title: string; evidence: string | null; queued: boolean; challenged: boolean
+    expiresAt: Date | null; expired: boolean
+  }>(sql`/* staffPetitions */
+    SELECT p.id, p.title, c.evidence, o.petition_id IS NOT NULL AS queued,
+      deadline.expires_at AS "expiresAt",
+      c.petition_id IS NULL AND COALESCE(deadline.expires_at <= statement_timestamp(), false) AS expired,
+      EXISTS (SELECT 1 FROM fulfillment_submissions s
+        WHERE s.petition_id = p.id AND s.kind = 'challenge' AND s.resolution IS NULL) AS challenged
     FROM posts p LEFT JOIN completions c ON c.petition_id = p.id
+    LEFT JOIN petition_deadlines deadline ON deadline.petition_id = p.id
     LEFT JOIN collection_outbox o ON o.petition_id = p.id
     WHERE p.type = 'petition' AND (${cursor ?? null}::uuid IS NULL OR p.id < ${cursor ?? null})
       AND NOT EXISTS (SELECT 1 FROM hidden_posts h WHERE h.post_id = p.id)

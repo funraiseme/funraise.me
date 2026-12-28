@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { Deadline } from '../app/components/deadline'
 import { CancelPledge } from './cancel-pledge'
 import { pledgeHistory } from '../lib/api/server/history'
 import { formatUSD } from '../app/money'
@@ -35,11 +36,19 @@ export async function MyPledges({ es, cursor }: { es: boolean; cursor?: string }
             {item.title ? <Link data-pw="my-petition" href={href(`/posts/${item.petitionId}`, locale)}>{item.title}</Link>
               : (es ? 'Petición oculta' : 'Hidden petition')}
           </p>
+          <Deadline es={es} expiresAt={item.expiresAt} expired={item.expired} completed={item.status !== 'pledged'} />
           <div className="row between muted">
             <time dateTime={item.pledgedAt}>{date.format(new Date(item.pledgedAt))}</time>
-            <span>{states[locale][item.status]}</span>
+            {!item.expired && <span>{states[locale][item.status]}</span>}
             <Link data-pw="my-accounting" href={href('/accounting', locale, { id: item.petitionId })}>{words[locale].ledger} →</Link>
           </div>
+          {item.receiptReference && item.settledAt && <details className="receipt">
+            <summary data-pw="payment-receipt">{es ? 'Recibo de pago' : 'Payment receipt'}</summary>
+            <p>{es ? 'Pago de prueba sin validez fiscal.' : 'Sandbox payment. This is not a tax receipt.'}</p>
+            <p>{item.charityName} · {money(item.pledgedCents)} USD · {date.format(new Date(item.settledAt))}</p>
+            {item.refundedCents !== '0' && <p>{es ? 'Reembolsado' : 'Refunded'} · {money(item.refundedCents)} USD</p>}
+            <small>{es ? 'Referencia' : 'Reference'} · {item.receiptReference}</small>
+          </details>}
           {item.status === 'pledged' && <CancelPledge es={es} petitionId={item.petitionId} charityId={item.charityId}
             name={item.charityName} amount={money(item.pledgedCents)} />}
         </article>

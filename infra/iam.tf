@@ -83,12 +83,31 @@ resource "aws_iam_role_policy" "api" {
         Action   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
         Resource = "${aws_s3_bucket.images.arn}/post-images/*"
       },
-      {
-        Effect    = "Allow"
-        Action    = ["ses:SendEmail"]
-        Resource  = "arn:aws:ses:${var.region}:${var.account_id}:identity/${var.ses_identity}"
-        Condition = { StringEquals = { "ses:FromAddress" = var.email_from } }
-      }
+      local.send_email
     ]
+  })
+}
+
+
+locals {
+  send_email = {
+    Effect    = "Allow"
+    Action    = ["ses:SendEmail"]
+    Resource  = "arn:aws:ses:${var.region}:${var.account_id}:identity/${var.ses_identity}"
+    Condition = { StringEquals = { "ses:FromAddress" = var.email_from } }
+  }
+}
+
+resource "aws_iam_role" "worker" {
+  name               = "${local.name}-worker-task"
+  assume_role_policy = local.trust
+}
+
+resource "aws_iam_role_policy" "worker" {
+  name = "payment-notifications"
+  role = aws_iam_role.worker.id
+  policy = jsonencode({
+    Version   = "2012-10-17"
+    Statement = [local.send_email]
   })
 }

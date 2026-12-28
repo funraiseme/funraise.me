@@ -1,3 +1,6 @@
+import { reconcileRefunds } from './refunds.mts'
+import { SESClient } from '@aws-sdk/client-ses'
+import { sendPaymentNotices } from './notifications.mts'
 import braintree from 'braintree'
 import { reconcileSubmitted } from './reconcile.mts'
 import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
@@ -20,13 +23,17 @@ const owner = '019d0300-0000-7000-8000-000000000002'
 const charity = '019d0300-0000-7000-8000-000000000003'
 const other = '019d0300-0000-7000-8000-000000000004'
 const petition = '019d0300-0000-7000-8000-000000000005'
+const priorSender = process.env.EMAIL_FROM
 const priorPreview = process.env.FUNRAISE_PREVIEW
 
 beforeEach(async () => {
+  process.env.EMAIL_FROM = 'noreply@example.test'
   process.env.FUNRAISE_PREVIEW = '1'
   if (paymentProvider() !== 'preview') throw new Error('Payment tests require a preview database')
   await using tx = await psql.beginTransaction()
   await tx(sql`/* seedPaymentUsers */ INSERT INTO users (id, role) VALUES (${admin},'admin'), (${owner},'member')`)
+  await tx(sql`/* seedPaymentAddress */ INSERT INTO user_emails (user_id, address, locale)
+    VALUES (${owner}, 'payments@example.test', 'es')`)
   await tx(sql`/* seedPaymentTopics */ INSERT INTO topics (id, type, name)
     VALUES (${charity},'charity','Water'), (${other},'charity','Shelter')`)
   await tx(sql`/* verifyPaymentTopics */ INSERT INTO verified_charities (charity_id, verified_by_id)
@@ -53,6 +60,8 @@ async function cleanPetition(target: string) {
 }
 
 afterEach(async () => {
+  if (priorSender === undefined) Reflect.deleteProperty(process.env, 'EMAIL_FROM')
+  else process.env.EMAIL_FROM = priorSender
   if (priorPreview === undefined) Reflect.deleteProperty(process.env, 'FUNRAISE_PREVIEW')
   else process.env.FUNRAISE_PREVIEW = priorPreview
   await cleanPetition(petition)
@@ -110,6 +119,15 @@ test('GlideMQ charges the original card once per beneficiary only after admin di
   await collectPledge(id)
   await recordSettlement(id, `preview-${id}`, '1200')
   await expect(recordSettlement(id, 'conflicting', '1200')).rejects.toThrow()
+  const notifications = await psql.write(sql`/* previewPaymentNotifications */
+    SELECT charge_id FROM payment_notification_outbox JOIN payment_charges ON id = charge_id WHERE owner_id = ${owner}
+  `)
+  expect(notifications.rowCount).toBe(2)
+  using send = spyOn(SESClient.prototype, 'send').mockImplementation(() => Promise.resolve({}))
+  expect(await sendPaymentNotices()).toBe(0)
+  process.env.FUNRAISE_PREVIEW = '0'
+  expect(await sendPaymentNotices()).toBe(0)
+  expect(send).not.toHaveBeenCalled()
   const fee = { chargeId: id, kind: 'fee', usdCents: 15, eventReference: 'test-fee' }
   const payout = { chargeId: id, kind: 'payout', usdCents: 880, eventReference: 'test-payout' }
   const refund = { chargeId: id, kind: 'refund', usdCents: 200, eventReference: 'test-refund' }
@@ -180,6 +198,7 @@ test('worker failures and queue errors never expose gateway details', async () =
 
 test('submitted sandbox payments require exact, final provider evidence and survive lookup errors', async () => {
   expect(await reconcileSubmitted(null)).toBeNull()
+  expect(await reconcileRefunds(null)).toBeNull()
   const vars = ['BRAINTREE_MERCHANT_ID', 'BRAINTREE_PUBLIC_KEY', 'BRAINTREE_PRIVATE_KEY']
   const saved = vars.map(key => ({ key, value: process.env[key] }))
   try {
@@ -213,6 +232,44 @@ test('submitted sandbox payments require exact, final provider evidence and surv
     expect((await paymentAccounting(petition))?.charities[0].settledCents).toBe('107')
     expect(sale).toHaveBeenCalledTimes(1)
     expect(find).toHaveBeenCalledTimes(3)
+    using send = spyOn(SESClient.prototype, 'send').mockImplementation(() => Promise.resolve({ MessageId: 'local' }))
+    expect((await Promise.all([sendPaymentNotices(), sendPaymentNotices()])).sort((a, b) => a - b)).toEqual([0, 1])
+    expect(send).toHaveBeenCalledTimes(1)
+    const sent = JSON.stringify(send.mock.calls[0])
+    expect(sent).toContain('payments@example.test')
+    expect(sent).toContain('Recibo de pago de prueba')
+    expect(sent).toContain('1,07 USD para Water')
+    expect(sent).toContain(id)
+    expect(sent).not.toContain('sandbox-one')
+    expect(await sendPaymentNotices()).toBe(0)
+    const refunds = ['part-one', 'part-two']
+    const credit = { type: 'credit', refundedTransactionId: match.id, currencyIsoCode: 'USD', status: 'settled' }
+    find.mockRejectedValueOnce(new Error('transient failure'))
+      .mockImplementation((reference: string) => Promise.resolve(reference === match.id
+        ? { ...match, status: 'settled', refundIds: refunds }
+        : { ...credit, id: reference, amount: reference === 'part-one' ? '0.40' : '0.35' }))
+    await reconcileRefunds(null)
+    expect(log).toHaveBeenCalledWith('Sandbox refund lookup failed')
+    const imported = { chargeId: id, kind: 'refund', usdCents: 40, eventReference: 'part-one' }
+    await expect(recordDeduction(admin, file({ ...imported, eventReference: 'custom' }))).rejects.toThrow()
+    await expect(recordDeduction(admin, file({ ...imported, usdCents: 39 }))).rejects.toThrow()
+    expect(await recordDeduction(admin, file(imported))).toMatchObject({ inserted: 1 })
+    await Promise.all([reconcileRefunds(null), reconcileRefunds(null)])
+    const automatic = { ...imported, eventReference: 'part-two', usdCents: 35 }
+    expect(await recordDeduction(admin, file(automatic))).toMatchObject({ inserted: 0, duplicates: 1 })
+    expect((await paymentAccounting(petition))?.charities[0]).toMatchObject({ refundsCents: '75', balanceCents: '32' })
+    refunds.pop()
+    await reconcileRefunds(null)
+    const reviews = await psql.write(sql`/* inspectRefundReview */
+      SELECT reason FROM payment_refund_reviews WHERE charge_id = ${id}
+    `)
+    expect(reviews.rows).toEqual([{ reason: 'ledger' }])
+    refunds.push('part-two')
+    find.mockClear()
+    await reconcileRefunds(null)
+    expect(find).not.toHaveBeenCalled()
+    await expect(recordDeduction(admin, file(automatic))).rejects.toThrow()
+    expect(sale).toHaveBeenCalledTimes(1)
     const secondary = Bun.randomUUIDv7()
     await using tx = await psql.beginTransaction()
     await createPetition(tx, { id: secondary, authorId: owner, title: 'Second request', charityIds: [charity, other] })
@@ -233,6 +290,26 @@ test('submitted sandbox payments require exact, final provider evidence and surv
       expect(totals?.charities[0].declinedCents).toBe('500')
       expect(totals?.charities[1].uncertainCents).toBe('250')
       expect(totals?.charities[1].settledCents).toBe('0')
+      send.mockImplementationOnce(() => Promise.reject(Object.assign(new Error('private'), { name: 'Throttling' })))
+      expect(await sendPaymentNotices()).toBe(1)
+      expect(await sendPaymentNotices()).toBe(0)
+      const scheduled = await psql.write(sql`/* makePaymentRetryDue */
+        UPDATE payment_notification_outbox AS n SET next_attempt_at = now() FROM payment_charges AS c
+        WHERE c.id = n.charge_id AND c.petition_id = ${secondary}
+          AND n.attempts = 1 AND n.claimed_at IS NULL AND n.next_attempt_at > now()
+      `)
+      expect(scheduled.rowCount).toBe(1)
+      send.mockImplementationOnce(() => Promise.reject(new Error('private')))
+      expect(await sendPaymentNotices()).toBe(1)
+      expect(log).toHaveBeenCalledWith('Payment notification requires review')
+      expect(await sendPaymentNotices()).toBe(0)
+      expect(send).toHaveBeenCalledTimes(3)
+      expect(JSON.stringify(send.mock.calls[2])).toContain('Pago de prueba rechazado')
+      const sentRows = await psql.write(sql`/* acceptedPaymentMessages */
+        SELECT n.charge_id FROM payment_notification_outbox n
+        JOIN payment_charges c ON c.id = n.charge_id WHERE c.owner_id = ${owner} AND sent_at IS NOT NULL
+      `)
+      expect(sentRows.rows).toEqual([{ charge_id: id }])
     } finally {
       await cleanPetition(secondary)
     }
@@ -241,5 +318,28 @@ test('submitted sandbox payments require exact, final provider evidence and surv
       if (value === undefined) Reflect.deleteProperty(process.env, key)
       else process.env[key] = value
     }
+  }
+})
+
+test('revoking verification after collection is requested prevents even an already delivered charge job', async () => {
+  const card = await attachCard(owner, 'fake-valid-nonce')
+  await pledgeCard(owner, card, petition, charity, 1950)
+  await approveCompletion(admin, petition, 'The action is complete.')
+  await requestCollection(admin, petition)
+  await psql.write(sql`/* revokeBeforeClaim */ DELETE FROM verified_charities WHERE charity_id = ${charity}`)
+  const queue = openPaymentQueue()
+  try {
+    expect(await dispatchCollections(queue)).toBe(0)
+    const id = await findCharge()
+    await collectPledge(id)
+    const totals = await paymentAccounting(petition)
+    expect(totals?.charities[0]).toMatchObject({ pendingCents: '1950', settledCents: '0', uncertainCents: '0' })
+    await psql.write(sql`/* restoreBeforeClaim */
+      INSERT INTO verified_charities (charity_id, verified_by_id) VALUES (${charity}, ${admin})
+    `)
+    await collectPledge(id)
+    expect((await paymentAccounting(petition))?.charities[0].settledCents).toBe('1950')
+  } finally {
+    await queue.close()
   }
 })

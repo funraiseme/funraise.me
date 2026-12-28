@@ -14,7 +14,7 @@ export function paymentProvider(): Provider {
   return 'braintree_sandbox'
 }
 
-function sandbox() {
+export function sandbox() {
   const merchantId = process.env.BRAINTREE_MERCHANT_ID
   const publicKey = process.env.BRAINTREE_PUBLIC_KEY
   const privateKey = process.env.BRAINTREE_PRIVATE_KEY
@@ -78,12 +78,16 @@ export async function chargeCard(attempt: Attempt): Promise<Outcome> {
   return { state: 'uncertain' }
 }
 
-export async function settlementStatus(id: string, reference: string, usdCents: string) {
-  const sale = await sandbox().transaction.find(reference)
+export function matchesSale(sale: braintree.Transaction, id: string, reference: string, usdCents: string) {
   const cents = BigInt(usdCents)
   const amount = `${cents / 100n}.${String(cents % 100n).padStart(2, '0')}`
-  if (sale.id !== reference || sale.orderId !== id || sale.type !== 'sale'
-    || sale.currencyIsoCode !== 'USD' || sale.amount !== amount) return 'uncertain'
+  return sale.id === reference && sale.orderId === id && sale.type === 'sale'
+    && sale.currencyIsoCode === 'USD' && sale.amount === amount
+}
+
+export async function settlementStatus(id: string, reference: string, usdCents: string) {
+  const sale = await sandbox().transaction.find(reference)
+  if (!matchesSale(sale, id, reference, usdCents)) return 'uncertain'
   if (sale.status === 'settled') return 'settled'
   if (['processor_declined', 'settlement_declined', 'gateway_rejected', 'voided', 'authorization_expired']
     .includes(sale.status)) return 'declined'

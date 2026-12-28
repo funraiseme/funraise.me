@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 
-async function signIn(page: Page, name: string) {
+async function signIn(page: Page, name: string, email = crypto.randomUUID() + '@example.test') {
   const challenge = await page.request.post('/api/v1/auth/challenges', {
-    data: { name, email: `${crypto.randomUUID()}@example.test`, locale: 'en' },
+    data: { name, email, locale: 'en' },
   })
   expect(challenge.ok()).toBe(true)
   const { challengeId, previewCode } = await challenge.json()
@@ -26,6 +26,7 @@ test('signed-out readers can browse topics and see how to join the conversation'
   await expect(page.getByTestId('staff')).toHaveCount(0)
   await expect(page.getByTestId('ledger')).toHaveAttribute('href', '/accounting')
   await page.getByTestId('home').click()
+  await expect(page).toHaveURL('/')
   await page.getByTestId('discussions').click()
   await page.getByRole('article', { name: /repair program/ }).getByTestId('read-post').click()
   await expect(page).toHaveURL(/\/posts\/[a-f0-9-]+$/)
@@ -35,11 +36,18 @@ test('signed-out readers can browse topics and see how to join the conversation'
 test('a supporter publishes a petition and another user follows their pledge activity', async ({ page }) => {
   const name = `Taylor ${crypto.randomUUID()}`
   const title = `Open the trails ${crypto.randomUUID()}`
-  await signIn(page, name)
+  const email = crypto.randomUUID() + '@example.test'
+  await signIn(page, name, email)
   await page.goto('/create')
   await expect(page.getByTestId('suggest-link')).toHaveAttribute('href', '/topics')
   await page.getByTestId('post-type').selectOption('petition')
   await page.getByTestId('post-target').selectOption({ label: 'Evergreen Trails' })
+  const deadline = new Date(Date.now() + 86_400_000).toISOString().slice(0, 16)
+  const deadlineInput = page.getByTestId('petition-deadline')
+  await expect(deadlineInput).toHaveValue('')
+  await deadlineInput.fill('2000-01-01T09:00')
+  await expect(deadlineInput).toHaveJSProperty('validationMessage', 'Choose a future time in UTC.')
+  await deadlineInput.fill(deadline)
   await page.getByTestId('post-name').fill(title)
   await page.getByTestId('post-body').fill('The city publishes a year-round trail schedule.')
   await page.getByRole('checkbox', { name: 'Evergreen Trails' }).check()
@@ -49,6 +57,9 @@ test('a supporter publishes a petition and another user follows their pledge act
   await page.getByTestId('publish').click()
   await expect(page).toHaveURL(/\/posts\/[a-f0-9-]+$/)
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
+  const deadlineLabel = page.getByText(/Approval deadline/)
+  await expect(deadlineLabel).toContainText('UTC')
+  await expect(deadlineLabel).toHaveAttribute('datetime', deadline + ':00.000Z')
   await expect(page.getByTestId('card-setup')).toHaveAttribute('href', '/account')
   const card = await page.request.post('/api/v1/payments/cards', { data: { nonce: 'fake-valid-nonce' } })
   expect(card.ok()).toBe(true)
@@ -59,6 +70,7 @@ test('a supporter publishes a petition and another user follows their pledge act
   await expect(page.getByText(/Your test pledge/)).toContainText('$6.72')
   await page.getByTestId('account').click()
   await expect(page.getByTestId('my-petition')).toHaveText(title)
+  await expect(deadlineLabel).toContainText('UTC')
   await expect(page.getByRole('region', { name: 'My pledges' })).toContainText('$6.72')
   await expect(page.getByTestId('more-pledges')).toHaveCount(0)
   await page.getByTestId('my-accounting').click()
@@ -73,6 +85,7 @@ test('a supporter publishes a petition and another user follows their pledge act
   await page.getByRole('listitem').filter({ has: author }).getByTestId('follow').click()
   await expect(follow.filter({ hasText: 'Unfollow' })).toHaveCount(1)
   await page.getByTestId('home').click()
+  await expect(page).toHaveURL('/')
   await page.getByTestId('following').click()
   await expect(page).toHaveURL('/?following=true')
   await expect(page.getByTestId('everyone')).toHaveAttribute('href', '/')
@@ -95,6 +108,18 @@ test('a supporter publishes a petition and another user follows their pledge act
   await expect(post.getByText('Sent to staff for review.')).toBeVisible()
   await page.getByTestId('people').click()
   await expect(page).toHaveURL('/people')
+  await signIn(page, name, email)
+  await page.goto('/')
+  await page.getByTestId('inbox').click()
+  await expect(page).toHaveURL('/notifications')
+  await expect(page.getByText('New reader followed you.')).toBeVisible()
+  const notification = page.getByRole('article').filter({ hasText: title })
+  await notification.getByTestId('mark-read').click()
+  await expect(notification.getByTestId('mark-read')).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByTestId('mark-read')).toHaveCount(1)
+  await page.getByTestId('notification-post').click()
+  await expect(page.getByRole('heading', { name: title })).toBeVisible()
 })
 
 test('private people cannot be reviewed while eligible brands accept reviews and discussions', async ({ page }) => {

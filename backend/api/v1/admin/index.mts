@@ -1,9 +1,20 @@
+import { paymentOperations } from '../../../services/admin/payments.mts'
+import { petitionError } from '../../petition-error.mts'
 import type { Application } from '@jongleberry/api-server'
 import { cursor, json, requireStaff, text, uuid } from '../../response-helpers.mts'
 import { completionSettings, setRole, staffAccounts, staffPetitions, suspend } from '../../../services/admin/index.mts'
-import { CompletionConflict, approveCompletion, requestCollection, setCompletionPermission } from '../../../services/petitions/completion.mts'
+import { approveCompletion, requestCollection, setCompletionPermission } from '../../../services/petitions/completion.mts'
 
 export function registerAdminRoutes(app: Application) {
+  app.route('/api/v1/admin/payments').get(async ctx => {
+    await requireStaff(ctx, true)
+    ctx.set('Cache-Control', 'private, no-store')
+    const state = ctx.query.state
+    if (state !== undefined && (typeof state !== 'string' || !['ready', 'submitted', 'settled', 'declined', 'uncertain', 'refunds'].includes(state))) {
+      return ctx.throw(422, 'Unknown payment state')
+    }
+    return ctx.json(await paymentOperations(state, cursor(ctx)))
+  })
   app.route('/api/v1/admin/accounts').get(async ctx => {
     await requireStaff(ctx, true)
     return ctx.json(await staffAccounts(cursor(ctx)))
@@ -43,8 +54,7 @@ export function registerAdminRoutes(app: Application) {
     try {
       await approveCompletion(user.id, id, evidence)
     } catch (error) {
-      if (error instanceof CompletionConflict) return ctx.throw(409, 'Completion unavailable')
-      throw error
+      return petitionError(ctx, error)
     }
     return ctx.json({ ok: true })
   })
@@ -54,8 +64,7 @@ export function registerAdminRoutes(app: Application) {
     try {
       await requestCollection(user.id, id)
     } catch (error) {
-      if (error instanceof CompletionConflict) return ctx.throw(409, 'Collection unavailable')
-      throw error
+      return petitionError(ctx, error)
     }
     return ctx.json({ ok: true })
   })

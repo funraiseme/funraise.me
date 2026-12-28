@@ -1,3 +1,4 @@
+import { inbox, markRead } from '../../../services/notifications/index.mts'
 import type { Application } from '@jongleberry/api-server'
 import { optionalUser, optionalViewerId, requireUser } from '../../auth.mts'
 import { listPosts, postThread } from '../../../services/social/feed.mts'
@@ -11,6 +12,16 @@ import { registerReportRoutes } from './reports.mts'
 export function registerSocialRoutes(app: Application) {
   registerTopicRoutes(app)
   registerReportRoutes(app)
+  app.route('/api/v1/notifications').get(async ctx => {
+    ctx.set('Cache-Control', 'private, no-store')
+    const user = await requireUser(ctx)
+    return ctx.json(await inbox(user.id, cursor(ctx)))
+  })
+  app.route('/api/v1/notifications/:id/read').post(async ctx => {
+    const user = await requireUser(ctx)
+    if (!await markRead(user.id, uuid(ctx, ctx.params.id))) return ctx.throw(404, 'Notification unavailable')
+    return ctx.json({ read: true })
+  })
   app.route('/api/v1/posts').get(async ctx => {
     const following = ctx.query.following === 'true'
     const viewerId = following ? (await requireUser(ctx)).id : await optionalViewerId(ctx)

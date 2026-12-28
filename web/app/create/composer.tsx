@@ -1,5 +1,6 @@
 'use client'
 
+import { DeadlineInput } from '../components/deadline'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition, type SubmitEvent } from 'react'
 import { publishPost } from '../../lib/api/client/social'
@@ -27,6 +28,12 @@ export function Composer({ locale, initialType, subjects, charities, selected }:
     const form = new FormData(event.currentTarget)
     const title = form.get('title')
     const body = form.get('body')
+    const deadline = form.get('expiresAt')
+    const expiresAt = typeof deadline === 'string' && deadline ? new Date(deadline + 'Z') : undefined
+    if (expiresAt && !(expiresAt.getTime() > Date.now())) {
+      setFailed(true)
+      return
+    }
     const ids = form.getAll('charity').filter(value => typeof value === 'string')
     if (typeof title !== 'string' || !title.trim() || typeof body !== 'string' || !body.trim() ||
       (type === 'petition' && (ids.length < 1 || ids.length > 25))) {
@@ -38,6 +45,7 @@ export function Composer({ locale, initialType, subjects, charities, selected }:
       try {
         const { id } = await publishPost({
           title: title.trim(), body: body.trim(), type, topicId: topic.id,
+          expiresAt: expiresAt?.toISOString(),
           charityIds: type === 'petition' ? ids : undefined,
           rating: type === 'review' ? Number(form.get('rating')) : undefined,
         })
@@ -78,6 +86,7 @@ export function Composer({ locale, initialType, subjects, charities, selected }:
         <label>{type === 'petition' ? text.proof : text.body}
           <textarea required data-pw="post-body" name="body" maxLength={5000} rows={5} />
         </label>
+        {type === 'petition' && <DeadlineInput locale={locale} />}
         {type === 'petition' && <fieldset>
           <legend>{text.charities}</legend>
           {verified.options.topics.length === 0 && <p>{text.noCharities}</p>}

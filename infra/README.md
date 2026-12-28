@@ -32,9 +32,9 @@ describe the environment contract. Supply the following resources from the same 
   AWS-managed SSM key. Supply parameter paths only. Point both database URLs to the same
   database, and use a dedicated Valkey deployment for this environment.
 - Sandbox merchant ID and key pair in SSM, a verified SES sender, and an SNS alerts topic
-  that accepts CloudWatch notifications. Each task has a separate execution role. Only
-  the API receives an application role for sending email and accessing the private
-  `post-images/` object prefix.
+  that accepts CloudWatch notifications. Each task has a separate execution role. The
+  API and payment worker have separate application roles that permit SES delivery from
+  the configured sender. Only the API has access to the private `post-images/` object prefix.
 - HTTPS web and API origins. Route the public site and API through the intended edge and
   restrict direct origin access. The Next.js rewrite reads `API_ORIGIN` during the build,
   so use the same value for the image and the runtime. Rebuild when that origin changes.
@@ -75,7 +75,62 @@ It retries failed lookups. A charge in `uncertain` requires operator reconciliat
 the provider order ID. Do not requeue it as a fresh sale. Distinguish a provider submission
 from a settled credit when comparing [public totals](../backend/services/payments/accounting.mts)
 with gateway reports. Adjustments are recorded through trusted internal ledger functions.
-This sandbox has no automatic refund, dispute or payout feed.
+Fees, disputes and payouts still require verified imports.
+
+### Sandbox refund reconciliation
+
+On startup and every minute the worker scans up to two settled Braintree sandbox sales
+in charge ID order, wrapping around at the end of the list. Each pass reads up to eight
+credits per sale. The cursor is local to the worker and resets on restart. This polling
+rate is for sandbox volumes. Preview charges are excluded. The worker only uses
+[Braintree transaction lookup](https://developer.paypal.com/braintree/docs/reference/request/transaction/find/node)
+for reconciliation and never requests a refund.
+
+The [transaction response](https://developer.paypal.com/braintree/docs/reference/response/transaction/node)
+links a sale to its refund transactions through `refundIds`. The worker rechecks the
+settled sale against the recorded provider reference, charge ID, USD currency and pledge
+amount. Each credit must point back to the sale via `refundedTransactionId`, match its
+own transaction ID and contain a positive USD amount with two decimal places. Only
+settled credits count. A pending or failed credit never lowers the balance. Combined
+settled credits cannot exceed the original sale. Concurrent scans and CLI imports use
+the same charge lock and unique ledger reference.
+
+Connection failures are retried on the next visit. Missing transactions, mismatched
+evidence, duplicate IDs, more than eight credits, unsupported statuses or conflicting
+ledger entries put the charge in `payment_refund_reviews`. The worker skips these sales
+and the CLI blocks further refund imports for them. Inspect the sale, credits and
+ledger together. In particular, an older manual reference may differ from the actual
+refund ID. Resolve that discrepancy through an audited correction before releasing
+the hold. No automatic correction or review release is provided.
+
+### Payment receipts and declines
+
+A new settlement or decline writes one row to `payment_notification_outbox` in the same
+statement that records the outcome. Submitted and uncertain charges have no receipt.
+Historical outcomes recorded before migration 0170 do not trigger mail. A replay cannot
+create a second notice for the same charge.
+
+Every five seconds the worker claims up to four eligible Braintree sandbox notices. It
+uses the account’s verified address and current English or Spanish preference, then
+sends through SES. The message includes the per-charity amount, date recorded in UTC
+and internal charge reference. This is a simulated payment and carries no tax receipt.
+The sandbox can send actual email. Use approved test recipients. Preview workers
+never send these messages, and preview payment methods are always excluded. Missing
+`EMAIL_FROM` or a missing verified address leaves a notice pending.
+
+Inspect unsent claims older than the expected delivery interval in the restricted database.
+
+```sql
+SELECT charge_id, attempts, claimed_at
+FROM payment_notification_outbox
+WHERE sent_at IS NULL AND claimed_at < now() - interval '15 minutes'
+ORDER BY claimed_at LIMIT 100;
+```
+
+`sent_at` means SES accepted the send request. Explicit throttling schedules up to
+four retries after 1, 2, 4 and 8 minutes. A lost response, interrupted process, other
+failure or exhausted retry budget leaves the claim in place. Investigate SES delivery
+records before considering a manual resend. Never replay a charge to recover a message.
 
 ### Import verified sandbox adjustments
 
@@ -104,6 +159,11 @@ Use `fee`, `refund`, `dispute` or `payout` and a positive whole number of USD ce
 external adjustment allocation, supply a stable unique reference of up to 128 characters.
 Start with a letter or digit and use only ASCII letters, digits, periods, underscores,
 colons and hyphens. Split a multi-charge payout into allocations with distinct references.
+For a Braintree sandbox refund, use the exact Braintree refund transaction ID as
+`eventReference`. Supply one row per credit, with its full amount. Both worker and CLI
+store `adjustment:<refund transaction ID>`. Braintree sandbox credentials are required
+for these refund imports. The CLI checks the provider evidence and accepts at most two
+sandbox sales with refunds per file. An already reconciled credit counts as a duplicate.
 Exclude donor details, credentials and card data. The importer rejects extra fields.
 
 After independently verifying the report, run from the repository root with `DATABASE_URL`

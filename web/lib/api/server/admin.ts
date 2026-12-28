@@ -1,7 +1,7 @@
 import { serverApi } from './instance'
 
 type Page = { nextCursor: string | null }
-type Petition = { id: string; title: string; evidence: string | null; queued: boolean }
+type Petition = { expiresAt: string | null; expired: boolean; id: string; title: string; evidence: string | null; queued: boolean; challenged: boolean }
 type Report = { id: string; title: string; body: string; reason: string; reporterName: string }
 type Account = { id: string; name: string; role: string; suspended: boolean }
 
@@ -19,4 +19,26 @@ export function completionPermissions() {
 }
 export function reviews() {
   return serverApi.get<{ settings: Record<string, boolean> }>('/api/v1/review-settings')
+}
+
+type Charge = {
+  id: string
+  petitionId: string
+  charity: string
+  cents: string
+  provider: string
+  state: string
+  held: boolean
+  refundReview: string | null
+  refundedCents: string
+  requestedAt: string
+  claimedAt: string | null
+  reference: string | null
+  noticeClaimedAt: string | null
+  sentAt: string | null
+  attempts: number | null
+}
+
+export function paymentOperations(state?: string, cursor?: string) {
+  return serverApi.get<Page & { items: Charge[] }>('/api/v1/admin/payments', { searchParams: { state, cursor } })
 }

@@ -1,3 +1,4 @@
+import { revokeCharity } from './charities.mts'
 import sql from 'sql-template-strings'
 import { psql } from '../../data-stores/psql/index.mts'
 import { page, pageSize } from './pagination.mts'
@@ -40,18 +41,7 @@ export async function createTopic(type: TopicType, name: string) {
 export async function setTopicStatus(
   actorId: string, topicId: string, field: 'verified' | 'publicFigure', enabled: boolean,
 ) {
-  if (field === 'verified') {
-    const result = enabled
-      ? await psql.write(sql`/* verifyCharity */
-          INSERT INTO verified_charities (charity_id, verified_by_id)
-          SELECT t.id, u.id FROM topics t JOIN users u ON u.id = ${actorId} AND u.role = 'admin'
-          WHERE t.id = ${topicId} AND t.type = 'charity'
-          ON CONFLICT (charity_id) DO NOTHING`)
-      : await psql.write(sql`/* revokeCharityVerification */
-          DELETE FROM verified_charities WHERE charity_id = ${topicId}
-          AND EXISTS (SELECT 1 FROM users WHERE id = ${actorId} AND role = 'admin')`)
-    return result.rowCount === 1
-  }
+  if (field === 'verified') return !enabled && revokeCharity(actorId, topicId)
   const result = enabled
     ? await psql.write(sql`/* classifyPublicFigure */
         INSERT INTO public_figures (topic_id, classified_by_id)

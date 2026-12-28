@@ -21,6 +21,7 @@ export function Navigation({ staff, signedIn, preview }: Props) {
         <Link href={href('/topics', locale)} data-pw="topics">{text.topics}</Link>
         <Link href={href('/people', locale)} data-pw="people">{text.people}</Link>
         <Link href={href('/accounting', locale)} data-pw="ledger">{text.ledger}</Link>
+        {signedIn && <Link href={href('/notifications', locale)} data-pw="inbox">{locale === 'es' ? 'Notificaciones' : 'Notifications'}</Link>}
         {staff && <Link href={href('/admin', locale)} data-pw="staff">{text.admin}</Link>}
         <Link href={languagePath} data-pw="language" lang={alternate}>{copy[locale].language}</Link>
       </nav>

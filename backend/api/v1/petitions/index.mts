@@ -1,10 +1,11 @@
 import { optionalUser, optionalViewerId, requireUser } from '../../auth.mts'
 import { json, uuid } from '../../response-helpers.mts'
-import { PetitionNotFound } from '../../../services/petitions/lock.mts'
+import { petitionError } from '../../petition-error.mts'
+import { registerFulfillment } from './fulfillment.mts'
 import { sendConfirmation } from '../../../services/accounts/email.mts'
-import type { Application, Context } from '@jongleberry/api-server'
+import type { Application } from '@jongleberry/api-server'
 import { previewAccounting } from '../../../services/petitions/accounting.mts'
-import { pledgeCard, PledgeUnavailableError, revokePledge } from '../../../services/petitions/pledge.mts'
+import { pledgeCard, revokePledge } from '../../../services/petitions/pledge.mts'
 import { createPreviewSession, readPreviewSession } from '../../../services/preview-session/index.mts'
 import { createPreviewSupporter, previewPetitionId } from '../../../services/preview/fixtures.mts'
 
@@ -13,16 +14,8 @@ function resolvePetition(id: string | undefined, preview: boolean) {
   return preview ? previewPetitionId(id) : null
 }
 
-function pledgeError(ctx: Context, error: unknown, status: 409 | 422) {
-  if (error instanceof PetitionNotFound) return ctx.throw(404, 'Petition not found')
-  if (error instanceof PledgeUnavailableError) return ctx.throw(status, 'Pledge unavailable')
-  if (error instanceof Error && 'code' in error && error.code === '55P03') {
-    return ctx.throw(409, 'Petition busy')
-  }
-  throw error
-}
-
 export function registerPetitionRoutes(app: Application, preview: boolean) {
+  registerFulfillment(app)
   if (preview) app.route('/api/v1/preview-sessions').post(async ctx => {
     ctx.set('Cache-Control', 'private, no-store')
     if (!ctx.request.is('application/json')) return ctx.throw(415, 'JSON required')
@@ -53,7 +46,7 @@ export function registerPetitionRoutes(app: Application, preview: boolean) {
     try {
       await revokePledge(user.id, id, charityId)
     } catch (error) {
-      return pledgeError(ctx, error, 409)
+      return petitionError(ctx, error, 409)
     }
     return ctx.json({ ok: true })
   })
@@ -78,7 +71,7 @@ export function registerPetitionRoutes(app: Application, preview: boolean) {
     try {
       await pledgeCard(ownerId, cardId, id, charityId, usdCents)
     } catch (error) {
-      return pledgeError(ctx, error, 422)
+      return petitionError(ctx, error, 422)
     }
     if (!preview) {
       try {

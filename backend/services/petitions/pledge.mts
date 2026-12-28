@@ -22,6 +22,10 @@ export async function pledgeCard(
     WHERE cards.owner_id = ${ownerId} AND cards.card_id = ${cardId}
       AND beneficiaries.petition_id = ${petitionId} AND beneficiaries.charity_id = ${charityId}
       AND EXISTS (SELECT 1 FROM verified_charities WHERE charity_id = beneficiaries.charity_id)
+      AND NOT EXISTS (
+        SELECT 1 FROM petition_deadlines
+        WHERE petition_id = beneficiaries.petition_id AND expires_at <= statement_timestamp()
+      )
       AND NOT EXISTS (SELECT 1 FROM hidden_posts WHERE post_id = beneficiaries.petition_id)
       AND NOT EXISTS (
         SELECT 1 FROM completions WHERE petition_id = beneficiaries.petition_id

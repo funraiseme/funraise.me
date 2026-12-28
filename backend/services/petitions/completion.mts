@@ -22,13 +22,16 @@ export async function approveCompletion(actorId: string, petitionId: string, evi
   await using transaction = await psql.beginTransaction()
   await lockPetition(transaction, petitionId)
   const result = await transaction(sql`/* approveCompletion */
-    INSERT INTO completions (petition_id, approved_by_id, evidence)
-    SELECT posts.id, users.id, ${evidence}
+    INSERT INTO completions (petition_id, approved_by_id, evidence, approved_at)
+    SELECT posts.id, users.id, ${evidence}, statement_timestamp()
     FROM users
     JOIN completion_permissions USING (role)
     JOIN posts ON posts.id = ${petitionId} AND posts.type = 'petition'
     WHERE users.id = ${actorId} AND is_enabled
       AND NOT EXISTS (SELECT 1 FROM hidden_posts WHERE post_id = posts.id)
+      AND NOT EXISTS (
+        SELECT 1 FROM petition_deadlines WHERE petition_id = posts.id AND expires_at <= statement_timestamp()
+      )
     ON CONFLICT (petition_id) DO NOTHING
   `)
   if (!result.rowCount) throw new CompletionConflict('Completion denied or already approved')
@@ -36,11 +39,17 @@ export async function approveCompletion(actorId: string, petitionId: string, evi
 }
 
 export async function requestCollection(adminId: string, petitionId: string) {
-  const result = await psql.write(sql`/* requestCollection */
+  await using transaction = await psql.beginTransaction()
+  await lockPetition(transaction, petitionId)
+  const result = await transaction(sql`/* requestCollection */
     INSERT INTO collection_outbox (petition_id, requested_by_id)
     SELECT petition_id, ${adminId} FROM completions WHERE petition_id = ${petitionId}
       AND EXISTS (SELECT 1 FROM users WHERE id = ${adminId} AND role = 'admin')
       AND NOT EXISTS (SELECT 1 FROM hidden_posts WHERE post_id = ${petitionId})
+      AND NOT EXISTS (
+        SELECT 1 FROM fulfillment_submissions
+        WHERE petition_id = ${petitionId} AND kind = 'challenge' AND resolution IS NULL
+      )
       AND NOT EXISTS (
         SELECT 1 FROM petition_charities pc LEFT JOIN verified_charities vc USING (charity_id)
         WHERE pc.petition_id = ${petitionId} AND vc.charity_id IS NULL
@@ -48,4 +57,5 @@ export async function requestCollection(adminId: string, petitionId: string) {
     ON CONFLICT (petition_id) DO NOTHING
   `)
   if (!result.rowCount) throw new CompletionConflict('Collection denied or already requested')
+  await transaction.commit()
 }

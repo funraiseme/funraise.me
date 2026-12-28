@@ -1,3 +1,4 @@
+import { refundEvidence } from './refund-evidence.mts'
 import { afterEach, expect, spyOn, test } from 'bun:test'
 import braintree from 'braintree'
 import { chargeCard, clientToken, paymentProvider, vaultCard } from './gateway.mts'
@@ -68,4 +69,44 @@ test('sandbox sends an unscheduled vault payment and waits for settlement verifi
   expect(await chargeCard(attempt)).toEqual({ state: 'declined' })
   expect(await chargeCard(attempt)).toEqual({ state: 'uncertain' })
   expect(generate).toHaveBeenCalledTimes(2)
+})
+
+test('sandbox refunds require a matching settled USD credit linked to the verified sale', async () => {
+  Object.assign(process.env, {
+    FUNRAISE_PREVIEW: '0', BRAINTREE_MERCHANT_ID: 'example', BRAINTREE_PUBLIC_KEY: 'example', BRAINTREE_PRIVATE_KEY: 'example',
+  })
+  const gateway = new braintree.BraintreeGateway({
+    environment: braintree.Environment.Sandbox, merchantId: 'example', publicKey: 'example', privateKey: 'example',
+  })
+  const row = { id: 'order', provider_reference: 'sale', usd_cents: '500' }
+  const parent = { id: 'sale', orderId: 'order', amount: '5.00', currencyIsoCode: 'USD', type: 'sale', status: 'settled' }
+  const credit = { id: 'credit', type: 'credit', refundedTransactionId: 'sale', status: 'settled', amount: '3.00', currencyIsoCode: 'USD' }
+  using find = spyOn(Object.getPrototypeOf(gateway.transaction), 'find')
+    .mockResolvedValueOnce(parent)
+    .mockResolvedValueOnce({ ...parent, orderId: 'other' })
+    .mockResolvedValueOnce({ ...parent, refundIds: ['credit', 'credit'] })
+    .mockResolvedValueOnce({ ...parent, refundIds: ['credit', 'second'] })
+    .mockResolvedValueOnce(credit)
+    .mockResolvedValueOnce({ ...credit, id: 'second' })
+  expect(await refundEvidence(row)).toEqual([])
+  expect(await refundEvidence(row)).toBe('sale')
+  expect(await refundEvidence(row)).toBe('credits')
+  expect(await refundEvidence(row)).toBe('credits')
+  const sale = { ...parent, refundIds: ['credit'] }
+  find.mockResolvedValueOnce(sale).mockRejectedValueOnce(Object.assign(new Error(), { name: 'notFoundError' }))
+  expect(await refundEvidence(row)).toBe('credits')
+  find.mockResolvedValueOnce(sale).mockResolvedValueOnce({ ...credit, status: 'settling' })
+  expect(await refundEvidence(row)).toEqual([])
+  const invalid = [
+    { refundedTransactionId: 'wrong' }, { id: 'other' }, { type: 'sale' }, { currencyIsoCode: 'EUR' },
+    { amount: '0.00' }, { amount: '5.01' }, { amount: '3.001' }, { status: 'unknown' },
+  ]
+  for (const change of invalid) {
+    find.mockResolvedValueOnce(sale).mockResolvedValueOnce({ ...credit, ...change })
+  }
+  const checks = invalid.reduce(async (priorCheck, _change) => {
+    await priorCheck
+    expect(await refundEvidence(row)).toBe('credits')
+  }, Promise.resolve())
+  await checks
 })

@@ -1,0 +1,92 @@
+import sql from 'sql-template-strings'
+import { psql } from '../../data-stores/psql/index.mts'
+import { page, pageSize } from './pagination.mts'
+
+export const charityLimits = { legalName: 180, website: 2048, evidence: 2000, reason: 500 }
+type Details = { legalName: string; ein: string; website: string; evidence: string }
+type Application = Details & { own: boolean; id: string; charityId: string; name: string; createdAt: Date }
+
+export async function submitApplication(actorId: string, charityId: string, details: Details) {
+  const { rows } = await psql.write<{ id: string }>(sql`/* submitCharityApplication */
+    INSERT INTO charity_applications (charity_id, submitted_by_id, legal_name, ein, website, evidence)
+    SELECT id, ${actorId}, ${details.legalName}, ${details.ein}, ${details.website}, ${details.evidence}
+    FROM topics WHERE id = ${charityId} AND type = 'charity'
+      AND NOT EXISTS (SELECT 1 FROM verified_charities WHERE charity_id = ${charityId})
+      AND NOT EXISTS (
+        SELECT 1 FROM charity_applications previous WHERE previous.charity_id = ${charityId}
+          AND previous.approved_at IS NOT NULL AND previous.ein <> ${details.ein}
+      )
+    ON CONFLICT (charity_id) WHERE rejected_at IS NULL AND revoked_at IS NULL DO NOTHING
+    RETURNING id
+  `)
+  return rows[0]
+}
+
+export async function applicationStatus(charityId: string, actorId: string | null) {
+  const { rows } = await psql.write<{
+    pending: boolean
+    rejectionReason: string | null
+    profile: Omit<Details, 'evidence'> | null
+  }>(sql`/* charityApplicationStatus */
+    SELECT a.reviewed_by_id IS NULL AS pending,
+      CASE WHEN a.submitted_by_id = ${actorId} THEN a.rejection_reason END AS "rejectionReason",
+      CASE WHEN v.charity_id IS NOT NULL AND a.approved_at IS NOT NULL AND a.revoked_at IS NULL
+        THEN json_build_object('legalName', a.legal_name, 'ein', a.ein, 'website', a.website) END AS profile
+    FROM charity_applications a
+    LEFT JOIN verified_charities v ON v.charity_id = a.charity_id
+    WHERE a.charity_id = ${charityId} ORDER BY a.id DESC LIMIT 1
+  `)
+  return { ...rows[0], limits: charityLimits }
+}
+
+export async function pendingApplications(actorId: string, cursor?: string) {
+  const { rows } = await psql.write<Application>(sql`/* pendingCharityApplications */
+    SELECT a.id, a.submitted_by_id = ${actorId} AS own, a.charity_id AS "charityId", t.name, a.legal_name AS "legalName", a.ein,
+      a.website, a.evidence, a.created_at AS "createdAt"
+    FROM charity_applications a JOIN topics t ON t.id = a.charity_id
+    WHERE a.reviewed_by_id IS NULL AND (${cursor ?? null}::uuid IS NULL OR a.id < ${cursor ?? null})
+      AND EXISTS (SELECT 1 FROM users WHERE id = ${actorId} AND role = 'admin')
+    ORDER BY a.id DESC LIMIT ${pageSize + 1}
+  `)
+  const { items, nextCursor } = page(rows)
+  return { applications: items, nextCursor, reasonLimit: charityLimits.reason }
+}
+
+export async function reviewApplication(actorId: string, id: string, rejectionReason: string | null) {
+  try {
+    const result = await psql.write(sql`/* reviewCharityApplication */
+      WITH decision AS (
+        UPDATE charity_applications SET reviewed_by_id = ${actorId}, rejection_reason = ${rejectionReason},
+          approved_at = CASE WHEN ${rejectionReason === null} THEN now() END,
+          rejected_at = CASE WHEN ${rejectionReason !== null} THEN now() END
+        WHERE id = ${id} AND reviewed_by_id IS NULL
+          AND (${rejectionReason !== null} OR submitted_by_id <> ${actorId})
+          AND EXISTS (SELECT 1 FROM users WHERE id = ${actorId} AND role = 'admin')
+        RETURNING charity_id, approved_at
+      ), approval AS (
+        INSERT INTO verified_charities (charity_id, verified_by_id)
+        SELECT charity_id, ${actorId} FROM decision WHERE approved_at IS NOT NULL
+      )
+      SELECT charity_id FROM decision
+    `)
+    return result.rowCount === 1
+  } catch (error) {
+    if (error instanceof Error && 'constraint' in error && error.constraint === 'uq_charity_applications__approved_ein') return false
+    throw error
+  }
+}
+
+export async function revokeCharity(actorId: string, charityId: string) {
+  const result = await psql.write(sql`/* revokeCharityVerification */
+    WITH removed AS (
+      DELETE FROM verified_charities WHERE charity_id = ${charityId}
+        AND EXISTS (SELECT 1 FROM users WHERE id = ${actorId} AND role = 'admin')
+      RETURNING charity_id
+    ), revoked AS (
+      UPDATE charity_applications SET revoked_at = now(), revoked_by_id = ${actorId}
+      WHERE charity_id IN (SELECT charity_id FROM removed) AND approved_at IS NOT NULL AND revoked_at IS NULL
+    )
+    SELECT charity_id FROM removed
+  `)
+  return result.rowCount === 1
+}

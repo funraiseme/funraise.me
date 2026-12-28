@@ -121,5 +121,20 @@ test('staff approval requires a current grant, collection requires verified bene
   await request(collection, admin, 200, {})
   await request(collection, admin, 409, {})
   const { petitions } = await request('/petitions', admin, 200)
-  expect(petitions).toContainEqual({ id: petitionId, title: 'Build a school', ...evidence, queued: true })
+  expect(petitions).toContainEqual({ id: petitionId, title: 'Build a school', ...evidence, queued: true, challenged: false, expiresAt: null, expired: false })
+})
+
+test('only administrators can inspect payment processing and notification status', async () => {
+  await request('/payments', null, 401)
+  await request('/payments', member, 403)
+  await request('/payments', reviewer, 403)
+  await request('/payments?state=unexpected', admin, 422)
+  await request('/payments?cursor=broken', admin, 422)
+  const result = await request('/payments?state=uncertain', admin, 200)
+  expect(result.items.length).toBeLessThanOrEqual(30)
+  for (const row of result.items) {
+    expect(row.state).toBe('uncertain')
+    expect(row).not.toHaveProperty('vault_token')
+    expect(row).not.toHaveProperty('owner_id')
+  }
 })

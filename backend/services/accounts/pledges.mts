@@ -8,6 +8,11 @@ type PledgeRow = {
   title: string | null
   charityId: string
   charityName: string
+  refundedCents: string
+  receiptReference: string | null
+  settledAt: Date | null
+  expiresAt: Date | null
+  expired: boolean
   pledgedAt: Date
   pledgedCents: string
   status: 'pledged' | 'approved' | 'ready' | 'submitted' | 'uncertain' | 'declined' | 'settled'
@@ -20,16 +25,22 @@ export async function pledgeHistory(ownerId: string, cursor?: string) {
     SELECT concat_ws('|', (extract(epoch FROM p.pledged_at) * 1000000)::bigint, p.petition_id, p.charity_id) AS id,
            p.petition_id AS "petitionId", CASE WHEN h.post_id IS NULL THEN post.title END AS title,
            p.charity_id AS "charityId", t.name AS "charityName", p.pledged_at AS "pledgedAt",
-           p.usd_cents::text AS "pledgedCents",
+           p.usd_cents::text AS "pledgedCents", deadline.expires_at AS "expiresAt",
+           done.petition_id IS NULL AND COALESCE(deadline.expires_at <= statement_timestamp(), false) AS expired,
+           (SELECT COALESCE(SUM(refund.usd_cents), 0)::text FROM payment_entries refund
+             WHERE refund.charge_id = c.id AND refund.kind = 'refund') AS "refundedCents",
+           CASE WHEN e.id IS NOT NULL THEN c.id END AS "receiptReference", e.recorded_at AS "settledAt",
            COALESCE(c.state::text, CASE WHEN o.petition_id IS NOT NULL THEN 'ready'
              WHEN done.petition_id IS NOT NULL THEN 'approved' ELSE 'pledged' END) AS status
     FROM card_pledges p
     JOIN posts post ON post.id = p.petition_id
     JOIN topics t ON t.id = p.charity_id
     LEFT JOIN hidden_posts h ON h.post_id = p.petition_id
+    LEFT JOIN petition_deadlines deadline ON deadline.petition_id = p.petition_id
     LEFT JOIN completions done ON done.petition_id = p.petition_id
     LEFT JOIN collection_outbox o ON o.petition_id = p.petition_id
     LEFT JOIN payment_charges c ON c.owner_id = p.owner_id AND c.petition_id = p.petition_id AND c.charity_id = p.charity_id
+    LEFT JOIN payment_entries e ON e.charge_id = c.id AND e.kind = 'settlement' AND c.state = 'settled'
     WHERE p.owner_id = ${ownerId}
       AND (${at ?? null}::bigint IS NULL OR (p.pledged_at, p.petition_id, p.charity_id) <
         (TIMESTAMPTZ 'epoch' + ${at ?? null}::bigint * INTERVAL '1 microsecond',

@@ -25,10 +25,16 @@ export async function followUser(viewerId: string, targetId: string, following: 
     ), added AS (
       INSERT INTO user_follows (follower_id, followed_id)
       SELECT ${viewerId}, id FROM target WHERE ${following}
-      ON CONFLICT DO NOTHING
+      ON CONFLICT DO NOTHING RETURNING follower_id, followed_id
+    ), notified AS (
+      INSERT INTO user_notifications (user_id, actor_user_id)
+      SELECT followed_id, follower_id FROM added ON CONFLICT DO NOTHING
     ), removed AS (
       DELETE FROM user_follows WHERE follower_id = ${viewerId} AND followed_id = ${targetId}
-        AND ${!following}
+        AND ${!following} RETURNING follower_id, followed_id
+    ), withdrawn AS (
+      DELETE FROM user_notifications n USING removed r
+      WHERE n.user_id = r.followed_id AND n.actor_user_id = r.follower_id AND n.reply_id IS NULL
     )
     SELECT id FROM target
   `)

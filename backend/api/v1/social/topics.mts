@@ -1,10 +1,13 @@
 import type { Application } from '@jongleberry/api-server'
-import { requireUser } from '../../auth.mts'
+import { registerCharityRoutes } from './charities.mts'
+import { applicationStatus } from '../../../services/social/charities.mts'
+import { optionalUser, requireUser } from '../../auth.mts'
 import { createTopic, reviewSettings, setReviewSetting, setTopicStatus, topics } from '../../../services/social/topics.mts'
 import { cursor, json, requireStaff, text, uuid } from '../../response-helpers.mts'
 import { topicType } from './validation.mts'
 
 export function registerTopicRoutes(app: Application) {
+  registerCharityRoutes(app)
   app.route('/api/v1/topics').get(async ctx => {
     ctx.set('Cache-Control', 'no-store')
     return ctx.json(await topics({
@@ -24,7 +27,9 @@ export function registerTopicRoutes(app: Application) {
     ctx.set('Cache-Control', 'no-store')
     const result = await topics({ id: uuid(ctx, ctx.params.id) })
     if (!result.topics.length) return ctx.throw(404, 'Topic not found')
-    return ctx.json({ topic: result.topics[0] })
+    const topic = result.topics[0]
+    const application = topic.type === 'charity' ? await applicationStatus(topic.id, (await optionalUser(ctx))?.id ?? null) : undefined
+    return ctx.json({ topic: { ...topic, application } })
   }).post(async ctx => {
     const user = await requireStaff(ctx, true)
     const body = await json(ctx)

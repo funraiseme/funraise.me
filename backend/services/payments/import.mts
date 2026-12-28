@@ -1,3 +1,4 @@
+import { agreesWithLedger, verifyImportedRefunds } from './refunds.mts'
 import { createHash } from 'node:crypto'
 import type { TransactionQuery } from '@vouchington/postgres'
 import sql from 'sql-template-strings'
@@ -77,11 +78,14 @@ export async function recordDeduction(adminId: string, bytes: Uint8Array) {
   const digest = createHash('sha256').update(bytes).digest('hex')
   const json = JSON.stringify(entries)
   const chargeIds = [...new Set(entries.map(entry => entry.charge_id))]
+  const refundIds = entries.filter(entry => entry.kind === 'refund').map(entry => entry.charge_id)
+  const evidence = await verifyImportedRefunds(adminId, refundIds)
   await using tx = await psql.beginTransaction()
   await lockCharges(tx, chargeIds, adminId)
   const { rows } = await writeEntries(tx, json, adminId, digest)
   const payouts = rows.filter(entry => entry.kind === 'payout').map(entry => entry.charge_id)
   await verifyEntries(tx, json, entries.length, payouts)
+  if (!await agreesWithLedger(tx, evidence, false)) throw new Error('Unverified refund reference or amount')
   await tx.commit()
   return { digest, inserted: rows.length, duplicates: entries.length - rows.length }
 }

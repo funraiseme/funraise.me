@@ -17,6 +17,8 @@ type PostRow = {
   createdAt: Date
   hasImage: boolean
   completed: boolean
+  expiresAt: Date | null
+  expired: boolean
   pledgedCents: string
   charities: { id: string; name: string; pledgedCents: string; ownCents: string | null }[]
 }
@@ -31,12 +33,15 @@ export async function listPosts(viewerId: string | null, input: {
              t.id AS "topicId", t.name AS "topicName", p.author_user_id AS "authorId",
              profile.name AS "authorName", follow.followed_id IS NOT NULL AS following,
              EXISTS (SELECT 1 FROM post_images WHERE post_id = p.id) AS "hasImage",
-             EXISTS (SELECT 1 FROM completions WHERE petition_id = p.id) AS completed
+             c.petition_id IS NOT NULL AS completed, deadline.expires_at AS "expiresAt",
+             c.petition_id IS NULL AND COALESCE(deadline.expires_at <= statement_timestamp(), false) AS expired
       FROM posts p
       JOIN post_details d ON d.post_id = p.id
       JOIN topics t ON t.id = d.topic_id
       JOIN topic_review_settings settings ON settings.type = t.type
       JOIN user_profiles profile ON profile.user_id = p.author_user_id
+      LEFT JOIN completions c ON c.petition_id = p.id
+      LEFT JOIN petition_deadlines deadline ON deadline.petition_id = p.id
       LEFT JOIN user_follows follow ON follow.follower_id = ${viewerId}
         AND follow.followed_id = p.author_user_id
       WHERE (${input.id ?? null}::uuid IS NULL OR p.id = ${input.id ?? null})
