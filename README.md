@@ -147,3 +147,9 @@ for both internal links and external link warnings.
 
 Build the API, worker and web preview. Stop all three processes before testing, then run `bunx --no-install playwright install chromium`
 and `bun run e2e`. Playwright starts all three processes. Leave ports 3100 and 3200 available.
+
+## License
+
+This project uses the [Functional Source License, Version 1.1, MIT Future License](LICENSE)
+(`FSL-1.1-MIT`), matching Vouchington. The license restricts competing uses.
+Each published version also becomes available under the MIT license after two years.
