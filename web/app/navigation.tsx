@@ -51,6 +51,7 @@ export function Navigation({ staff, signedIn, preview }: Props) {
         </Link>
         {signedIn && (
           <Link
+            prefetch={false}
             href={href('/notifications', locale)}
             data-pw='inbox'
           >
@@ -59,6 +60,7 @@ export function Navigation({ staff, signedIn, preview }: Props) {
         )}
         {staff && (
           <Link
+            prefetch={false}
             href={href('/admin', locale)}
             data-pw='staff'
           >
@@ -75,6 +77,7 @@ export function Navigation({ staff, signedIn, preview }: Props) {
       </nav>
       <div className='row top-actions'>
         <Link
+          prefetch={false}
           href={href('/account', locale)}
           data-pw='account'
         >
@@ -82,6 +85,7 @@ export function Navigation({ staff, signedIn, preview }: Props) {
         </Link>
         {signedIn && (
           <Link
+            prefetch={false}
             href={href('/create', locale)}
             className='button compact'
             data-pw='create'
