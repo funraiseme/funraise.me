@@ -1,4 +1,4 @@
-revision: 45dcfb94f543a0dbadf92366e6b5e09b7956cac6
+revision: 4665ca793e559ab0d6128f8ce148b7fa6abe7e05
 advisory: [postgres-grouping-not-aggregation, postgres-no-transformed-uuid-predicates]
 upstreamAdvisory:
   - postgres-column-check-constraints
@@ -103,6 +103,7 @@ otherRules:
   - postgres-held-client-imported-calls
   - postgres-lock-ordering
   - postgres-no-generated-column-writes
+  - postgres-no-offset
   - postgres-require-query-annotation
   - postgres-required-predicates
   - postgres-sql-shape-policy
@@ -334,8 +335,6 @@ sharedOptions:
     include: ['backend/**/*.{ts,mts,js}']
   postgres-idempotent-insert:
     executorTypeNames: [TransactionQuery, QueryExecutor, PoolClient, QueryOptions]
-    sqlInclude: [backend/data-stores/psql/config-driven/**/*.sql]
-    include: ['backend/data-stores/psql/config-driven/**/*.{ts,mts,js,sql}']
     scanEmbedded: true
   postgres-json-relation-ids:
     executorTypeNames: [TransactionQuery, QueryExecutor, PoolClient, QueryOptions]
@@ -383,12 +382,6 @@ sharedOptions:
   postgres-no-mutable-sql-registry:
     unanalyzable: advise
     executorTypeNames: [TransactionQuery, QueryExecutor, PoolClient, QueryOptions]
-  postgres-no-offset:
-    executorTypeNames: [TransactionQuery, QueryExecutor, PoolClient, QueryOptions]
-    sqlInclude:
-      - backend/data-stores/psql/views/**/*.sql
-      - backend/data-stores/psql/migrations/**/*.sql
-      - backend/data-stores/psql/config-driven/**/*.sql
   postgres-no-test-state-mutation:
     executorTypeNames:
       - TransactionQuery
@@ -565,6 +558,7 @@ localScopes:
     - exclude: [backend/data-stores/psql/migrations/0070-00-00-posts.sql]
       scope: repository
   postgres-sql-fragment-escape: [{ scope: repository, exclude: ['**/*.test.*'] }]
+  postgres-no-offset: [repository, repository]
   postgres-sql-shape-policy: [repository, repository]
   postgres-sql-statement-policy:
     - repository

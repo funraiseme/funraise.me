@@ -7,7 +7,8 @@ type Review = Submission & {
   approval: string | null
   own: boolean
 }
-type Result = Submission & { resolution: 'accept' | 'dismiss' | null; reason: string | null }
+type Decision = 'accept' | 'dismiss'
+type Result = Submission & { resolution: Decision | null; reason: string | null }
 type Page<T> = { items: T[]; nextCursor: string | null }
 
 export function memberEvidence(id: string, cursor?: string) {

@@ -122,11 +122,102 @@
           kind: sql-enum,
           target: post_types,
         }
+      - name: sqlRoles
+        kind: sql-enum
+        file: backend/data-stores/psql/migrations/0010-00-00-users.sql
+        target: user_roles
+      - name: accountRoles
+        kind: ts-literal-union
+        file: backend/services/accounts/index.mts
+        target: Account
+        property: 'role'
+      - name: webRoles
+        kind: ts-literal-union
+        file: web/lib/api/server/account.ts
+        target: User
+        property: 'role'
+      - name: sqlLocales
+        kind: sql-enum
+        file: backend/data-stores/psql/migrations/0230-00-00-domain-enums.sql
+        target: email_locales
+      - name: noticeLocales
+        kind: ts-literal-union
+        file: backend/services/payments/notifications.mts
+        target: Notice
+        property: 'locale'
+      - name: webLocales
+        kind: ts-literal-union
+        file: web/app/words.ts
+        target: Locale
+      - name: sqlProviders
+        kind: sql-enum
+        file: backend/data-stores/psql/migrations/0100-00-00-payments.sql
+        target: payment_providers
+      - name: gatewayProviders
+        kind: ts-literal-union
+        file: backend/services/payments/gateway.mts
+        target: Provider
+      - name: sqlKinds
+        kind: sql-enum
+        file: backend/data-stores/psql/migrations/0160-00-00-fulfillment.sql
+        target: fulfillment_kinds
+      - name: submissionKinds
+        kind: ts-literal-union
+        file: backend/services/petitions/fulfillment.mts
+        target: Kind
+      - name: webKinds
+        kind: ts-literal-union
+        file: web/lib/api/server/fulfillment.ts
+        target: Submission
+        property: 'kind'
+      - name: sqlDecisions
+        kind: sql-enum
+        file: backend/data-stores/psql/migrations/0160-00-00-fulfillment.sql
+        target: fulfillment_decisions
+      - name: reviewDecisions
+        kind: ts-literal-union
+        file: backend/services/petitions/fulfillment.mts
+        target: Decision
+      - name: webDecisions
+        kind: ts-literal-union
+        file: web/lib/api/server/fulfillment.ts
+        target: Decision
+      - name: pledgeStatus
+        kind: ts-literal-union
+        file: backend/services/accounts/pledges.mts
+        target: PledgeRow
+        property: 'status'
+      - name: historyStatus
+        kind: ts-literal-union
+        file: web/lib/api/server/history.ts
+        target: PledgeStatus
+      # Approved and pledged precede a charge, so only the remaining states belong to charge_states.
+      - name: pledgeChargeStates
+        kind: ts-literal-union
+        file: backend/services/accounts/pledges.mts
+        target: PledgeRow
+        property: status
+        excludeValues: [pledged, approved]
+      - name: sqlChargeStates
+        kind: sql-enum
+        file: backend/data-stores/psql/migrations/0100-00-00-payments.sql
+        target: charge_states
     comparisons:
       - { left: apiTopics, right: sqlTopics }
       - { left: apiTopics, right: webTopics }
       - { left: apiPosts, right: sqlPosts }
       - { left: apiPosts, right: webPosts }
+      - { left: sqlRoles, right: accountRoles }
+      - { left: sqlRoles, right: webRoles }
+      - { left: sqlLocales, right: noticeLocales }
+      - { left: sqlLocales, right: webLocales }
+      - { left: sqlProviders, right: gatewayProviders }
+      - { left: sqlKinds, right: submissionKinds }
+      - { left: sqlKinds, right: webKinds }
+      - { left: sqlDecisions, right: reviewDecisions }
+      - { left: sqlDecisions, right: webDecisions }
+      - { left: pledgeStatus, right: historyStatus }
+      - { left: sqlChargeStates, right: pledgeChargeStates }
 - rule: required-entrypoint-reachability
   scope: repository
   options:

@@ -3,6 +3,15 @@ import { ApiError } from '@vouchington/api-client'
 import { notFound } from 'next/navigation'
 import { serverApi } from './instance'
 
+type PledgeStatus =
+  | 'pledged'
+  | 'approved'
+  | 'ready'
+  | 'submitted'
+  | 'uncertain'
+  | 'declined'
+  | 'settled'
+
 type History = {
   pledges: {
     petitionId: string
@@ -16,7 +25,7 @@ type History = {
     expired: boolean
     pledgedAt: string
     pledgedCents: string
-    status: 'pledged' | 'approved' | 'ready' | 'submitted' | 'uncertain' | 'declined' | 'settled'
+    status: PledgeStatus
   }[]
   nextCursor: string | null
   hasNextPage: boolean

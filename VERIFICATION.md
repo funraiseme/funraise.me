@@ -37,15 +37,18 @@ and checks the two beneficiaries through the Next.js API rewrite.
 
 ## How the checks map to Vouchington
 
-The reference is Vouchington main at `45dcfb94f543a0dbadf92366e6b5e09b7956cac6`.
+The reference is Vouchington main at `4665ca793e559ab0d6128f8ce148b7fa6abe7e05`.
 Run `bun run standards` to check the [rule inventory](static-code-analysis/vouchington.yml).
 It tracks 131 shared rule IDs and explains the other 25. Run
 `bun run standards ../vouchington` with a reference checkout to detect changes
 to the upstream inventory and shared settings. The offline check compares 37
-complete declarations and common options on 42 other rules. It checks advisory
+complete declarations and common options on 41 other rules. It checks advisory
 levels, top-level file and project scopes, and declaration counts across the
 local policy. Display names are ignored and an omitted severity means error.
 Review project-specific options and findings when updating the reference.
+The finite-set check compares PostgreSQL enums and API and browser types for roles,
+topics, posts, locales, providers, fulfillment and charge states. Pledge history
+also distinguishes pledges and approvals before the first charge.
 The tool versions in
 `.mise.toml` are checked against the build and workflow pins.
 
@@ -87,10 +90,11 @@ Vouchington-only services are outside this repository's current build.
 
 ## SQL advisory review
 
-The current scan leaves 24 advisories visible. The UUID predicate and SQL shape
-checks each flag the same six procedural migration blocks for enum creation and
+The current scan leaves 30 advisories visible. The UUID predicate, OFFSET and
+SQL shape checks each flag the same six procedural migration blocks for enum creation and
 a deferred foreign key. These blocks contain no transformed UUID predicates or
-banned query shapes. Twelve more involve transaction helpers or locks across
+OFFSET clauses or banned query shapes. Runtime pagination queries still fail
+closed on unresolved SQL. Twelve more involve transaction helpers or locks across
 tables. Petition writes share the parent post lock, and payment imports and refunds
 lock the charge before writing entries. Publishing passes the transaction to the
 petition creator. Review these paths when changing transaction boundaries. Removing

@@ -3,11 +3,9 @@ import { createPlaywrightConfig } from '@vouchington/playwright/config'
 
 const baseURL = 'http://127.0.0.1:3100'
 
-export default defineConfig(
-  createPlaywrightConfig({
+export default defineConfig({
+  ...createPlaywrightConfig({
     testDir: './playwright',
-    projects: [{ name: 'chromium', use: devices['Desktop Chrome'] }],
-    retries: 0,
     baseURL,
     use: {
       testIdAttribute: 'data-pw',
@@ -30,4 +28,9 @@ export default defineConfig(
       { name: 'web', command: 'bun run start:web', url: `${baseURL}/?view=discussions` },
     ],
   }),
-)
+  testDir: './playwright',
+  testMatch: '**/*.spec.ts',
+  testIgnore: [],
+  projects: [{ name: 'chromium', use: devices['Desktop Chrome'] }],
+  retries: 0,
+})

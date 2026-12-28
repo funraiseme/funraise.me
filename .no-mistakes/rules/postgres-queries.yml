@@ -210,8 +210,15 @@
       - '**/*-fixture.mts'
     sqlInclude:
       - backend/data-stores/psql/views/**/*.sql
-      - backend/data-stores/psql/migrations/**/*.sql
       - backend/data-stores/psql/config-driven/**/*.sql
+- name: migration queries use cursor pagination
+  rule: postgres-no-offset
+  scope: repository
+  options:
+    # PostgreSQL DO blocks are opaque. Keep each unresolved body in the advisory report.
+    unanalyzableSql: advise
+    executorNames: []
+    sqlInclude: [backend/data-stores/psql/migrations/**/*.sql]
 - name: unbounded SQL identifiers are rejected
   rule: postgres-no-unbounded-sql-identifier
   scope: repository
@@ -466,8 +473,9 @@
       - QueryOptions
     sqlInclude:
       - backend/data-stores/psql/config-driven/**/*.sql
+      - backend/data-stores/psql/migrations/**/*.sql
     include:
-      - backend/data-stores/psql/config-driven/**/*.{ts,mts,js,sql}
+      - backend/data-stores/psql/**/*.{ts,mts,js}
     exclude:
       - '**/*.test.*'
       - '**/*-fixture.mts'

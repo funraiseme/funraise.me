@@ -72,7 +72,7 @@
     "eslint-plugin-regexp": "^3.3.3",
     "jscpd": "^5",
     "knip": "^6",
-    "no-mistakes": "^0.118.0",
+    "no-mistakes": "^0.119.1",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
     "oxlint-plugin-react-doctor": "^0.9.23",
