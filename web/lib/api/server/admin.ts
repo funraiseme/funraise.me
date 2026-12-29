@@ -1,5 +1,14 @@
 import { serverApi } from './instance'
 
+export type RegistryEvidence = {
+  modified: string
+  checked: string
+  digest: string
+  stale: boolean
+  name: string | null
+  codes: string | null
+} | null
+
 type Page = { nextCursor: string | null }
 type Petition = {
   expiresAt: string | null
@@ -90,6 +99,7 @@ export function auditLog(cursor?: string) {
 }
 
 type Eligibility = {
+  registry: RegistryEvidence
   id: string
   name: string
   verifiedAt: string

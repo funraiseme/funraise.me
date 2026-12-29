@@ -191,3 +191,23 @@
   scope: repository
   options:
     allow: []
+- rule: github-actions-action-timeout-pair
+  scope: repository
+  options:
+    uses:
+      - vouchington/vouchington-tooling/.github/actions/setup-aws@
+      - aws-actions/configure-aws-credentials@
+    stepTimeoutMinutes: 2
+    nestedInput: action-timeout-s
+    nestedTimeoutSeconds: 90
+    forbidNestedInComposite: true
+- rule: github-actions-run-command-policy
+  scope: repository
+  options:
+    commands:
+      - command: [git, commit]
+        valueFlags: [-c, -C, --git-dir, --work-tree]
+        requireArgs: [[-c, core.hooksPath=/dev/null]]
+      - command: [git, push]
+        valueFlags: [-c, -C, --git-dir, --work-tree]
+        requireArgs: [[-c, core.hooksPath=/dev/null]]

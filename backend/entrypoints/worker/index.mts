@@ -1,3 +1,6 @@
+import { checkCharityRegistry } from '../../services/admin/registry.mts'
+import { processVaultRemovals } from '../../services/payments/vault-removal.mts'
+import { reconcileStatements } from '../../services/payments/statement-sweep.mts'
 import { checkProcessorReport } from '../../services/payments/processor-report.mts'
 import { sendDeadlineNotices } from '../../services/notifications/deadlines.mts'
 import { recoverPayments } from '../../services/payments/recovery.mts'
@@ -60,41 +63,48 @@ function pagedSweep(run: (cursor: string | null) => Promise<string | null>, fail
   }
 }
 
+async function reportQueue() {
+  const { waiting, failed, active, delayed } = await queue.getJobCounts()
+  console.info(JSON.stringify({ event: 'payment_queue', waiting, failed, active, delayed }))
+  return null
+}
+
+const registry = pagedSweep(checkCharityRegistry, 'IRS registry unavailable')
+const telemetry = pagedSweep(reportQueue, 'Payment queue metrics unavailable')
+const removals = pagedSweep(processVaultRemovals, 'Vault removal sweep failed')
+const statements = pagedSweep(reconcileStatements, 'Verified statement unavailable')
 const processor = pagedSweep(checkProcessorReport, 'Processor report unavailable')
 const refunds = pagedSweep(reconcileRefunds, 'Refund sweep failed')
 const recovery = pagedSweep(recoverPayments, 'Payment recovery sweep failed')
 const settlements = pagedSweep(reconcileSubmitted, 'Settlement sweep failed')
 
+const schedules = [
+  { task: registry, interval: 6 * 60 * 60_000 },
+  { task: telemetry, interval: 60_000 },
+  { task: removals, interval: 60_000 },
+  { task: statements, interval: 15 * 60_000 },
+  { task: processor, interval: 15 * 60_000 },
+  { task: recovery, interval: 60_000 },
+  { task: refunds, interval: 60_000 },
+  { task: settlements, interval: 15_000 },
+]
+
 try {
   await worker.waitUntilReady()
   console.info('Payment worker ready')
   sweep()
-  settlements.start()
   notify()
-  refunds.start()
-  recovery.start()
-  processor.start()
-  const reportTimer = setInterval(processor.start, 15 * 60_000)
-  const recoveryTimer = setInterval(recovery.start, 60000)
-  const refundTimer = setInterval(refunds.start, 60000)
+  const timers = schedules.map(({ task, interval }) => {
+    task.start()
+    return setInterval(task.start, interval)
+  })
   const notificationTimer = setInterval(notify, 5000)
-  const settlementTimer = setInterval(settlements.start, 15000)
   const timer = setInterval(sweep, 2000)
   await stop.promise
-  clearInterval(reportTimer)
+  for (const handle of timers) clearInterval(handle)
   clearInterval(notificationTimer)
-  clearInterval(recoveryTimer)
-  clearInterval(refundTimer)
   clearInterval(timer)
-  clearInterval(settlementTimer)
-  await Promise.all([
-    dispatch,
-    settlements.drain(),
-    notifying,
-    refunds.drain(),
-    recovery.drain(),
-    processor.drain(),
-  ])
+  await Promise.all([dispatch, notifying, ...schedules.map(({ task }) => task.drain())])
 } finally {
   await Promise.all([worker.close(), queue.close()])
   await psql.close()

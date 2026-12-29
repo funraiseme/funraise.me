@@ -4,6 +4,10 @@ on:
     branches: [main]
   pull_request:
   merge_group:
+  # Rehearse recovery weekly even when main has no changes.
+  schedule:
+    - cron: '17 8 * * 2'
+  workflow_dispatch:
 
 env:
   BASH_ENV: /dev/null
@@ -172,7 +176,7 @@ jobs:
 
   gitleaks:
     # The shared scanner compares pull request and merge queue ranges.
-    if: github.event_name != 'push'
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     uses: vouchington/vouchington-tooling/.github/workflows/gitleaks.yml@b4f631f6bf14143805de37f544da077faf9a0935 # v9.0.0
     with:
       version: '8.30.1'
@@ -196,6 +200,12 @@ jobs:
         env:
           TOFU_SHA256: 866def654873882203d50deac4a38901b4c94818b9201b3090b5c49210cf9509
         run: printf '%s  %s\n' "$TOFU_SHA256" "$(command -v tofu)" | sha256sum --check
+      - run: tofu -chdir=infra/bootstrap init -backend=false -input=false -lockfile=readonly
+        timeout-minutes: 4
+      - run: tofu -chdir=infra/bootstrap validate -no-color
+        timeout-minutes: 1
+      - run: tofu -chdir=infra/bootstrap test -no-color
+        timeout-minutes: 2
       - run: tofu -chdir=infra fmt -recursive -check
         timeout-minutes: 1
       - run: tofu -chdir=infra init -backend=false -input=false -lockfile=readonly

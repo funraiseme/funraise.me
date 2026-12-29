@@ -55,16 +55,9 @@ differences:
       ]
   - reason: The web project uses relative imports without TypeScript path aliases.
     rules: [tsconfig-alias-folder-mapping]
-  - reason:
-      No AWS setup actions, workflow cache steps, publishing scripts or image composite actions.
+  - reason: No AWS emulator or Playwright workflow cache steps.
       Direct build steps have timeouts.
-    rules:
-      [
-        github-actions-action-timeout-pair,
-        github-actions-cache-key-policy,
-        github-actions-cache-setup-policy,
-        github-actions-run-command-policy,
-      ]
+    rules: [github-actions-cache-key-policy, github-actions-cache-setup-policy]
   - { reason: No Zsh scripts., rules: [zsh-readonly-parameter] }
 # Rules with repository-specific declarations or documented differences.
 otherRules:
@@ -83,7 +76,6 @@ otherRules:
   - forbidden-workspace-closure
   - gh-api-argument-safety
   - github-actions-action-input-policy
-  - github-actions-action-timeout-pair
   - github-actions-cache-key-policy
   - github-actions-cache-setup-policy
   - github-actions-job-timeouts
@@ -150,6 +142,16 @@ otherRules:
   - zsh-readonly-parameter
 # Settings from the pinned reference used for offline comparison.
 exact:
+  github-actions-action-timeout-pair:
+    scope: repository
+    options:
+      uses:
+        - vouchington/vouchington-tooling/.github/actions/setup-aws@
+        - aws-actions/configure-aws-credentials@
+      stepTimeoutMinutes: 2
+      nestedInput: action-timeout-s
+      nestedTimeoutSeconds: 90
+      forbidNestedInComposite: true
   ast-grep-ignore-freshness: { scope: repository }
   github-actions-checkout-credentials:
     scope: repository
@@ -614,6 +616,10 @@ localScopes:
 
 # Each pair records the local and upstream declarations, in that order.
 reviews:
+  - reason: Require the shared workflow Git hook policy. Vouchington's other two declarations target its image composite actions, which do not exist here.
+    rules:
+      github-actions-run-command-policy:
+        [d1Urm0PsmGgQAWWT6jSX0L0WoextI0mID4EjVDZk-DY, i7Dt2F1FjesSXy0j69VVGmZT-_WVLUTPnhjCERRP-tU]
   - reason: One Bun manifest uses a root lockfile and separate web and backend compiler projects. The same release delay applies to Bun and Dependabot.
     rules:
       config-path-references:

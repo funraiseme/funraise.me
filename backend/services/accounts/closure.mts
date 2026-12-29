@@ -49,9 +49,12 @@ async function removePrivateData(tx: TransactionQuery, userId: string) {
   await drain(() =>
     tx(sql`/* forgetCredentials */
     WITH candidates AS (
-      SELECT owner_user_id, card_id FROM payment_methods
+      SELECT owner_user_id, card_id, provider, vault_token FROM payment_methods
       WHERE owner_user_id = ${userId} AND vault_token <> 'closed'
       ORDER BY card_id LIMIT ${batchSize}
+    ), pending AS (
+      INSERT INTO vault_removals (vault_token)
+      SELECT vault_token FROM candidates WHERE provider = 'braintree_sandbox'
     )
     UPDATE payment_methods m SET vault_token = 'closed' FROM candidates c
     WHERE m.owner_user_id = c.owner_user_id AND m.card_id = c.card_id

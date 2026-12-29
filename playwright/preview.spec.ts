@@ -111,3 +111,33 @@ test('a zero-dollar pledge leaves the single charity available', async ({ page }
   await expect(coast.getByText(/Your test pledge/)).toContainText('$0.01')
   await expect(coast.getByTestId('pledge-confirm')).toHaveCount(0)
 })
+
+test('the pledge guide fits a narrow screen in both languages', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 760 })
+  await navigateTo(page, '/')
+  const guide = page.getByTestId('pledge-guide')
+  await guide.click()
+  await expect(page.getByText('Track the outcome')).toBeVisible()
+  await expect(page.getByText(/If the deadline passes first/)).toBeVisible()
+  expect(await page.locator('html').evaluate(root => root.scrollWidth <= root.clientWidth)).toBe(
+    true,
+  )
+  await guide.click()
+  await page.getByTestId('language').click()
+  await expect(guide).toHaveText('Cómo funcionan los compromisos')
+  await guide.click()
+  await expect(page.getByText('Sigue el resultado')).toBeVisible()
+  expect(await page.locator('html').evaluate(root => root.scrollWidth <= root.clientWidth)).toBe(
+    true,
+  )
+  await page.getByRole('link', { name: /Consultar las condiciones/ }).click()
+  await expect(page).toHaveURL('/terms?lang=es')
+})
+
+test('a broken feed link recovers the original view and language', async ({ page }) => {
+  await navigateTo(page, '/es?view=discussions&cursor=broken')
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('ya no es válido')
+  await page.getByTestId('recover-page').click()
+  await expect(page).toHaveURL('/es?view=discussions')
+  await expect(page.getByTestId('discussions')).toHaveAttribute('aria-current', 'page')
+})

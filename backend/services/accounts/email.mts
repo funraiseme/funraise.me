@@ -19,9 +19,13 @@ export function signInMessage(code: string, locale: 'en' | 'es') {
 export async function sendMessage(to: string, message: { subject: string; text: string }) {
   const source = process.env.EMAIL_FROM
   if (!source) throw new Error('EMAIL_FROM is required for SES delivery')
+  const configuration = process.env.SES_CONFIGURATION_SET
+  if (!configuration) throw new Error('SES_CONFIGURATION_SET is required for SES delivery')
+  const command = buildSendEmailCommand({ source, to, ...message })
+  command.input.ConfigurationSetName = configuration
   const client = new SESClient(SES_CLIENT_CONFIG)
   try {
-    await client.send(buildSendEmailCommand({ source, to, ...message }))
+    await client.send(command)
   } finally {
     client.destroy()
   }

@@ -1,3 +1,4 @@
+import type { RegistryEvidence } from '../admin/registry.mts'
 import sql from 'sql-template-strings'
 import { write } from '../../data-stores/psql/index.mts'
 import { page, pageSize } from './pagination.mts'
@@ -5,6 +6,7 @@ import { page, pageSize } from './pagination.mts'
 export const charityLimits = { legalName: 180, website: 2048, evidence: 2000, reason: 500 }
 type Details = { legalName: string; ein: string; website: string; evidence: string }
 type Application = Details & {
+  registry: RegistryEvidence
   own: boolean
   id: string
   charityId: string
@@ -48,8 +50,9 @@ export async function applicationStatus(charityId: string, actorId: string | nul
 export async function pendingApplications(actorId: string, cursor?: string) {
   const { rows } = await write<Application>(sql`/* pendingCharityApplications */
     SELECT a.id, a.submitted_by_id = ${actorId} AS own, a.charity_id AS "charityId", t.name, a.legal_name AS "legalName", a.ein,
-      a.website, a.evidence, a.created_at AS "createdAt"
+      a.website, a.evidence, r.registry, a.created_at AS "createdAt"
     FROM charity_applications a JOIN topics t ON t.id = a.charity_id
+    LEFT JOIN view_charity_registry r ON r.charity_application_id = a.id
     WHERE a.reviewed_by_id IS NULL AND (${cursor ?? null}::uuid IS NULL OR a.id < ${cursor ?? null})
       AND EXISTS (SELECT 1 FROM users WHERE id = ${actorId} AND role = 'admin')
     ORDER BY a.id DESC LIMIT ${pageSize + 1}

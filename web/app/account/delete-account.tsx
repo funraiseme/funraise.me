@@ -27,8 +27,8 @@ export function Deletion({ es }: { es: boolean }) {
       <summary data-pw='delete-account'>{es ? 'Eliminar mi cuenta' : 'Delete my account'}</summary>
       <p>
         {es
-          ? 'Es permanente. Se eliminan el nombre, el correo, las conexiones y el acceso local a tus tarjetas. Las publicaciones y los registros financieros y de moderación se conservan sin tu nombre. El procesador gestiona sus propios registros.'
-          : 'Deletion is permanent. We remove your display name, email, follows and local access to your cards. Posts, payment and moderation records remain without your display name. The processor manages its own records.'}
+          ? 'Es permanente. Se eliminan el nombre, el correo, las conexiones y el acceso local a tus tarjetas. Las publicaciones y los registros financieros y de moderación se conservan sin tu nombre. Solicitamos al procesador que elimine las tarjetas guardadas. Puede conservar registros de las transacciones.'
+          : 'Deletion is permanent. We remove your display name, email, follows and local access to your cards. Posts, payment and moderation records remain without your display name. We request removal of saved cards from the processor. The processor may retain transaction records.'}
       </p>
       <p>
         {es

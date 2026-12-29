@@ -1,3 +1,4 @@
+import { seedRegistryCheck } from './helpers/registry'
 import { checkAdminAccessibility } from './helpers/accessibility'
 import { signIn as authenticate } from './helpers/sign-in'
 import { navigateTo } from './helpers/hydration'
@@ -35,6 +36,7 @@ test('charity applicants can correct a rejection and admins can withdraw approva
   await submit()
   const application = admin.getByRole('article').filter({ hasText: name })
   await expect(application).toContainText(evidence)
+  await expect(application).toContainText('IRS Publication 78 check pending')
   await application.getByTestId('charity-decision').selectOption('reject')
   await application.getByTestId('charity-reason').fill('Confirm the registered name.')
   await application.getByTestId('review-charity').click()
@@ -42,9 +44,22 @@ test('charity applicants can correct a rejection and admins can withdraw approva
   await navigateTo(page, path)
   await expect(page.getByText(/Confirm the registered name/)).toBeVisible()
   await submit()
+  await seedRegistryCheck(id, false)
+  await navigateTo(admin, '/admin?tab=charity')
+  await expect(application).toContainText('EIN listed · Test Registry Name · PC')
+  await expect(application.getByTestId('registry-source')).toHaveAttribute(
+    'href',
+    'https://www.irs.gov/charities-non-profits/search-for-tax-exempt-organizations',
+  )
+  await application.getByTestId('registry-digest').click()
+  await expect(application.getByText(/SHA-256 b{64}/)).toBeVisible()
   await application.getByTestId('charity-decision').selectOption('approve')
   await application.getByTestId('review-charity').click()
   await expect(application.getByRole('button', { name: 'Revoke verification' })).toBeVisible()
+  await seedRegistryCheck(id, true)
+  await navigateTo(admin, '/admin?tab=charity')
+  await expect(application).toContainText('Stale data. Check current status.')
+  await expect(application).not.toContainText('EIN listed')
   await application.getByTestId('eligibility-confirm').check()
   const renewed = admin.waitForResponse(
     response =>
@@ -58,6 +73,7 @@ test('charity applicants can correct a rejection and admins can withdraw approva
   await navigateTo(page, `${path}?lang=es`)
   await expect(page.getByText('Coast Club Foundation · EIN 57-1234567')).toBeVisible()
   await expect(page.getByText('Aprobada por la plataforma para nuevas peticiones.')).toBeVisible()
+  await expect(page.getByText(/Test Registry Name/)).toHaveCount(0)
   await expect(page.getByText(evidence)).toHaveCount(0)
   await navigateTo(admin, '/admin?tab=charity')
   await application.getByRole('button', { name: 'Revoke verification' }).click()

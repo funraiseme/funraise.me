@@ -1,5 +1,8 @@
+import { write } from '../../data-stores/psql/index.mts'
+import sql from 'sql-template-strings'
+import { registerStatement, reconcileStatements } from './statement-sweep.mts'
 import { statementFits } from './statement-limit.mts'
-import { expect, test } from 'bun:test'
+import { expect, test, spyOn } from 'bun:test'
 import { approveCompletion } from '../petitions/completion.mts'
 import { pledgeCard } from '../petitions/pledge.mts'
 import { paymentAccounting } from './accounting.mts'
@@ -46,6 +49,25 @@ test('a statement matches exact settlement and adjustment references and reports
     matched: 5,
     discrepancies: [],
   })
+  const attested = await registerStatement(admin, petition, file(...entries, settlement))
+  expect(attested.movements).toBe(5)
+  using signal = spyOn(console, 'error').mockImplementation(() => {})
+  expect(await reconcileStatements(null)).toBeNull()
+  expect(signal).not.toHaveBeenCalled()
+  expect(await registerStatement(admin, petition, file(settlement, ...entries))).toEqual(attested)
+  async function checkMissing(omitted: string) {
+    await registerStatement(
+      admin,
+      petition,
+      file(settlement, ...entries.filter(row => row.kind !== omitted)),
+    )
+    await reconcileStatements(null)
+    expect(signal).toHaveBeenCalledWith('Verified statement discrepancy')
+    signal.mockClear()
+  }
+  await checkMissing('fee')
+  await checkMissing('dispute')
+  await checkMissing('payout')
   const report = await compareStatement(petition, [
     settlement,
     entries[2],
@@ -118,4 +140,24 @@ test('comparison pages a full ledger and rejects changes between pages', async (
 test('the statement size limit includes the ten thousandth movement', () => {
   expect(statementFits(10_000)).toBe(true)
   expect(statementFits(10_001)).toBe(false)
+})
+
+test('only an authorized normalized statement can renew a stale comparison target', async () => {
+  const empty = file()
+  const invalid = file({ card: 'not allowed' })
+  await expect(registerStatement(owner, petition, empty)).rejects.toThrow()
+  await expect(registerStatement(admin, charity, empty)).rejects.toThrow()
+  await expect(registerStatement(admin, petition, invalid)).rejects.toThrow()
+  await expect(registerStatement(admin, 'unknown', empty)).rejects.toThrow()
+  expect((await registerStatement(admin, petition, empty)).movements).toBe(0)
+  using signal = spyOn(console, 'error').mockImplementation(() => {})
+  await reconcileStatements(null)
+  expect(signal).not.toHaveBeenCalled()
+  await write(sql`/* ageStatement */
+    UPDATE verified_statements SET verified_at = now() - interval '25 hours' WHERE post_id = ${petition}
+  `)
+  await reconcileStatements(petition)
+  expect(signal).not.toHaveBeenCalled()
+  await reconcileStatements(null)
+  expect(signal.mock.calls).toEqual([['Verified statement unavailable']])
 })

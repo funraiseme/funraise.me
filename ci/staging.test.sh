@@ -121,6 +121,20 @@ recovery_filter '["update"]' | reject guard_plan migrate
 recovery_filter '["delete"]' | reject guard_plan services
 plan aws_cloudwatch_log_metric_filter heartbeat '["create"]' | reject guard_plan services
 
+operations_change() {
+  plan "$1" "$2" "$3" | jq --arg name "$4" '.resource_changes[0] |= (.name=$name | if .index=="0" then .index=0 else . end)'
+}
+operations_change aws_cloudwatch_dashboard 0 '["create"]' operations | guard_plan services
+operations_change aws_cloudwatch_dashboard 0 '["delete"]' operations | reject guard_plan services
+operations_change aws_cloudwatch_dashboard 0 '["create"]' unknown | reject guard_plan services
+operations_change aws_cloudwatch_log_metric_filter 0 '["update"]' queue | guard_plan services
+operations_change aws_cloudwatch_log_metric_filter 0 '["create"]' queue | reject guard_plan migrate
+for signal in jobs notices vault verified; do
+  operations_change aws_cloudwatch_log_metric_filter "$signal" '["create"]' worker_events | guard_plan services
+done
+operations_change aws_cloudwatch_log_metric_filter unknown '["create"]' worker_events | reject guard_plan services
+plan aws_sesv2_configuration_set transactional '["update"]' | reject guard_plan services
+
 revisions='{"api":"api:2","web":"web:2","worker":"worker:2"}'
 services=$(jq -n --argjson e "$revisions" '{failures:[],services:[$e|to_entries[]|
   {serviceName:.key,taskDefinition:.value,runningCount:1,desiredCount:1,deployments:[{rolloutState:"COMPLETED"}]}]}')

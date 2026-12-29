@@ -1208,6 +1208,159 @@
       "varcharOperators": {},
       "visibleVarcharComparison": false
     },
+    "charity_registry_checks": {
+      "checkConstraints": {
+        "ck_charity_registry_checks__archive_digest": {
+          "definition": "CHECK ((archive_digest ~ '^[a-f0-9]{64}$'::text))",
+          "validated": true
+        },
+        "ck_charity_registry_checks__deductibility_codes": {
+          "definition": "CHECK (((char_length(deductibility_codes) >= 1) AND (char_length(deductibility_codes) <= 100)))",
+          "validated": true
+        },
+        "ck_charity_registry_checks__match": {
+          "definition": "CHECK (((registered_name IS NULL) = (deductibility_codes IS NULL)))",
+          "validated": true
+        },
+        "ck_charity_registry_checks__registered_name": {
+          "definition": "CHECK (((char_length(btrim(registered_name)) >= 1) AND (char_length(btrim(registered_name)) <= 300)))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "archive_digest": {
+          "collation": null,
+          "comment": "Lowercase SHA-256 of the complete IRS ZIP archive.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 4
+        },
+        "charity_application_id": {
+          "collation": null,
+          "comment": "Application whose EIN was checked. A replacement submission requires its own comparison.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "checked_at": {
+          "collation": null,
+          "comment": "When this archive was compared to the application.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "statement_timestamp()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "deductibility_codes": {
+          "collation": null,
+          "comment": "Original comma-separated Publication 78 codes for a listed EIN.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 6
+        },
+        "registered_name": {
+          "collation": null,
+          "comment": "IRS name for this EIN. Null for an unlisted organization, which requires manual review.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 5
+        },
+        "source_modified_at": {
+          "collation": null,
+          "comment": "Last-Modified timestamp from the IRS archive, independent of download time.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        }
+      },
+      "comment": "Latest successful IRS Publication 78 comparison per application for the staff charity queue. Retain with the application.",
+      "foreignKeys": {
+        "fk_charity_registry_checks__charity_application_id": {
+          "columns": [
+            "charity_application_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (charity_application_id) REFERENCES charity_applications(id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "charity_applications",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "pk_charity_registry_checks": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_charity_registry_checks ON public.charity_registry_checks USING btree (charity_application_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "charity_application_id",
+              "descending": false,
+              "expression": "charity_application_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "charity_application_id"
+        ],
+        "definition": "PRIMARY KEY (charity_application_id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
     "collection_requests": {
       "checkConstraints": {},
       "columns": {
@@ -9297,6 +9450,132 @@
       "varcharOperators": {},
       "visibleVarcharComparison": false
     },
+    "vault_removals": {
+      "checkConstraints": {
+        "ck_vault_removals__token": {
+          "definition": "CHECK ((length(vault_token) > 0))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "available_at": {
+          "collation": null,
+          "comment": "Earliest time another worker can attempt this deletion.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "now()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        },
+        "id": {
+          "collation": null,
+          "comment": "Independent removal identifier. No account identifier is stored.",
+          "dataType": "uuid",
+          "defaultExpression": "uuidv7()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "vault_token": {
+          "collation": null,
+          "comment": "Opaque method identifier used exclusively to remove a vaulted card.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        }
+      },
+      "comment": "Private Braintree sandbox deletion outbox. The worker deletes each row after confirmed removal or absence.",
+      "foreignKeys": {},
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "idx_vault_removals__available_at": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_vault_removals__available_at ON public.vault_removals USING btree (available_at, id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "available_at",
+              "descending": false,
+              "expression": "available_at",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.timestamptz_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "pk_vault_removals": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_vault_removals ON public.vault_removals USING btree (id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "id"
+        ],
+        "definition": "PRIMARY KEY (id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
     "verified_charities": {
       "checkConstraints": {
         "ck_verified_charities__charity": {
@@ -9455,9 +9734,183 @@
       "varcharComparisonOverloads": [],
       "varcharOperators": {},
       "visibleVarcharComparison": false
+    },
+    "verified_statements": {
+      "checkConstraints": {
+        "ck_verified_statements__digest": {
+          "definition": "CHECK ((statement_sha256 ~ '^[a-f0-9]{64}$'::text))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "administrator_user_id": {
+          "collation": null,
+          "comment": "Operator attesting the normalized external statement.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "post_id": {
+          "collation": null,
+          "comment": "Petition covered by the statement.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "statement_sha256": {
+          "collation": null,
+          "comment": "Digest of normalized movements ordered by event reference. The original remains with the operator.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        },
+        "verified_at": {
+          "collation": null,
+          "comment": "Time the latest independent statement was registered.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "now()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 4
+        }
+      },
+      "comment": "Latest operator-verified full statement per petition. The worker compares this digest against the ledger and signals stale attestations.",
+      "foreignKeys": {
+        "fk_verified_statements__administrator_user_id": {
+          "columns": [
+            "administrator_user_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (administrator_user_id) REFERENCES users(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        },
+        "fk_verified_statements__post_id": {
+          "columns": [
+            "post_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "posts",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "idx_verified_statements__administrator_user_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_verified_statements__administrator_user_id ON public.verified_statements USING btree (administrator_user_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "administrator_user_id",
+              "descending": false,
+              "expression": "administrator_user_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "pk_verified_statements": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_verified_statements ON public.verified_statements USING btree (post_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "post_id",
+              "descending": false,
+              "expression": "post_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "post_id"
+        ],
+        "definition": "PRIMARY KEY (post_id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
     }
   },
   "views": {
+    "view_charity_registry": {
+      "columns": {
+        "charity_application_id": {
+          "dataType": "uuid",
+          "ordinalPosition": 1
+        },
+        "registry": {
+          "dataType": "json",
+          "ordinalPosition": 2
+        }
+      },
+      "comment": "Private Publication 78 evidence and current freshness for the pending and approved charity queues.",
+      "definition": " SELECT charity_application_id,\n    json_build_object('modified', source_modified_at, 'checked', checked_at, 'digest', archive_digest, 'stale', checked_at < (now() - '8 days'::interval) OR source_modified_at < (now() - '45 days'::interval), 'name', registered_name, 'codes', deductibility_codes) AS registry\n   FROM charity_registry_checks;",
+      "indexes": {},
+      "materialized": false,
+      "visibleVarcharComparison": false
+    },
     "view_collectible_charges": {
       "columns": {
         "charge_id": {

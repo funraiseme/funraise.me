@@ -1,3 +1,5 @@
+import { closeAccount } from '../accounts/closure.mts'
+import { processVaultRemovals } from './vault-removal.mts'
 import { checkProcessorReport } from './processor-report.mts'
 import { Readable } from 'node:stream'
 import { afterEach, expect, spyOn, test } from 'bun:test'
@@ -201,4 +203,45 @@ test('scheduled processor checks flag unposted sales, refunds, mismatched amount
   expect(search).toHaveBeenCalledTimes(6)
   expect(windows).toEqual(Array.from({ length: 6 }, () => 86_400_000))
   expect((await paymentAccounting(petition))?.charities[0].balanceCents).toBe('107')
+})
+
+test('closure removes vaulted methods after commit, with retries for uncertain deletes', async () => {
+  for (const key of keys) process.env[key] = 'example'
+  const gateway = sandbox()
+  using create = spyOn(Object.getPrototypeOf(gateway.customer), 'create').mockImplementation(() =>
+    Promise.resolve({ success: true, customer: { creditCards: [{ token: crypto.randomUUID() }] } }),
+  )
+  using remove = spyOn(Object.getPrototypeOf(gateway.paymentMethod), 'delete')
+    .mockRejectedValueOnce(new Error('timeout'))
+    .mockRejectedValueOnce(Object.assign(new Error('absent'), { type: 'notFoundError' }))
+    .mockResolvedValue(undefined)
+  using signal = spyOn(console, 'error').mockImplementation(() => {})
+  await attachCard(owner, 'fake-valid-nonce')
+  process.env.FUNRAISE_PREVIEW = '0'
+  await attachCard(owner, 'synthetic')
+  await attachCard(owner, 'synthetic')
+  await processVaultRemovals()
+  expect(remove).not.toHaveBeenCalled()
+  expect(await closeAccount(owner)).toBe(true)
+  await expect(attachCard(owner, 'synthetic')).rejects.toThrow('Account unavailable')
+  expect(create).toHaveBeenCalledTimes(3)
+  process.env.FUNRAISE_PREVIEW = '1'
+  await processVaultRemovals()
+  expect(remove).not.toHaveBeenCalled()
+  process.env.FUNRAISE_PREVIEW = '0'
+  await Promise.all([processVaultRemovals(), processVaultRemovals()])
+  expect(signal.mock.calls).toEqual([['Vault removal pending']])
+  expect(remove).toHaveBeenCalledTimes(3)
+  await processVaultRemovals()
+  expect(remove).toHaveBeenCalledTimes(3)
+  const retry = await write(sql`/* retryAmbiguousRemoval */
+    UPDATE vault_removals SET available_at = now() WHERE available_at > now()
+  `)
+  expect(retry.rowCount).toBe(1)
+  await processVaultRemovals()
+  expect(remove).toHaveBeenCalledTimes(4)
+  const remaining = await write(
+    sql`/* countRemainingMethods */ SELECT count(*) AS pending FROM vault_removals`,
+  )
+  expect(remaining.rows).toEqual([{ pending: '0' }])
 })

@@ -47,6 +47,15 @@ run "bootstrap" {
     error_message = "Do not monitor payment recovery before workers exist."
   }
   assert {
+    condition = (
+      length(aws_cloudwatch_dashboard.operations) == 0 &&
+      length(aws_cloudwatch_metric_alarm.queue_silence) == 0 &&
+      length(aws_cloudwatch_metric_alarm.worker_events) == 0 &&
+      length(aws_cloudwatch_metric_alarm.mail) == 0
+    )
+    error_message = "Do not monitor absent services during bootstrap."
+  }
+  assert {
     condition     = length(aws_ecs_task_definition.task) == 4 && length(aws_ecs_service.app) == 0
     error_message = "Bootstrap must define all four tasks without starting services before migration."
   }
@@ -169,5 +178,69 @@ run "recovery_monitoring" {
       ]
     ]))
     error_message = "Worker outcomes must match only their intended payment signals."
+  }
+}
+
+run "mail_and_operations" {
+  command = plan
+  variables {
+    enable_services = true
+    environment     = "staging"
+  }
+
+  assert {
+    condition = (
+      alltrue([for service in ["api", "worker"] :
+      local.environment[service].SES_CONFIGURATION_SET == "funraise-staging-transactional"]) &&
+      !contains(keys(local.environment.web), "SES_CONFIGURATION_SET") &&
+      contains(local.send_email.Resource, "arn:aws:ses:us-west-2:123456789012:configuration-set/funraise-staging-transactional") &&
+      toset(aws_sesv2_configuration_set.transactional.suppression_options[0].suppressed_reasons) == toset(["BOUNCE", "COMPLAINT"]) &&
+      aws_sesv2_configuration_set_event_destination.metrics.event_destination[0].enabled &&
+      toset(aws_sesv2_configuration_set_event_destination.metrics.event_destination[0].matching_event_types) == toset(["SEND", "DELIVERY", "BOUNCE", "COMPLAINT", "REJECT"]) &&
+      one(aws_sesv2_configuration_set_event_destination.metrics.event_destination[0].cloud_watch_destination[0].dimension_configuration).default_dimension_value == "funraise-staging" &&
+      keys(aws_cloudwatch_metric_alarm.mail) == ["Bounce", "Complaint", "Reject"] &&
+      alltrue([for event, alarm in aws_cloudwatch_metric_alarm.mail :
+        alarm.metric_name == event && alarm.namespace == "AWS/SES" &&
+        alarm.dimensions.Funraise == "funraise-staging" &&
+      alarm.alarm_actions == toset([var.alarm_topic_arn]) && alarm.treat_missing_data == "notBreaching"])
+    )
+    error_message = "Route both senders through SES suppression and aggregate feedback alarms for the selected environment."
+  }
+
+  assert {
+    condition = (
+      keys(aws_cloudwatch_metric_alarm.worker_events) == ["jobs", "notices", "vault", "verified"] &&
+      alltrue([for key, filter in aws_cloudwatch_log_metric_filter.worker_events :
+        filter.log_group_name == "/funraise/staging/worker" &&
+        aws_cloudwatch_metric_alarm.worker_events[key].alarm_actions == toset([var.alarm_topic_arn]) &&
+        aws_cloudwatch_metric_alarm.worker_events[key].metric_name == filter.metric_transformation[0].name &&
+      aws_cloudwatch_metric_alarm.worker_events[key].datapoints_to_alarm == (key == "jobs" ? 3 : 1)]) &&
+      alltrue([for line, key in {
+        "Payment job failed"                   = "jobs"
+        "Vault removal pending"                = "vault"
+        "Vault removal sweep failed"           = "vault"
+        "Verified statement discrepancy"       = "verified"
+        "Verified statement unavailable"       = "verified"
+        "Deadline email outcome unknown"       = "notices"
+        "Payment notification requires review" = "notices"
+      } : strcontains(aws_cloudwatch_log_metric_filter.worker_events[key].pattern, "\"${line}\"")])
+    )
+    error_message = "Operational worker outcomes must alert through the staging SNS topic."
+  }
+
+  assert {
+    condition = (
+      aws_cloudwatch_log_metric_filter.queue[0].metric_transformation[0].value == "$.waiting" &&
+      aws_cloudwatch_log_metric_filter.queue[0].pattern == "{ $.event = \"payment_queue\" && $.waiting >= 0 }" &&
+      anytrue([for q in aws_cloudwatch_metric_alarm.queue_silence[0].metric_query :
+      q.id == "samples" && try(q.metric[0].stat == "SampleCount", false)]) &&
+      anytrue([for q in aws_cloudwatch_metric_alarm.queue_silence[0].metric_query :
+      q.return_data && q.expression == "IF(running > 0, FILL(samples, 0), 1)"]) &&
+      aws_cloudwatch_metric_alarm.queue_silence[0].alarm_actions == toset([var.alarm_topic_arn]) &&
+      alltrue([for expected in ["PaymentJobsWaiting", "PaymentJobFailures", "ProcessorReportAlerts", "VerifiedStatementAlerts", "Delivery", "Bounce", "Complaint", "RunningTaskCount"] :
+        anytrue([for panel in jsondecode(aws_cloudwatch_dashboard.operations[0].dashboard_body).widgets :
+      anytrue([for metric in panel.properties.metrics : metric[1] == expected])])])
+    )
+    error_message = "Chart queue depth including zero, failures, reconciliation, mail and service health. Alert when a running worker loses queue telemetry."
   }
 }

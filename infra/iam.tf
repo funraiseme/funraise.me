@@ -91,9 +91,12 @@ resource "aws_iam_role_policy" "api" {
 
 locals {
   send_email = {
-    Effect    = "Allow"
-    Action    = ["ses:SendEmail"]
-    Resource  = "arn:aws:ses:${var.region}:${var.account_id}:identity/${var.ses_identity}"
+    Effect = "Allow"
+    Action = ["ses:SendEmail"]
+    Resource = [
+      "arn:aws:ses:${var.region}:${var.account_id}:identity/${var.ses_identity}",
+      "arn:aws:ses:${var.region}:${var.account_id}:configuration-set/${aws_sesv2_configuration_set.transactional.configuration_set_name}"
+    ]
     Condition = { StringEquals = { "ses:FromAddress" = var.email_from } }
   }
 }

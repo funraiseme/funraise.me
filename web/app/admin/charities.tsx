@@ -1,3 +1,4 @@
+import { RegistryCheck } from './registry'
 import { calendar } from '../dates'
 import Link from 'next/link'
 import { verifiedCharities } from '../../lib/api/server/admin'
@@ -32,6 +33,10 @@ export async function CharityQueue({ es, cursor }: { es: boolean; cursor?: strin
           <p>
             {application.legalName} · EIN {application.ein}
           </p>
+          <RegistryCheck
+            es={es}
+            evidence={application.registry}
+          />
           <p>{application.website}</p>
           <blockquote>{application.evidence}</blockquote>
           <Decision
@@ -77,6 +82,10 @@ export async function CharityQueue({ es, cursor }: { es: boolean; cursor?: strin
               <small>
                 {topic.legalName} · EIN {topic.ein}
               </small>
+              <RegistryCheck
+                es={es}
+                evidence={topic.registry}
+              />
               <Control
                 es={es}
                 endpoint={`admin/eligibility/${topic.id}`}

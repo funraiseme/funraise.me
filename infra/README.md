@@ -14,6 +14,9 @@ tofu -chdir=infra fmt -recursive -check
 tofu -chdir=infra init -backend=false -input=false
 tofu -chdir=infra validate
 tofu -chdir=infra test
+tofu -chdir=infra/bootstrap init -backend=false -input=false -lockfile=readonly
+tofu -chdir=infra/bootstrap validate
+tofu -chdir=infra/bootstrap test
 ```
 
 ## Operator prerequisites
@@ -38,6 +41,64 @@ describe the environment contract. Supply the following resources from the same 
 - HTTPS web and API origins. Route the public site and API through the intended edge and
   restrict direct origin access. The Next.js rewrite reads `API_ORIGIN` during the build,
   so use the same value for the image and the runtime. Rebuild when that origin changes.
+
+## Provision the staging release prerequisites
+
+The [bootstrap root](bootstrap/main.tf) runs independently of the application
+root. It provisions the versioned and private state bucket, four immutable ECR
+repositories with scan on push, an SNS topic accepting only the staging account's
+CloudWatch alarms and a GitHub OIDC [release role](bootstrap/role.tf). Keep bootstrap
+state in an existing, separately protected operator backend. The bucket this root
+creates holds application state and release records only.
+
+1. In a dedicated account, configure the GitHub OIDC provider and review a
+   customer-managed policy named `funraise-staging-*` for the application stack.
+   Scope it to the staging resources, including SES configuration sets, log
+   filters, dashboard, metrics, ECS and its task roles. Restrict PassRole to
+   those roles and ECS tasks. Exclude permissions to edit the release role,
+   change its trust, alter the bootstrap stack or delete state. The release
+   role already has scoped image publishing and state access. It may delete
+   only the native lock object.
+2. Supply `account_id`, `region` and `deployment_policy_arn` to the bootstrap
+   root. Review a saved plan under operator credentials before any apply.
+   Import any existing resources before planning. Confirm versioning, access
+   blocks and IAM propagation independently before the first release.
+3. Use `tofu -chdir=infra/bootstrap output -raw staging_role` for `STAGING_ROLE`.
+   Merge `tofu -chdir=infra/bootstrap output -json staging_config_fragment`
+   into the operator-supplied `STAGING_CONFIG` below. Subscribe and confirm
+   the on-call destination on the SNS topic. Test alarm delivery.
+4. Verify the remaining network, TLS, database, Valkey, SSM, sender, edge
+   and GitHub settings separately. Run the [launch preflight](LAUNCH.md).
+   Retain image digests while their manifests are eligible for rollback.
+   No lifecycle rule expires those images automatically.
+
+## Operations and email feedback
+
+When services are enabled, `tofu -chdir=infra output -raw operations_dashboard`
+identifies the regional CloudWatch dashboard. Compare maximum waiting jobs
+with worker outcomes and job failures. A queue burst alone does not page staff.
+Five consecutive missing samples while a worker runs trigger an alert, including
+when the queue stopped reporting zero. Task availability alarms cover absent
+ECS telemetry. A failed job counts a worker event, not a confirmed card decline.
+Inspect Staff → Payments before taking action. Other panels show settlement
+reviews, statement mismatches, removal failures and SES event counts. A vault
+or statement alert requires processor or source verification. Do not retry
+an ambiguous delivery based solely on the chart.
+
+Both mail senders require `SES_CONFIGURATION_SET`. The
+[SES configuration set](mail.tf) requests [suppression for hard bounces and
+complaints](https://docs.aws.amazon.com/ses/latest/dg/sending-email-suppression-list-config-level.html).
+Its [CloudWatch destination](https://docs.aws.amazon.com/ses/latest/dg/event-publishing-add-event-destination-cloudwatch.html)
+uses a fixed environment dimension. Keep the `Funraise` message tag unset so
+the configured default applies. The dashboard and SNS alarms receive aggregate
+metrics only. A bounce, complaint or rejection in the restricted sandbox requires
+review. Verify suppression in the correct SES region and investigate consent
+before considering any address change. SES accepting a send does not establish
+delivery. Use the SES mailbox simulator during staging to verify event routing
+and alarm delivery. Check suppression separately with controlled addresses.
+Quiet periods produce no delivery metrics. On an existing installation, review
+and provision the SES resources and sender role grants before the application
+upgrade. The release guard rejects IAM and SES changes during promotion.
 
 ## Build and release
 
@@ -81,9 +142,14 @@ the populated fixture database with a role that can create databases.
 DATABASE_URL=postgres://localhost/voucha-tmp-preview bash ci/restore.sh
 ```
 
-The script streams the dump into a new disposable database, replays migrations twice,
+CI also runs weekly on Tuesdays at 08:17 UTC and on manual dispatch. This exercise
+uses synthetic fixtures. It cannot establish whether an AWS backup is recoverable.
+The script writes a custom archive in a private temporary directory, checks that
+every block decodes and restores into a new disposable database in one transaction.
+It compares counts and ordered row fingerprints for every public table, reports
+elapsed seconds and replays migrations twice. It
 checks the committed catalog and compares counts and ordered digests for seven populated
-payment tables and the administrator decision log. It drops only the database it created. Run `bash ci/restore.test.sh`
+payment tables and the administrator decision log. It removes the temporary archive and drops only the database it created. Run `bash ci/restore.test.sh`
 for offline safety checks.
 
 Restore backups into an isolated database with no running workers or outbound email.
@@ -133,7 +199,7 @@ Choose an operation and type its name followed by a space and `staging`.
 2. Use `deploy` for upgrades. Keep migrations compatible with currently running
    code. The first plan targets only the migration task definition and its dependencies. The second
    can promote application task definitions and create or update services and
-   alarms and the payment recovery log filters. Review unrelated infrastructure drift separately. A failed migration
+   alarms, the operations dashboard and the named worker and payment log filters. Review unrelated infrastructure drift separately. A failed migration
    stops promotion. Inspect its task ARN and CloudWatch log stream before retrying.
 3. Check the summary for a verified manifest hash. ECS must report all three
    expected revisions at steady state. The edge must return the site and an

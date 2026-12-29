@@ -39,17 +39,24 @@ and checks the two beneficiaries through the Next.js API rewrite.
 
 The reference is Vouchington main at `673524a85e87741785f6ec21aab9d2f9609fa741`.
 Run `bun run standards` to check the [rule inventory](static-code-analysis/vouchington.yml).
-It tracks 133 shared rule IDs and explains the other 27. Run
+It tracks 135 shared rule IDs and explains the other 25. Run
 `bun run standards ../vouchington` with a reference checkout to detect changes
-to the upstream inventory and shared settings. The offline check compares 38
+to the upstream inventory and shared settings. The offline check compares 39
 complete declarations and common options on 42 other rules. It checks advisory
 levels, top-level file and project scopes, and declaration counts across the
 local policy. Display names are ignored and an omitted severity means error.
-For the other 95 rule IDs (including the 42 with shared options), the
+For the other 96 rule IDs (including the 42 with shared options), the
 inventory records why local settings differ and pins each side separately.
 The local check catches drift without needing access to Vouchington. Supply its
 checkout to check both sides. A matching fingerprint means the reviewed
 configuration is unchanged. It does not imply identical behavior between projects.
+
+The staging AWS credential step has both the shared two-minute step limit
+and the 90-second action timeout. The shared Git command policy also applies.
+The remaining 25 differences cover nine dependency and workspace checks,
+seven Vitest rules, five companion or coverage rules, two unused cache
+policies, TypeScript aliases and Zsh. Review these again when adding a
+workspace, workflow cache, native client or a new test runner.
 
 Run `bun dev/inspect-standard.mts forbidden-calls ../vouchington` to inspect both
 declarations and their SHA-256 fingerprints. Review each changed setting and its
@@ -133,7 +140,7 @@ bounded retention for both completion and failure.
 ## Additional checks
 
 Run `bun run test:resilience` on an isolated migrated preview database with dedicated
-Valkey. A 512-pledge burst checks exact beneficiary totals and records execution time and shared buffer hits with EXPLAIN ANALYZE. The collection test runs 32 simultaneous pledges from 16 donors through the real
+Valkey. A 512-pledge burst checks exact beneficiary totals and records execution time and shared buffer hits with EXPLAIN ANALYZE. A sustained test overlaps public reads with 32 waves of 128 pledges and verifies totals and distinct donors for both charities. The collection test runs 32 simultaneous pledges from 16 donors through the real
 GlideMQ worker. Compare the Bun test duration on like hardware. The provider lane
 rate limit is included. Only correctness is asserted, never machine-specific timing.
 Failure tests open an unavailable database, simulate rejected queue writes, and

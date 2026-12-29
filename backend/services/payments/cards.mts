@@ -6,7 +6,16 @@ import { vaultCard } from './gateway.mts'
 export async function attachCard(ownerId: string, nonce: string) {
   const { provider, token } = await vaultCard(nonce)
   await using tx = await beginTransaction()
-  if (!(await guardOwner(tx, ownerId))) throw new Error('Account unavailable')
+  if (!(await guardOwner(tx, ownerId))) {
+    // Closure can commit while the gateway is vaulting the method.
+    if (provider === 'braintree_sandbox') {
+      await tx(sql`/* removeLateMethod */
+        INSERT INTO vault_removals (vault_token) VALUES (${token})
+      `)
+      await tx.commit()
+    }
+    throw new Error('Account unavailable')
+  }
   const result = await tx<{ card_id: string }>(sql`/* attachCard */
     WITH card AS (
       INSERT INTO saved_cards (owner_user_id) VALUES (${ownerId})

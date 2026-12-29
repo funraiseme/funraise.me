@@ -28,6 +28,30 @@ FROM records GROUP BY kind ORDER BY kind;
 SQL
 }
 
+# Compare only fingerprints. Stable row ordering keeps physical layout irrelevant.
+all_tables() {
+  postgres_tool psql -XqAt --set=ON_ERROR_STOP=1 --dbname="$1" <<'SQL'
+SET TIME ZONE 'UTC';
+SELECT format($query$
+  SELECT %L, count(*), encode(sha256(convert_to(coalesce(string_agg(digest, '' ORDER BY digest COLLATE "C"), ''), 'UTF8')), 'hex')
+  FROM (SELECT encode(sha256(convert_to(to_jsonb(t)::text,'UTF8')), 'hex') AS digest FROM public.%I t) hashes
+$query$, tablename, tablename)
+FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename COLLATE "C"
+\gexec
+SQL
+}
+
+restore_archive() (
+  local scratch
+  scratch=$(mktemp -d "${TMPDIR:-/var/tmp}/restore-archive.XXXXXX")
+  trap 'rm -rf "$scratch"' EXIT
+  postgres_tool pg_dump --format=custom --no-owner --no-acl --dbname="$1" > "$scratch/backup"
+  [[ -s $scratch/backup ]] || exit 1
+  # Decode every block before connecting the restore process to the target.
+  postgres_tool pg_restore --exit-on-error --file=/dev/null < "$scratch/backup"
+  postgres_tool pg_restore --single-transaction --no-owner --no-acl --dbname="$2" < "$scratch/backup"
+)
+
 verify_catalog() (
   local scratch
   scratch=$(mktemp -d "${TMPDIR:-/var/tmp}/restore-catalog.XXXXXX")
@@ -64,8 +88,15 @@ rehearse() (
   postgres_tool createdb --maintenance-db="$source_db" --template=template0 "$target_name"
   # Arm cleanup only after successful creation. A name collision must never drop an existing database.
   trap 'postgres_tool dropdb --maintenance-db="$source_db" "$target_name"' EXIT
-  postgres_tool pg_dump --format=custom --no-owner --no-acl --dbname="$source_db" |
-    postgres_tool pg_restore --single-transaction --no-owner --no-acl --dbname="$target_db"
+  local baseline recovered
+  baseline=$(all_tables "$source_db")
+  restore_archive "$source_db" "$target_db"
+  recovered=$(all_tables "$target_db")
+  if [[ -z $baseline || $baseline != "$recovered" ]]; then
+    echo 'Full restore verification failed' >&2
+    exit 1
+  fi
+  echo "Verified $(wc -l <<< "$baseline") restored tables in $SECONDS seconds"
   export DATABASE_URL="$target_url"
   bun run db:migrate
   bun run db:migrate

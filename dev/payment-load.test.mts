@@ -9,28 +9,40 @@ import { pledgeCard } from '../backend/services/petitions/pledge.mts'
 
 const { admin, petition, charity, other, dispatch, cleanPetition } = collectionFixture()
 
-async function burst(size: number, verify: (count: number) => Promise<void>) {
+async function writeWave(donors: string[]) {
+  const cards = await Promise.all(
+    donors.map(async donor => ({ donor, card: await attachCard(donor, 'fake-valid-nonce') })),
+  )
+  const results = await Promise.allSettled(
+    cards.flatMap(({ donor, card }) =>
+      [charity, other].map(beneficiary =>
+        pledgeCard(donor, card, petition, beneficiary, beneficiary === charity ? 100 : 200),
+      ),
+    ),
+  )
+  expect(results.filter(row => row.status === 'rejected')).toHaveLength(0)
+  return results.length
+}
+
+async function writeWaves(donors: string[], width: number, offset: number): Promise<number> {
+  if (offset >= donors.length) return 0
+  const [accepted, snapshot] = await Promise.all([
+    writeWave(donors.slice(offset, offset + width)),
+    paymentAccounting(petition),
+  ])
+  expect(snapshot?.charities.map(item => item.settledCents)).toEqual(['0', '0'])
+  return accepted + (await writeWaves(donors, width, offset + width))
+}
+
+async function burst(size: number, verify: (count: number) => Promise<void>, waves = 1) {
   const donors = Array.from({ length: size }, () => Bun.randomUUIDv7())
   const seeded = await write(sql`/* seedConcurrentDonors */
     INSERT INTO users (id, role) SELECT unnest(${donors}::uuid[]), 'member'
   `)
   expect(seeded.rowCount).toBe(donors.length)
   try {
-    const cards = await Promise.all(
-      donors.map(async donor => ({
-        donor,
-        card: await attachCard(donor, 'fake-valid-nonce'),
-      })),
-    )
-    const results = await Promise.allSettled(
-      cards.flatMap(({ donor, card }) =>
-        [charity, other].map(beneficiary =>
-          pledgeCard(donor, card, petition, beneficiary, beneficiary === charity ? 100 : 200),
-        ),
-      ),
-    )
-    expect(results.filter(row => row.status === 'rejected')).toHaveLength(0)
-    await verify(results.length)
+    const width = size / waves
+    await verify(await writeWaves(donors, width, 0))
   } finally {
     await cleanPetition(petition)
     const removed = await write(sql`/* cleanConcurrentDonors */
@@ -83,4 +95,23 @@ test('512 concurrent pledge writes yield exact totals with a measured beneficiar
       }),
     )
   })
+})
+
+test('32 waves of overlapping writes and public reads keep 4,096 pledges distinct', async () => {
+  await burst(
+    2048,
+    async count => {
+      expect(count).toBe(4096)
+      const result = await write<{ donors: string; total: string }>(sql`/* sustainedTotals */
+      SELECT count(DISTINCT owner_user_id)::text AS donors, sum(usd_minor_units)::text AS total
+      FROM card_pledges WHERE petition_id=${petition}
+      GROUP BY charity_id ORDER BY charity_id LIMIT 3
+    `)
+      expect(result.rows).toEqual([
+        { donors: '2048', total: '204800' },
+        { donors: '2048', total: '409600' },
+      ])
+    },
+    32,
+  )
 })

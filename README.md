@@ -33,7 +33,7 @@ Members can opt into deadline reminders and expiration emails separately. From A
 export personal data in pages, clear the inbox or confirm deletion by email. Resolve
 open financial obligations first. Deletion removes local payment credentials and
 identifying account details. Public contributions, audit records and financial history
-remain. Processor-side removal is separate. Contact an operator if a cleanup category
+remain. The worker requests removal of vaulted sandbox cards and tracks outstanding requests. Contact an operator if a cleanup category
 reaches the 100,000-record transaction limit.
 
 ## From pledge to grant
@@ -162,7 +162,7 @@ Choose a charity topic and submit the registered name, US EIN, HTTPS website and
 supporting evidence. In **Staff → Charities**, review the evidence independently before
 approving or give a reason for rejection. Applicants can correct and resubmit. An admin
 cannot approve their own submission. Only approved identity details appear publicly.
-This workflow does not query the IRS or verify a bank account.
+The [IRS registry check](infra/ELIGIBILITY.md) assists staff review. It cannot verify a bank account.
 
 Revoking verification stops new pledges to that charity. A previously approved topic
 retains its EIN when applying again. The worker checks beneficiary verification and
@@ -203,7 +203,7 @@ amounts from deductions and balances for each charity. An unpaid pledge is never
 The sandbox worker reconciles settled refunds against the original Braintree sale.
 Two administrators can [review refund conflicts](infra/PAYMENTS.md#release-a-refund-hold)
 and record missing verified credits in **Staff → Payments → Refund review**. Other fees,
-disputes and payouts require verified reports through the operator import.
+disputes and payouts require verified reports through the operator import. See [statement monitoring](infra/RECONCILIATION.md) for the independent comparison.
 [Grant allocations](infra/RECONCILIATION.md#review-grant-allocations) require a private
 verification record and approval by a second administrator. Only an imported payment
 changes the public grant total. There is no automated

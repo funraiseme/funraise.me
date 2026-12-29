@@ -13,6 +13,7 @@
     "admin_decision_events",
     "card_pledges",
     "charity_applications",
+    "charity_registry_checks",
     "collection_requests",
     "completion_permissions",
     "content_reports",
@@ -54,7 +55,9 @@
     "user_profiles",
     "user_suspensions",
     "users",
-    "verified_charities"
+    "vault_removals",
+    "verified_charities",
+    "verified_statements"
   ],
   "triggers": [
     "admin_decision_events.trigger_admin_decision_events_reject_mutation",
@@ -76,6 +79,7 @@
     "charity_applications.pk_charity_applications",
     "charity_applications.uq_charity_applications__approved_ein",
     "charity_applications.uq_charity_applications__current",
+    "charity_registry_checks.pk_charity_registry_checks",
     "collection_requests.idx_collection_requests__pending",
     "collection_requests.idx_collection_requests__requested_by_id",
     "collection_requests.pk_collection_requests",
@@ -195,7 +199,11 @@
     "user_suspensions.idx_user_suspensions__administrator_user_id",
     "user_suspensions.pk_user_suspensions",
     "users.pk_users",
+    "vault_removals.idx_vault_removals__available_at",
+    "vault_removals.pk_vault_removals",
     "verified_charities.idx_verified_charities__verified_by_id",
-    "verified_charities.pk_verified_charities"
+    "verified_charities.pk_verified_charities",
+    "verified_statements.idx_verified_statements__administrator_user_id",
+    "verified_statements.pk_verified_statements"
   ]
 }

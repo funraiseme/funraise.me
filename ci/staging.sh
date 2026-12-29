@@ -131,6 +131,10 @@ guard_plan() {
         (if $phase=="migrate" then .index=="migrate" else .index!="migrate" end)
       elif $phase=="services" then
         (.type=="aws_ecs_service" or .type=="aws_cloudwatch_metric_alarm" or
+          (.type=="aws_cloudwatch_dashboard" and .name=="operations" and .index==0) or
+          (.type=="aws_cloudwatch_log_metric_filter" and .name=="queue" and .index==0) or
+          (.type=="aws_cloudwatch_log_metric_filter" and .name=="worker_events" and
+            (.index=="jobs" or .index=="notices" or .index=="vault" or .index=="verified")) or
           (.type=="aws_cloudwatch_log_metric_filter" and .name=="payment_recovery" and
             (.index=="failure" or .index=="backlog" or .index=="heartbeat" or .index=="statement" or .index=="processor"))) and
         (.change.actions==["create"] or .change.actions==["update"])

@@ -144,3 +144,53 @@ Validation reports list the first 25 invalid or duplicate rows by one-based posi
 Row zero means the batch size is invalid. No row content is printed.
 A preview reserves no funds. Import the same verified bytes without the flag to run
 all checks again and commit atomically. Keep sandbox refunds to two sales per file.
+
+## Monitor a verified combined statement
+
+Use the same restricted operator environment as the import command. Enroll each
+petition separately. Reconcile the payout records from the grant administrator
+and the fee, dispute, sale and refund records from the processor independently.
+Normalize the complete cumulative report using the [statement format](#compare-a-statement).
+Keep the original outside the repository. Do not derive the reference from the
+Funraise ledger itself.
+
+```sh
+bun backend/entrypoints/import-payments/index.mts --admin-id "${ADMIN_ID:?}" --file "${INPUT_FILE:?}" --verified --statement-for "${PETITION_ID:?}"
+```
+
+The command checks the operator role and records the latest normalized SHA-256
+digest, administrator ID and verification time. It prints only the digest and
+movement count. Supplying this flag never imports movements. Use the comparison
+screen for a preview. A new attestation replaces the previous target.
+
+The worker compares a page of 32 enrolled petitions on startup and every 15
+minutes. It checks each event reference, amount, movement type and beneficiary.
+Order in the source file does not matter. A ledger change can trigger a discrepancy
+until the next independent report arrives. An attestation older than 24 hours
+triggers a separate unavailable signal. Verification age measures registration time,
+so operators must check the source period before each registration.
+
+Schedule the trusted reporting process to refresh statements daily and after new
+movements. Petitions without an initial attestation have no combined statement
+coverage. The separate sandbox processor sweep continues independently. For an
+alert, check each monitored petition against its source file on the comparison
+screen. Investigate differences before importing adjustments or renewing the target.
+Neither sweep moves funds.
+
+## Remove vaulted sandbox cards
+
+Account closure removes usable local payment credentials and queues the sandbox
+methods for [Braintree payment method deletion](https://developer.paypal.com/braintree/docs/reference/request/payment-method/delete/node/).
+A card that finishes vaulting after closure enters the same queue. The private
+PostgreSQL outbox holds only the method reference, independent ID and retry time.
+Restrict database and backup access. Never select the method reference in operational
+reports or copy it into tickets.
+
+The worker claims up to eight requests each minute. Confirmed deletion or a
+gateway response indicating the method is absent removes the pending row. Other
+outcomes trigger an alert and become eligible again after 15 minutes. Verify that
+the configured merchant still owns the sandbox before replaying after a restore.
+Inspect the pending count with `SELECT count(*) FROM vault_removals`. Never remove
+unconfirmed requests to clear an alarm. This process removes cards, not customer
+records or transaction history. Older closures that already discarded their
+references require manual processor review.

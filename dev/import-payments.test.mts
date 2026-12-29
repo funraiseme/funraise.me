@@ -13,7 +13,13 @@ import { pledgeCard } from '../backend/services/petitions/pledge.mts'
 const { admin, approvedGrant, owner, charity, petition, dispatch, findCharge, file } =
   collectionFixture()
 
-async function importReport(operator: string, path: string, verified: boolean, dryRun = false) {
+async function importReport(
+  operator: string,
+  path: string,
+  verified: boolean,
+  dryRun = false,
+  statementFor?: string,
+) {
   const child = Bun.spawn(
     [
       './dist/import-payments',
@@ -22,6 +28,7 @@ async function importReport(operator: string, path: string, verified: boolean, d
       '--file',
       path,
       ...(dryRun ? ['--dry-run'] : []),
+      ...(statementFor !== undefined ? ['--statement-for', statementFor] : []),
       ...(verified ? ['--verified'] : []),
     ],
     { stdout: 'pipe', stderr: 'pipe' },
@@ -147,4 +154,28 @@ test('large batches validate, roll back dry runs, and commit once without exposi
   const applied = await importReport(admin, path, true)
   expect(JSON.parse(applied.stdout)).toMatchObject({ inserted: 600, duplicates: 0 })
   expect((await paymentAccounting(petition))?.charities[0].balanceCents).toBe('1400')
+})
+
+test('verified statement mode registers only a digest without importing the movements', async () => {
+  using folder = mkdtempDisposableSync(join(tmpdir(), 'funraise-import-'))
+  const path = join(folder.path, 'statement.json')
+  const { chargeId } = await prepareReport(path)
+  writeFileSync(
+    path,
+    file({
+      charityId: charity,
+      kind: 'settlement',
+      usdCents: 2000,
+      eventReference: `settlement:preview-${chargeId}`,
+    }),
+  )
+  const receipt = await importReport(admin, path, true, false, petition)
+  expect(receipt.code).toBe(0)
+  expect(JSON.parse(receipt.stdout)).toEqual({
+    digest: expect.stringMatching(/^[a-f0-9]{64}$/u),
+    movements: 1,
+  })
+  expect((await importReport(admin, path, true, true, petition)).code).toBe(1)
+  expect((await importReport(owner, path, true, false, petition)).code).toBe(1)
+  expect((await paymentAccounting(petition))?.charities[0].balanceCents).toBe('2000')
 })

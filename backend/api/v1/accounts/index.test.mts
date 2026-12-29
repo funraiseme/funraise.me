@@ -137,6 +137,7 @@ test('non-preview mail uses the verified address and locale and never returns a 
   const send = spyOn(SESClient.prototype, 'send').mockImplementation(() =>
     Promise.resolve({ MessageId: 'local' }),
   )
+  const priorConfiguration = process.env.SES_CONFIGURATION_SET
   const previous = process.env.EMAIL_FROM
   const email = `${Bun.randomUUIDv7()}@example.test`
   const petition = Bun.randomUUIDv7()
@@ -145,12 +146,18 @@ test('non-preview mail uses the verified address and locale and never returns a 
     Reflect.deleteProperty(process.env, 'EMAIL_FROM')
     await expect(sendMessage(email, signInMessage('12345678', 'en'))).rejects.toThrow()
     process.env.EMAIL_FROM = 'no-reply@example.test'
+    Reflect.deleteProperty(process.env, 'SES_CONFIGURATION_SET')
+    await expect(sendMessage(email, signInMessage('12345678', 'en'))).rejects.toThrow(
+      'SES_CONFIGURATION_SET',
+    )
+    process.env.SES_CONFIGURATION_SET = 'login-notices'
     const response = await api.post('challenges', { email, name: 'Reader', locale: 'es' })
     const body = await response.json()
     expect(body).not.toHaveProperty('previewCode')
     expect(send).toHaveBeenCalledTimes(1)
     const first = send.mock.calls[0][0]
     if (!(first instanceof SendEmailCommand)) throw new Error('Expected sign-in email')
+    expect(first.input.ConfigurationSetName).toBe('login-notices')
     expect(first.input.Destination?.ToAddresses).toEqual([email])
     expect(first.input.Message?.Subject?.Data).toContain('código de acceso')
     const code = first.input.Message?.Body?.Text?.Data?.match(/\d{8}/u)?.[0]
@@ -187,6 +194,9 @@ test('non-preview mail uses the verified address and locale and never returns a 
     await api.post('logout', {}, { cookie })
   } finally {
     send.mockRestore()
+    if (priorConfiguration === undefined)
+      Reflect.deleteProperty(process.env, 'SES_CONFIGURATION_SET')
+    else process.env.SES_CONFIGURATION_SET = priorConfiguration
     if (previous === undefined) Reflect.deleteProperty(process.env, 'EMAIL_FROM')
     else process.env.EMAIL_FROM = previous
     await cleanConfirmation(email, petition, charity)

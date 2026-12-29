@@ -6,10 +6,14 @@ locals {
       PORT                  = tostring(local.ports.api)
       WEB_ORIGIN            = var.web_origin
       EMAIL_FROM            = var.email_from
+      SES_CONFIGURATION_SET = aws_sesv2_configuration_set.transactional.configuration_set_name
       FUNRAISE_IMAGE_BUCKET = aws_s3_bucket.images.id
     }
-    web     = { API_ORIGIN = var.api_origin, WEB_ORIGIN = var.web_origin }
-    worker  = { EMAIL_FROM = var.email_from }
+    web = { API_ORIGIN = var.api_origin, WEB_ORIGIN = var.web_origin }
+    worker = {
+      EMAIL_FROM            = var.email_from
+      SES_CONFIGURATION_SET = aws_sesv2_configuration_set.transactional.configuration_set_name
+    }
     migrate = {}
   }
 }
@@ -88,7 +92,7 @@ resource "aws_ecs_service" "app" {
       container_port   = local.ports[each.key]
     }
   }
-  depends_on = [aws_iam_role_policy.execution, aws_iam_role_policy.api, aws_iam_role_policy.worker, aws_s3_bucket_policy.images]
+  depends_on = [aws_iam_role_policy.execution, aws_iam_role_policy.api, aws_iam_role_policy.worker, aws_s3_bucket_policy.images, aws_sesv2_configuration_set_event_destination.metrics]
 }
 
 resource "aws_cloudwatch_metric_alarm" "unavailable" {

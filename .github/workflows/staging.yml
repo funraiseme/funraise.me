@@ -59,6 +59,7 @@ jobs:
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         timeout-minutes: 2
         with:
+          action-timeout-s: 90
           role-to-assume: ${{ vars.STAGING_ROLE }}
           aws-region: ${{ fromJSON(vars.STAGING_CONFIG).region }}
           allowed-account-ids: ${{ fromJSON(vars.STAGING_CONFIG).account_id }}

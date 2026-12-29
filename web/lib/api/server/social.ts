@@ -1,3 +1,4 @@
+import type { RegistryEvidence } from './admin'
 import { ApiError } from '@vouchington/api-client'
 import { notFound } from 'next/navigation'
 import { cache } from 'react'
@@ -7,6 +8,7 @@ const topicTypes = ['person', 'brand', 'charity'] as const
 export type TopicType = (typeof topicTypes)[number]
 type CharityProfile = { legalName: string; ein: string; website: string }
 type CharityApplication = CharityProfile & {
+  registry: RegistryEvidence
   own: boolean
   id: string
   name: string

@@ -22,10 +22,12 @@ export function collectionFixture() {
   const other = '019d0300-0000-7000-8000-000000000004'
   const petition = '019d0300-0000-7000-8000-000000000005'
   const reviewer = '019d0300-0000-7000-8000-000000000006'
+  const priorConfiguration = process.env.SES_CONFIGURATION_SET
   const priorSender = process.env.EMAIL_FROM
   const priorPreview = process.env.FUNRAISE_PREVIEW
 
   beforeEach(async () => {
+    process.env.SES_CONFIGURATION_SET = 'test-notices'
     process.env.EMAIL_FROM = 'noreply@example.test'
     process.env.FUNRAISE_PREVIEW = '1'
     if (paymentProvider() !== 'preview') throw new Error('Payment tests require a preview database')
@@ -52,6 +54,9 @@ export function collectionFixture() {
   })
 
   afterEach(async () => {
+    if (priorConfiguration === undefined)
+      Reflect.deleteProperty(process.env, 'SES_CONFIGURATION_SET')
+    else process.env.SES_CONFIGURATION_SET = priorConfiguration
     if (priorSender === undefined) Reflect.deleteProperty(process.env, 'EMAIL_FROM')
     else process.env.EMAIL_FROM = priorSender
     if (priorPreview === undefined) Reflect.deleteProperty(process.env, 'FUNRAISE_PREVIEW')

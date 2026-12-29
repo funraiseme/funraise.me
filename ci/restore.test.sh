@@ -16,12 +16,22 @@ postgres_tool() {
   if [[ $1 == "$failure" ]]; then return 1; fi
   case "$1" in
     psql)
-      cat >/dev/null
+      local query
+      query=$(cat)
+      if [[ $query == *pg_tables* ]]; then
+        echo 'users|2|digest'
+        if [[ $failure == table && $* == *voucha-tmp-restore-* ]]; then echo altered; fi
+        return 0
+      fi
       printf '%s\n' charges entries grants disputes refunds reviews decisions
       if [[ $failure == mismatch && $* == *voucha-tmp-restore-* ]]; then echo changed
       elif [[ $failure != incomplete ]]; then echo deliveries; fi ;;
-    pg_restore) cat >/dev/null ;;
-    createdb|dropdb|pg_dump) ;;
+    pg_restore)
+      cat >/dev/null
+      if [[ $failure == corrupt && $* == *--file=* ]]; then return 1; fi
+      if [[ $failure == write && $* == *--dbname=* ]]; then return 1; fi ;;
+    pg_dump) if [[ $failure != empty ]]; then echo archive; fi ;;
+    createdb|dropdb) ;;
     *) return 1 ;;
   esac
 }
@@ -67,7 +77,7 @@ verify_cleanup() {
   [[ $name =~ ^voucha-tmp-restore-[0-9]+-[0-9]+$ ]]
   [[ $(tail -1 "$log") == "dropdb --maintenance-db=$DATABASE_URL $name" ]]
 }
-for failure in pg_dump pg_restore migrate catalog mismatch; do
+for failure in pg_dump pg_restore migrate catalog mismatch table corrupt empty write; do
   reject
   verify_cleanup
 done

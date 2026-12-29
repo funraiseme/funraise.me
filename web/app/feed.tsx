@@ -1,3 +1,5 @@
+import { Recovery } from './components/recovery'
+import { Guide, EmptyFeed } from './components/guide'
 import { Tabs } from './feed-tabs'
 import Link from 'next/link'
 import { accountState } from '../lib/api/server/account'
@@ -56,7 +58,12 @@ async function Pledges({ locale, query }: FeedProps) {
   const { pledges, nextCursor } = await followedPledges(query.cursor)
   return (
     <div className='stack'>
-      {pledges.length === 0 && <p>{text.empty}</p>}
+      {pledges.length === 0 && (
+        <EmptyFeed
+          locale={locale}
+          following
+        />
+      )}
       {pledges.map(item => (
         <article
           className='panel'
@@ -95,6 +102,16 @@ export async function Feed({ query, locale, topic }: FeedProps) {
   const following = !topic && query.following === 'true'
   const type = postType(query.view === 'reviews' && !topic?.reviewable ? undefined : query.view)
   const restricted = (activity || following) && !viewer.user
+  if (
+    !activity &&
+    query.cursor !== undefined &&
+    (typeof query.cursor !== 'string' ||
+      !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/iu.test(query.cursor))
+  ) {
+    return (
+      <Recovery firstPage={href(path, locale, { view: query.view, following: query.following })} />
+    )
+  }
   const page = restricted || activity ? null : await posts(type, following, topic?.id, query.cursor)
   return (
     <div
@@ -105,6 +122,7 @@ export async function Feed({ query, locale, topic }: FeedProps) {
         <div className='hero'>
           <h1>{text.title}</h1>
           <p className='intro'>{text.intro}</p>
+          <Guide locale={locale} />
         </div>
       )}
       <Tabs
@@ -126,7 +144,12 @@ export async function Feed({ query, locale, topic }: FeedProps) {
       )}
       {page && (
         <>
-          {page.posts.length === 0 && <p className='panel'>{labels.empty}</p>}
+          {page.posts.length === 0 && (
+            <EmptyFeed
+              locale={locale}
+              following={following}
+            />
+          )}
           <section
             className={type === 'petition' ? 'grid' : 'stack'}
             aria-label={labels[type]}

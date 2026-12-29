@@ -152,6 +152,30 @@ h2 a {
   color: #475d54;
   margin: 0 0 30px;
 }
+.guide {
+  margin: -16px 0 24px;
+  color: var(--green);
+}
+.guide summary {
+  width: fit-content;
+  padding: 8px 0;
+}
+.guide ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 24px;
+  border-block: 1px solid var(--line);
+  padding: 22px 0;
+  list-style-position: inside;
+}
+.guide li::marker {
+  color: var(--rust);
+  font-weight: 700;
+}
+.guide p {
+  color: var(--muted);
+  margin: 6px 0 0;
+}
 .prose {
   white-space: pre-wrap;
 }
@@ -507,4 +531,40 @@ output:not(:empty) {
 .receipt summary {
   cursor: pointer;
   font-weight: 650;
+}
+
+@media (max-width: 480px) {
+  header .site-nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+    gap: 4px 12px;
+  }
+  .site-nav a:last-child {
+    margin-left: 0;
+  }
+  .site-nav a,
+  .top-actions a,
+  summary,
+  .tabs a {
+    min-height: 44px;
+    padding-block: 11px;
+  }
+  .filter,
+  .top-actions {
+    max-width: 100%;
+  }
+  .tabs {
+    gap: 4px 16px;
+  }
+  .guide ol {
+    gap: 16px;
+  }
+  .row > *,
+  .stack > *,
+  fieldset,
+  input,
+  select {
+    min-width: 0;
+    max-width: 100%;
+  }
 }
