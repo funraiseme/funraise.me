@@ -43,7 +43,7 @@ reaches the 100,000-record transaction limit.
 
 ## From pledge to grant
 
-The [launch checklist](infra/LAUNCH.md) covers staging preflight and release evidence.
+The private funraiseme-infra repository owns staging preflight and release evidence.
 The Terms page explains that approval can lead to immediate collection. There is no
 mandatory challenge period. Staff can see charities due for review after 90 days.
 An administrator can renew verification after checking eligibility. A reminder alone
@@ -76,7 +76,7 @@ See [collection jobs](backend/queues/payments/README.md) for worker retries and 
 
 Before accepting live cards, obtain written processor confirmation for conditional,
 delayed charges to Funraise and subsequent grants to donor-selected charities.
-Review the [funds flow and approval questions](infra/PAYMENTS.md) with counsel and the
+Review the [funds flow and approval questions](docs/PAYMENTS.md) with counsel and the
 processor. Sandbox support alone does not establish eligibility.
 
 - [Adyen supports unscheduled token payments](https://docs.adyen.com/online-payments/tokenization/make-token-payments).
@@ -172,7 +172,7 @@ Choose a charity topic and submit the registered name, US EIN, HTTPS website and
 supporting evidence. In **Staff → Charities**, review the evidence independently before
 approving or give a reason for rejection. Applicants can correct and resubmit. An admin
 cannot approve their own submission. Only approved identity details appear publicly.
-The [IRS registry check](infra/ELIGIBILITY.md) assists staff review. It cannot verify a bank account.
+The [IRS registry check](docs/ELIGIBILITY.md) assists staff review. It cannot verify a bank account.
 
 Revoking verification stops new pledges to that charity. A previously approved topic
 retains its EIN when applying again. The worker checks beneficiary verification and
@@ -184,7 +184,7 @@ cannot recall an in-flight payment. Check **Staff → Payments** for held charge
 The private inbox lists replies and new followers. Unfollowing removes the notification,
 and moderation hides affected content from the inbox. Members can mark individual items
 as read. **My pledges** shows amounts, deadlines, settlement receipts and recorded refunds.
-Sandbox receipts are not tax documents. The [operator guide](infra/README.md) covers
+Sandbox receipts are not tax documents. The [operator guide](docs/PAYMENTS.md) covers
 email delivery, uncertain outcomes and refund reconciliation.
 
 ### Staff and payments
@@ -214,16 +214,16 @@ Only administrators can request collection. PostgreSQL records the request and G
 the jobs through Valkey. Each charge is claimed before contacting the processor. An ambiguous
 attempt remains blocked from automatic resubmission. The sandbox worker looks up the
 original order to recover missing transaction references. Administrators can investigate
-[delayed payments and dispute holds](infra/PAYMENTS.md#investigate-a-payment-alert) in
+[delayed payments and dispute holds](docs/PAYMENTS.md#investigate-a-payment-alert) in
 **Staff → Payments → Review queue**.
 
 `GET /api/v1/payments/accounting/:id` separates pending, declined, uncertain and settled
 amounts from deductions and balances for each charity. An unpaid pledge is never a settlement.
 The sandbox worker reconciles settled refunds against the original Braintree sale.
-Two administrators can [review refund conflicts](infra/PAYMENTS.md#release-a-refund-hold)
+Two administrators can [review refund conflicts](docs/PAYMENTS.md#release-a-refund-hold)
 and record missing verified credits in **Staff → Payments → Refund review**. Other fees,
-disputes and payouts require verified reports through the operator import. See [statement monitoring](infra/RECONCILIATION.md) for the independent comparison.
-[Grant allocations](infra/RECONCILIATION.md#review-grant-allocations) require a private
+disputes and payouts require verified reports through the operator import. See [statement monitoring](docs/RECONCILIATION.md) for the independent comparison.
+[Grant allocations](docs/RECONCILIATION.md#review-grant-allocations) require a private
 verification record and approval by a second administrator. Only an imported payment
 changes the public grant total. There is no automated
 charity disbursement or live gateway. Do not use these totals as evidence of real transfers.

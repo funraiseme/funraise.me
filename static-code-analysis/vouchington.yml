@@ -643,22 +643,22 @@ reviews:
         [Y6TiQC7T49n9d8wNyp16YOhIOaCpBe746sBrluxmsMU, CVgnZ2qZfyxOsbT5rxWaaA_azPiuzCC4cZl4NvH0CrE]
       version-pin-consistency:
         [3dvUxr-XzLQKEKDuX5rnbzRS_kVvFnLh-puRaBBCP-o, -QT_kK9rO2HrJ65flx1EQvmpaqggnI79ayDw4VGRSqg]
-  - reason: The documentation tree consists of the root guide, infrastructure notes and queue runbook. Keep the root agent budget and Markdown limits without article or native-client exceptions.
+  - reason: The documentation tree consists of the root guide, payment and eligibility notes and queue runbook. Keep the root agent budget and Markdown limits without article or native-client exceptions.
     rules:
       agents-md-max-size:
         [Jxp6EkG0DCqv5pcdqqKPzC46C4oryP3DOk53DJKb6Kc, 8YzXquhqf3dtyJS4-dcQcj_GkBiXkxunXKKLtJv0rsw]
       doc-consistency:
-        [V4H5xf3cP6-4wRMFLY2GuWiCg1PqhO_2JvL4hakkpaA, CQ_n1lkbZwKCpey5Wdmxra7_qWtGqwoPeXH4j6pdTk8]
+        [iXgU0K0RXdfP2t76hQvQa0Cm6FUtS-b5ZCXOzK4qBws, CQ_n1lkbZwKCpey5Wdmxra7_qWtGqwoPeXH4j6pdTk8]
       markdown-child-links:
-        [jkz0a5vYWXSwRNvxVISAODIG94MBZXXeomEm2LubU0s, scUQaSpHxw3bdvSW27Np5T1_cVwztcawdH7qdg0loKU]
+        [lzUNrM2vMJR492pPprzdx96ftnLtVRIQczOhAsElIKY, scUQaSpHxw3bdvSW27Np5T1_cVwztcawdH7qdg0loKU]
       markdown-reachability:
         [jg3hdvhBnevPw8quf3LImA0aFqbYZ1bd_dyjCNi78gY, E5aZ7krCeKQUcfrz09s2O3HG-NEndsXaWbYq7J3bdd0]
       markdown-structure-budget:
         [wXDydAZRopG1KCsG4Jjw3sdad9cb5RSxiJx6I8Ov92w, y1jPpVbQ0MaEuujHV8mgMVwkKuNWQo9_xZjcwtdUOug]
-  - reason: CI and staging use native ARM64 image jobs and checked scripts. Only staging can read the Worker token. Promotion runs serially and reserves time for the ECS migration waiter and cleanup.
+  - reason: The public ARM64 smoke job exports tested images. Private deployment jobs, secrets and infrastructure checks belong to funraiseme-infra.
     rules:
       bash-empty-array-nounset:
-        [L5wSjUqT-AEmTuftwdDAT4XnEbtwSGO1u4foafv-aqs, Q94uie4YDUPnez2prTqfpDzToy5wR27SkZv433LDt0E]
+        [s5gqweagVn1jpIRGvfnsB-yoB1GHy2nN0aXwmBMXr1A, Q94uie4YDUPnez2prTqfpDzToy5wR27SkZv433LDt0E]
       gh-api-argument-safety:
         [zUBoLjdQ-s856K3HnwbnHdBHu-hmuhINxlPrrtOsLSY, Y6TiQC7T49n9d8wNyp16YOhIOaCpBe746sBrluxmsMU]
       github-actions-action-input-policy:
@@ -666,23 +666,23 @@ reviews:
       github-actions-download-integrity:
         [j2FTb8EAn7btKA_tbeYQXxosq2T3n2XqkG7vt2Ffg70, Sv2vkxbeB33VooHHf5i1X-nzLznihANK5MH64iVPnaY]
       github-actions-job-timeouts:
-        [mFPv_GqW8nSSbkK-WH2yweDsWnT-0254CJpogPVWhCc, V-MQdHXdujGhIYygUiwaE8AJvT99h3217DHHYryfu0Y]
+        [HdhyqPK_-h1bXk4IzeiU0Li23y_2RktmgBcPGfcdtUk, V-MQdHXdujGhIYygUiwaE8AJvT99h3217DHHYryfu0Y]
       github-actions-no-required-pr-path-filters:
         [2CNZW9XoHUeUIx2gv1Hi9SVwfZN2pinxEW7yBahHjac, Zi5tkHT7-EEzdpudD8f63A22p_aTIYKA2ATxfp_sIPk]
       github-actions-pinned-hash:
         [1dE0rizcVUupoeoRHM0gnAvpKi3km6uS0ZfFvGVc1UY, Y6TiQC7T49n9d8wNyp16YOhIOaCpBe746sBrluxmsMU]
       github-actions-runner-policy:
-        [JVhvh_1mOaUtsLAk0MkOYWwZyS9dgTQpb2LnrIk1lBs, jRU83CbULMOeWlWYbwqqpq3afTdN4X9Dud_7SVuyZ9E]
+        [ohbFLuN8IT0he2MzD7xu4gvfi2329CPjq22_wlYGUEw, jRU83CbULMOeWlWYbwqqpq3afTdN4X9Dud_7SVuyZ9E]
       github-actions-script-expressions:
         [fBZprdZ4mW1ftyb5_K0E6ytdKLfPD8KrORcIii-Lypg, Wf4DI2aILKxBLEHNqkle37NVsG1tuYBM2S3WBHzX6ws]
       github-actions-secret-allowlist:
-        [jq_LiciGEFRaiPx4g1D_TzZbKeBXAjbuchsWvLCev88, EWmnR1gabBKzKqm_sbhRYMYq9hqt-TpLRm55XwL-udM]
+        [br19yf4AbONnDYvvedeBdJi1Af7efzZENxMq4n3s9Xc, EWmnR1gabBKzKqm_sbhRYMYq9hqt-TpLRm55XwL-udM]
       github-actions-workflow-script-paths:
         [aAaEX8q6FRWBhDfSaehwMg3-t4FOJhfJyZ7toNORyhw, MLjGYAHPbmkDWUlYoFIRHanU_i-WseGVw5I4HNRnPiM]
       shellcheck-runner:
-        [BOT0Pv-dlXiJ65GEldZbdaztQgp2Um3jaV1SlXCptMU, ZgHLWxmViiJZt_MGWElw6jrIAI7SKL9LumGgWtYEmeM]
+        [6ZSRqpf1nqdiUPrNyXvSFXjBZB-veCYNV3Frts-3n0Q, ZgHLWxmViiJZt_MGWElw6jrIAI7SKL9LumGgWtYEmeM]
       workflow-topology-policy:
-        [_hK1DHIBIL1N8xCgDWpPGLpf8fPaLVJFnXheUuU5Hqw, ljxyXBXATHpyisN-BcOfJVUKw5YP0Qj4yKxmfVGRDpU]
+        [ycYG4QbI0duXhcykDULyW9Y1v-Ugt9fthvNKoZcCwSI, ljxyXBXATHpyisN-BcOfJVUKw5YP0Qj4yKxmfVGRDpU]
   - reason: The backend uses .mts, browser tests and the edge worker use .ts and Next.js uses the App Router. Keep test helpers and the standalone API outside web routes.
     rules:
       banned-paths:

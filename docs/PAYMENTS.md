@@ -41,7 +41,7 @@ several signals appears once. Use the separate **Disputes** filter to see held d
   provider connectivity for repeated sweep failures. For a missing recovery heartbeat,
   check task health and CloudWatch log ingestion before investigating individual orders.
 
-The [staging alarms](payment-recovery.tf) notify the configured SNS topic when reviews
+The staging alarms notify the configured SNS topic when reviews
 persist or the recovery sweep fails in three of five one-minute periods. Five silent
 periods with running workers trigger a separate alarm. Ensure an operator subscribes to
 that topic. Alert messages carry no card details or transaction references.

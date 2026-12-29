@@ -10,3 +10,10 @@ playwright-report/
 web/next-env.d.ts
 *.sqlite*
 .wrangler/
+
+# Local OpenTofu caches from checkouts preceding the infrastructure split.
+.terraform/
+*.tfstate*
+*.tfplan
+*.tfvars
+*.tfvars.json

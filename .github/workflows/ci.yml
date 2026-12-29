@@ -142,6 +142,27 @@ jobs:
           VALKEY_IMAGE: *valkeyImage
         run: ci/smoke-images.sh funraise-ci
         timeout-minutes: 4
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        timeout-minutes: 2
+        with:
+          bun-version: '1.5.0'
+          no-cache: true
+      - run: bun install --frozen-lockfile
+        timeout-minutes: 5
+      - name: Package smoke-tested ARM64 images and Worker
+        run: bash ci/package-release.sh
+        timeout-minutes: 3
+      - name: Publish immutable release candidate
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'funraiseme/funraise.me'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        timeout-minutes: 5
+        with:
+          name: funraise-staging-${{ github.run_attempt }}
+          path: dist/release/
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+          compression-level: 1
 
   links:
     uses: vouchington/vouchington-tooling/.github/workflows/lint-links.yml@b4f631f6bf14143805de37f544da077faf9a0935 # v9.0.0
@@ -164,11 +185,11 @@ jobs:
       - name: Check workflow syntax and shell commands
         run: mise exec actionlint@1.7.12 shellcheck@0.11.0 -- actionlint
         timeout-minutes: 3
-      - name: Test staging and restore safeguards
+      - name: Test packaging and restore safeguards
         timeout-minutes: 1
         run: |
-          mise exec shellcheck@0.11.0 -- shellcheck ci/browser.sh ci/staging*.sh ci/restore*.sh
-          bash ci/staging.test.sh
+          mise exec shellcheck@0.11.0 -- shellcheck ci/browser.sh ci/package-release.sh ci/tests/*.sh ci/restore*.sh
+          bash ci/tests/package-release.test.sh
           bash ci/restore.test.sh
       - name: Check workflow security
         run: mise exec zizmor@1.26.1 -- zizmor --offline --min-severity high --min-confidence high .
@@ -181,36 +202,3 @@ jobs:
     with:
       version: '8.30.1'
       config: .github/gitleaks.toml
-
-  infrastructure:
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 2
-        with:
-          persist-credentials: false
-      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2
-        timeout-minutes: 3
-        with:
-          tofu_version: '1.11.6'
-          tofu_wrapper: false
-      - name: Verify the Linux x64 OpenTofu binary against the Vouchington Infra pin
-        timeout-minutes: 1
-        env:
-          TOFU_SHA256: 866def654873882203d50deac4a38901b4c94818b9201b3090b5c49210cf9509
-        run: printf '%s  %s\n' "$TOFU_SHA256" "$(command -v tofu)" | sha256sum --check
-      - run: tofu -chdir=infra/bootstrap init -backend=false -input=false -lockfile=readonly
-        timeout-minutes: 4
-      - run: tofu -chdir=infra/bootstrap validate -no-color
-        timeout-minutes: 1
-      - run: tofu -chdir=infra/bootstrap test -no-color
-        timeout-minutes: 2
-      - run: tofu -chdir=infra fmt -recursive -check
-        timeout-minutes: 1
-      - run: tofu -chdir=infra init -backend=false -input=false -lockfile=readonly
-        timeout-minutes: 4
-      - run: tofu -chdir=infra validate -no-color
-        timeout-minutes: 1
-      - run: tofu -chdir=infra test -no-color
-        timeout-minutes: 2

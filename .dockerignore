@@ -15,6 +15,7 @@
 !web/public/**
 !web/next.config.ts
 !web/tsconfig.json
+!web/postcss.config.json
 !web/*.ts
 !web/*.css
 **/*.test.*

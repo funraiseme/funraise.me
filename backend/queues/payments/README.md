@@ -43,5 +43,5 @@ See the [collection tests](../../services/payments/collection.test.mts),
 [settlement tests](../../services/payments/settlement.test.mts),
 [recovery tests](../../services/payments/recovery.test.mts),
 [dispute tests](../../services/payments/disputes.test.mts) and
-[operator guide](../../../infra/PAYMENTS.md). Tests use synthetic cards or a simulated provider.
+[operator guide](../../../docs/PAYMENTS.md). Tests use synthetic cards or a simulated provider.
 They do not interrupt a live provider transaction.

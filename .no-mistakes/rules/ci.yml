@@ -37,11 +37,6 @@
     maxMinutes: 10
     rejectStepExceedingJob: true
     rejectJobAtOrAboveStepSum: true
-    allow:
-      # ECS tasks-stopped can take 10 minutes, plus a second wait after stop-task.
-      # Reserve the remainder for OpenTofu, OIDC setup and edge verification.
-      - job: '.github/workflows/staging.yml#promote'
-        maxMinutes: 27
 - rule: github-actions-checkout-credentials
   scope: repository
   severity: error
@@ -53,21 +48,17 @@
     builtInExemptions: []
     allowed:
       .github/workflows/ci.yml: []
-      .github/workflows/staging.yml: [STAGING_CF_TOKEN]
     unlistedWorkflows: deny
 - rule: github-actions-runner-policy
   scope: repository
   severity: error
   options:
     requiredJobs:
-      staging.yml:publish: ubuntu-24.04-arm
-      staging.yml:promote: ubuntu-latest
       ci.yml:verify: ubuntu-latest
       ci.yml:containers: ubuntu-24.04-arm
       ci.yml:workflow-policy: ubuntu-latest
-      ci.yml:infrastructure: ubuntu-latest
     exactLabelJobs:
-      ubuntu-24.04-arm: ['ci.yml:containers', 'staging.yml:publish']
+      ubuntu-24.04-arm: ['ci.yml:containers']
     restrictedLabels:
       ubuntu-slim:
         disallowServices: true
@@ -130,7 +121,7 @@
   scope: repository
   options:
     unanalyzable: report
-    files: [ci/smoke-images.sh, ci/staging.sh, ci/staging.test.sh]
+    files: [ci/smoke-images.sh, ci/package-release.sh, ci/restore.sh]
 - rule: shellcheck-runner
   scope: repository
   options:
@@ -141,8 +132,8 @@
         .githooks/commit-msg,
         .githooks/pre-push,
         ci/smoke-images.sh,
-        ci/staging.sh,
-        ci/staging.test.sh,
+        ci/package-release.sh,
+        ci/restore.sh,
       ]
     shellcheck: { severity: info }
     unanalyzable: report
@@ -162,15 +153,11 @@
     concurrencyPolicy:
       .github/workflows/ci.yml:
         { pending: coalesce-latest, cancellation: conditional, scope: [pull-request, sha] }
-      .github/workflows/staging.yml:
-        { pending: coalesce-latest, cancellation: retain-running, scope: [fixed-resource] }
       .github/workflows/standards.yml:
         { pending: coalesce-latest, cancellation: retain-running, scope: [fixed-resource] }
     jobInventory:
       .github/workflows/standards.yml: [compare]
-      .github/workflows/staging.yml: [publish, promote]
-      .github/workflows/ci.yml:
-        [verify, containers, links, workflow-policy, gitleaks, infrastructure]
+      .github/workflows/ci.yml: [verify, containers, links, workflow-policy, gitleaks]
 - rule: github-actions-action-input-policy
   scope: repository
   options:

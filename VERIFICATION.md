@@ -2,8 +2,8 @@
 
 ## Sandbox infrastructure
 
-See [Fargate infrastructure](infra/README.md) for prerequisites. Outside preview, configure
-`WEB_ORIGIN` on the API and `API_ORIGIN` when building and running Next.js. The Cloudflare
+Cloud infrastructure and release workflows live in the private funraiseme-infra repository. Outside preview, configure
+`WEB_ORIGIN` on the API and `API_ORIGIN` when running Next.js. The Cloudflare
 Worker uses HTTPS upstreams named `WEB_ORIGIN` and `API_ORIGIN` for routing. Keep those
 upstreams separate from the public Worker hostname. Use a verified SES `EMAIL_FROM`,
 `FUNRAISE_IMAGE_BUCKET` and AWS task roles. Sign-in sends a one-time email code.
@@ -25,6 +25,16 @@ for both internal links and external link warnings.
 
 Build the API, worker and web preview. Stop all three processes before testing, then run `bunx --no-install playwright install chromium`
 and `bun run e2e`. Playwright starts all three processes. Leave ports 3100 and 3200 available.
+
+## Release handoff
+
+On pushes to main, the ARM64 container job saves the four smoke-tested images and
+bundled Cloudflare Worker in a seven-day GitHub artifact. The private receiver
+requires a successful CI run, its exact attempt, commit and immutable artifact ID.
+It checks the archive and file digests before publication. No cloud credentials
+or cross-repository dispatch token belong in this repository. The loopback web
+rewrite supports local verification. In staging Cloudflare routes API paths directly
+and server-side requests use the runtime origin.
 
 ## Container verification
 
@@ -51,8 +61,7 @@ The local check catches drift without needing access to Vouchington. Supply its
 checkout to check both sides. A matching fingerprint means the reviewed
 configuration is unchanged. It does not imply identical behavior between projects.
 
-The staging AWS credential step has both the shared two-minute step limit
-and the 90-second action timeout. The shared Git command policy also applies.
+Public CI has no AWS deployment jobs or cloud credentials. The shared Git command policy also applies.
 The remaining 24 differences cover nine dependency and workspace checks,
 seven Vitest rules, five companion or coverage rules, two unused cache
 policies and Zsh. Review these again when adding a
@@ -77,7 +86,7 @@ in `.nvmrc` and the tools in `.mise.toml` locally. Run `bunx --no-install oxfmt`
 
 To enable the Commitlint and pre-push hooks in a checkout with no existing hooks,
 run `git config --local core.hooksPath .githooks`. The pre-push hook runs the same
-static checks as CI. The database, browser, link, infrastructure and container jobs
+static checks as CI. The database, browser, link and container jobs
 remain separate. Use `bunx --no-install no-mistakes impacted-checks` with a list of
 changed paths for the local command inventory.
 
