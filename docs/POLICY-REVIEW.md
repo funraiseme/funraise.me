@@ -2,8 +2,10 @@
 
 The [inventory](../static-code-analysis/vouchington.yml) pins upstream settings.
 The categories below explain when to revisit its 24 differences against Vouchington
-`7242fdeb`. Run `bun run standards ../vouchington` to compare both checkouts.
+`2290628d`. Run `bun run standards ../vouchington` to compare both checkouts.
 The local review uses the repository's Bun scripts and PostgreSQL migrations.
+Vouchington's local S3 service window loads a second Wrangler entrypoint.
+Funraise only exempts its deployed Worker handler from the export usage check.
 
 | Upstream checks                                               | Count | Local coverage and when to revisit                                                                                                                                                                       |
 | ------------------------------------------------------------- | ----: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

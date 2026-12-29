@@ -1,4 +1,4 @@
-revision: 7242fdebdfb0a8002ece95c4e70060924eeecf64
+revision: 2290628d10af999677fccf7e03c9f0e31d027b6e
 advisory:
   [
     postgres-grouping-not-aggregation,
@@ -722,7 +722,7 @@ reviews:
       no-single-enqueue-in-loop:
         [KywYVoi_0y1zyxHvviNa85OEM8-U06gktIB3FUKFeSs, 2V8fSI_radIaL-3jDAyC_led9mOHVbuRYw_Zs4Nfd-w]
       production-exports-only-used-by-tests:
-        [p40MtkZxUGW2J1E5F5zTJFrfTOeq7fXxmKENeUSDJdk, gXY-pkVdveDrUKn3cepyQEtxGtA-3jkRh_oIOyT8NuE]
+        [p40MtkZxUGW2J1E5F5zTJFrfTOeq7fXxmKENeUSDJdk, Hx0KjDxyiLU9eGkckiOuqOrFjHBLHYjFCO6hB8S4Fi4]
       require-files-in-subdirs:
         [cdWktKWgPgMbrjajnQgnBXoq5Xm95_1eb5QK3sjihVg, 1o7AFoPxo3Z73ia6v3g1LS7XflBSa-C63jehMVgKT7g]
       required-entrypoint-reachability:
