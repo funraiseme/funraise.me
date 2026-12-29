@@ -10,6 +10,7 @@ export function AdminMore({
 }) {
   return cursor ? (
     <Link
+      prefetch={false}
       data-pw='admin-more'
       href={`/admin?tab=${tab}&cursor=${encodeURIComponent(cursor)}${es ? '&lang=es' : ''}`}
     >

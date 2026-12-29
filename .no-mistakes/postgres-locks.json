@@ -8,3 +8,5 @@
 {"key":"fd6531aec904991b51266b156752dfd4#1","file":"backend/services/payments/refunds.mts","category":"for-no-key-update"}
 {"key":"62086c281369c4f7075c4e4a6e72bd94#1","file":"backend/services/petitions/lock.mts","category":"for-share"}
 {"key":"0aed5eafa4732224286d2ace5022a9a8#1","file":"backend/services/petitions/lock.mts","category":"nowait"}
+{"key":"fb0a63ed3041e17a8a5a40333f1b1464#1","file":"backend/services/accounts/closure.mts","category":"for-share"}
+{"key":"9ca122e9f94b47bee21ad744ffccae0c#1","file":"backend/services/accounts/closure.mts","category":"for-no-key-update"}

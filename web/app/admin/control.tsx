@@ -9,7 +9,7 @@ type Props = {
   endpoint: string
   label: string
   es: boolean
-  input?: 'evidence' | 'collection' | 'role'
+  input?: 'evidence' | 'collection' | 'role' | 'eligibility'
   data?: Record<string, string | boolean>
 }
 
@@ -43,6 +43,20 @@ export function Control({ endpoint, label, es, input, data }: Props) {
             required
             maxLength={4000}
           />
+        </label>
+      )}
+      {input === 'eligibility' && (
+        <label>
+          <input
+            type='checkbox'
+            required
+            name='confirmed'
+            value='yes'
+            data-pw='eligibility-confirm'
+          />
+          {es
+            ? 'Comprobé el nombre, el EIN y la elegibilidad actual'
+            : 'I verified the legal name, EIN and current eligibility'}
         </label>
       )}
       {input === 'collection' && (

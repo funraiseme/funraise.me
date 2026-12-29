@@ -30,7 +30,17 @@ The report flags missing rows on either side and mismatched amounts, movement ty
 and beneficiaries. Comparison runs on demand without writing to the ledger.
 On the first page of a comparison with differences the API logs a fixed signal
 without statement details. In a deployed environment the CloudWatch alarm notifies
-the configured SNS topic when it enters alarm. There is no scheduled provider fetch.
+the configured SNS topic when it enters alarm.
+
+## Scheduled sandbox check
+
+Every 15 minutes the worker compares settled Braintree sandbox sales and linked
+credits against the ledger. It checks a rolling 24-hour window ending 15 minutes
+ago to allow time for posting. A mismatch triggers a discrepancy alert. Duplicate
+references, unsupported entries, more than 1,000 results or a 30-second timeout
+trigger an unavailable report alert. Neither alert changes balances or retries
+a charge. Review the complete statement above for missing processor rows, older
+activity, fees, disputes and grant payouts.
 Investigate each discrepancy with the provider before recording a verified adjustment.
 Use the [refund review process](PAYMENTS.md#release-a-refund-hold) for a quarantined sale.
 

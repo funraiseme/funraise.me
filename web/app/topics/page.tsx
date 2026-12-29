@@ -25,6 +25,7 @@ export default async function Page({ searchParams }: SearchPage) {
       {user ? <Suggest locale={locale} /> : <SignIn locale={locale} />}
       <nav className='tabs'>
         <Link
+          prefetch={false}
           href={href('/topics', locale)}
           data-pw='all-topics'
           aria-current={!type ? 'page' : undefined}
@@ -33,6 +34,7 @@ export default async function Page({ searchParams }: SearchPage) {
         </Link>
         {(['person', 'brand', 'charity'] as const).map(kind => (
           <Link
+            prefetch={false}
             key={kind}
             data-pw='topic-filter'
             href={href('/topics', locale, { type: kind })}
@@ -45,6 +47,7 @@ export default async function Page({ searchParams }: SearchPage) {
       {page.topics.length === 0 && <p>{text.empty}</p>}
       {page.topics.map(topic => (
         <Link
+          prefetch={false}
           className='panel row between'
           key={topic.id}
           data-pw='topic-link'

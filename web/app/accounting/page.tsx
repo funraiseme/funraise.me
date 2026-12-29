@@ -21,6 +21,7 @@ async function Detail({ id, locale }: { id: string; locale: Locale }) {
       className='stack'
     >
       <Link
+        prefetch={false}
         href={href('/accounting', locale)}
         data-pw='all-accounts'
       >
@@ -38,6 +39,7 @@ async function Detail({ id, locale }: { id: string; locale: Locale }) {
         </a>
       </div>
       <Link
+        prefetch={false}
         href={href(`/posts/${id}`, locale)}
         data-pw='accounted-post'
       >
@@ -134,8 +136,8 @@ export default async function Page({ searchParams }: SearchPage) {
       {page.petitions.length === 0 && <p>{words[locale].empty}</p>}
       {page.petitions.map(post => (
         <Link
-          className='panel row between'
           prefetch={false}
+          className='panel row between'
           data-pw='accounts-detail'
           key={post.id}
           href={href('/accounting', locale, { id: post.id })}

@@ -1,3 +1,4 @@
+import { logout, registerPrivacy } from './privacy.mts'
 import { limitEmail } from '../../guard.mts'
 import type { Application } from '@jongleberry/api-server'
 import { normalizeLocale } from '@vouchington/localization'
@@ -12,6 +13,7 @@ import {
 import { sendMessage, signInMessage } from '../../../services/accounts/email.mts'
 
 export function registerAccounts(app: Application, preview: boolean) {
+  registerPrivacy(app, preview)
   app.route('/api/v1/me').get(async ctx => ctx.json({ user: await optionalUser(ctx), preview }))
   app.route('/api/v1/me/pledges').get(async ctx => {
     const user = await requireUser(ctx)
@@ -72,17 +74,5 @@ export function registerAccounts(app: Application, preview: boolean) {
     })
     return ctx.json({ user: verified.account })
   })
-  app.route('/api/v1/auth/logout').post(async ctx => {
-    await revokeSession(ctx.cookies.get('funraise-session'))
-    for (const cookie of ['funraise-session', 'preview-session']) {
-      ctx.cookies.set(cookie, '', {
-        expires: new Date(0),
-        httpOnly: true,
-        secure: !preview,
-        sameSite: 'lax',
-        path: '/',
-      })
-    }
-    ctx.json({ ok: true })
-  })
+  app.route('/api/v1/auth/logout').post(ctx => logout(ctx, preview))
 }

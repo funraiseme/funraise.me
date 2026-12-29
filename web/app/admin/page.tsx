@@ -156,6 +156,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Pa
       <nav className='row'>
         {Object.entries(tabs).map(([key, label]) => (
           <Link
+            prefetch={false}
             key={key}
             className='quiet'
             aria-current={key === tab ? 'page' : undefined}

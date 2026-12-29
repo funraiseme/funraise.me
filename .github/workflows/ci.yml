@@ -101,9 +101,7 @@ jobs:
         timeout-minutes: 5
         env:
           BROWSER: ${{ matrix.browser }}
-        run: |
-          bash node_modules/vouchington-tooling/scripts/gha/wait-for-apt-locks.sh
-          bunx --no-install playwright install --with-deps "$BROWSER"
+        run: bash ci/browser.sh
       - run: bun run e2e:browser --project="$BROWSER"
         env:
           BROWSER: ${{ matrix.browser }}
@@ -165,7 +163,7 @@ jobs:
       - name: Test staging and restore safeguards
         timeout-minutes: 1
         run: |
-          mise exec shellcheck@0.11.0 -- shellcheck ci/staging*.sh ci/restore*.sh
+          mise exec shellcheck@0.11.0 -- shellcheck ci/browser.sh ci/staging*.sh ci/restore*.sh
           bash ci/staging.test.sh
           bash ci/restore.test.sh
       - name: Check workflow security

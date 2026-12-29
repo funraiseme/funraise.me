@@ -88,3 +88,18 @@ export function auditLog(cursor?: string) {
     searchParams: { cursor },
   })
 }
+
+type Eligibility = {
+  id: string
+  name: string
+  verifiedAt: string
+  revision: string
+  due: boolean
+  legalName: string | null
+  ein: string | null
+}
+export function verifiedCharities(cursor?: string, due = false) {
+  return serverApi.get<Page & { items: Eligibility[] }>('/api/v1/admin/eligibility', {
+    searchParams: { cursor, due: String(due) },
+  })
+}

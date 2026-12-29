@@ -1,3 +1,5 @@
+import { Decoder, TimeUnit } from '@valkey/valkey-glide'
+import { cacheValkeyClient } from 'valkyries'
 import sql from 'sql-template-strings'
 import { write } from '../../data-stores/psql/index.mts'
 import { prepareCover } from './process.mts'
@@ -50,13 +52,21 @@ export async function saveCover(
   return 'saved'
 }
 
-export async function readCover(storage: ImageStorage, postId: string) {
+type ImageCache = Pick<typeof cacheValkeyClient, 'get' | 'set'>
+const maxCacheBytes = 128 * 1024
+
+export async function readCover(
+  storage: ImageStorage,
+  postId: string,
+  cache: ImageCache = cacheValkeyClient,
+) {
   // Read moderation status and the active object together on the primary.
   const { rows } = await write<{
     storage_key: string
     preview_bytes: Buffer | null
+    size_bytes: number
   }>(sql`/* readPostCover */
-    SELECT i.storage_key, i.preview_bytes FROM post_images i
+    SELECT i.storage_key, i.preview_bytes, i.size_bytes FROM post_images i
     JOIN posts p ON p.id = i.post_id JOIN post_details d ON d.post_id = i.post_id
     JOIN topics t ON t.id = d.topic_id JOIN topic_review_settings s ON s.type = t.type
     WHERE i.post_id = ${postId}
@@ -64,6 +74,26 @@ export async function readCover(storage: ImageStorage, postId: string) {
       AND (p.type <> 'review' OR (s.is_enabled AND (t.type <> 'person'
         OR EXISTS (SELECT 1 FROM public_figures WHERE topic_id = t.id))))
   `)
-  if (!rows[0]) return null
-  return storage ? storage.get(rows[0].storage_key) : rows[0].preview_bytes
+  const current = rows[0]
+  if (!current) return null
+  if (!storage) return current.preview_bytes
+  if (current.size_bytes > maxCacheBytes) return storage.get(current.storage_key)
+
+  // Every replacement receives a new immutable object ID. Never cache a post's
+  // visibility or its current object ID, including when Valkey is unavailable.
+  const key = `funraise:cover:v1:${current.storage_key}`
+  try {
+    const bytes = await cache.get(key, { decoder: Decoder.Bytes })
+    if (Buffer.isBuffer(bytes) && bytes.length === current.size_bytes) return bytes
+  } catch {
+    return storage.get(current.storage_key)
+  }
+  const image = await storage.get(current.storage_key)
+  if (image.length !== current.size_bytes) throw new Error('Stored cover size mismatch')
+  try {
+    await cache.set(key, image, { expiry: { type: TimeUnit.Seconds, count: 300 } })
+  } catch {
+    // A failed cache fill must not prevent serving the verified S3 response.
+  }
+  return image
 }

@@ -37,7 +37,8 @@
         "cancel_dispute_release",
         "accepted",
         "retry",
-        "import_adjustment"
+        "import_adjustment",
+        "reverify_charity"
       ]
     },
     "charge_states": {
@@ -139,6 +140,98 @@
   },
   "schema": "public",
   "tables": {
+    "account_closures": {
+      "checkConstraints": {},
+      "columns": {
+        "closed_at": {
+          "collation": null,
+          "comment": "Time when local account access and identifying details were removed.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "now()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "user_id": {
+          "collation": null,
+          "comment": "Pseudonymous user key retained with posts, payment and moderation records.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        }
+      },
+      "comment": "Account deletion marker. Retain while historical records reference the user so old sessions cannot resume.",
+      "foreignKeys": {
+        "fk_account_closures__user_id": {
+          "columns": [
+            "user_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "users",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "pk_account_closures": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_account_closures ON public.account_closures USING btree (user_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "user_id",
+              "descending": false,
+              "expression": "user_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "user_id"
+        ],
+        "definition": "PRIMARY KEY (user_id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
     "admin_decision_events": {
       "checkConstraints": {
         "ck_admin_decision_events__subject": {
@@ -1748,6 +1841,189 @@
           "id"
         ],
         "definition": "PRIMARY KEY (id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "deadline_deliveries": {
+      "checkConstraints": {},
+      "columns": {
+        "claimed_at": {
+          "collation": null,
+          "comment": "Durable claim before sending. An ambiguous outcome is never retried automatically.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "statement_timestamp()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 4
+        },
+        "is_expired": {
+          "collation": null,
+          "comment": "False for a reminder before the deadline. True for an unapproved expiration.",
+          "dataType": "boolean",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        },
+        "post_id": {
+          "collation": null,
+          "comment": "Petition with a creator-selected deadline.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "sent_at": {
+          "collation": null,
+          "comment": "SES acknowledged delivery submission at this time. Null if acceptance is unknown.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 5
+        },
+        "user_email_id": {
+          "collation": null,
+          "comment": "Verified recipient. No email address is copied into this table.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        }
+      },
+      "comment": "At most one attempt per supporter, petition and phase regardless of beneficiary count. Removing the address clears the records.",
+      "foreignKeys": {
+        "fk_deadline_deliveries__post_id": {
+          "columns": [
+            "post_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "posts",
+          "validated": true
+        },
+        "fk_deadline_deliveries__user_email_id": {
+          "columns": [
+            "user_email_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (user_email_id) REFERENCES user_emails(user_id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "user_id"
+          ],
+          "referencedTable": "user_emails",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "idx_deadline_deliveries__post_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_deadline_deliveries__post_id ON public.deadline_deliveries USING btree (post_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "post_id",
+              "descending": false,
+              "expression": "post_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "pk_deadline_deliveries": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_deadline_deliveries ON public.deadline_deliveries USING btree (user_email_id, post_id, is_expired)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "user_email_id",
+              "descending": false,
+              "expression": "user_email_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "post_id",
+              "descending": false,
+              "expression": "post_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "is_expired",
+              "descending": false,
+              "expression": "is_expired",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.bool_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "user_email_id",
+          "post_id",
+          "is_expired"
+        ],
+        "definition": "PRIMARY KEY (user_email_id, post_id, is_expired)"
       },
       "relationKind": "table",
       "rowSecurity": {
@@ -3524,6 +3800,109 @@
           "id"
         ],
         "definition": "PRIMARY KEY (id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "notification_preferences": {
+      "checkConstraints": {},
+      "columns": {
+        "expirations_enabled_at": {
+          "collation": null,
+          "comment": "Opt-in must precede the cutoff to receive an expiration email. Null when disabled.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 3
+        },
+        "reminders_enabled_at": {
+          "collation": null,
+          "comment": "Most recent opt-in for reminders before a deadline. Null when disabled.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 2
+        },
+        "user_email_id": {
+          "collation": null,
+          "comment": "Verified address owner. Removing the address clears consent.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        }
+      },
+      "comment": "Optional deadline emails. No row means no consent. Does not control transactional messages.",
+      "foreignKeys": {
+        "fk_notification_preferences__user_email_id": {
+          "columns": [
+            "user_email_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (user_email_id) REFERENCES user_emails(user_id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "user_id"
+          ],
+          "referencedTable": "user_emails",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "pk_notification_preferences": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_notification_preferences ON public.notification_preferences USING btree (user_email_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "user_email_id",
+              "descending": false,
+              "expression": "user_email_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "user_email_id"
+        ],
+        "definition": "PRIMARY KEY (user_email_id)"
       },
       "relationKind": "table",
       "rowSecurity": {
@@ -5553,6 +5932,39 @@
       "hasDescendants": false,
       "implicitVarcharToIntegerCast": false,
       "indexes": {
+        "idx_petition_deadlines__expires_at": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_petition_deadlines__expires_at ON public.petition_deadlines USING btree (expires_at, petition_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "expires_at",
+              "descending": false,
+              "expression": "expires_at",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.timestamptz_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "petition_id",
+              "descending": false,
+              "expression": "petition_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
         "pk_petition_deadlines": {
           "accessMethod": "btree",
           "constraintBacked": true,
@@ -5849,6 +6261,30 @@
       "hasDescendants": false,
       "implicitVarcharToIntegerCast": false,
       "indexes": {
+        "idx_post_details__search_body": {
+          "accessMethod": "gin",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_post_details__search_body ON public.post_details USING gin (to_tsvector('simple'::regconfig, body))",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": null,
+              "descending": false,
+              "expression": "to_tsvector('simple'::regconfig, body)",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.tsvector_ops",
+              "orderingSupported": false
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
         "idx_post_details__topic_id_post_id": {
           "accessMethod": "btree",
           "constraintBacked": false,
@@ -6494,6 +6930,30 @@
               "nullsFirst": false,
               "opclass": "pg_catalog.uuid_ops",
               "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_posts__search_title": {
+          "accessMethod": "gin",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_posts__search_title ON public.posts USING gin (to_tsvector('simple'::regconfig, title))",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": null,
+              "descending": false,
+              "expression": "to_tsvector('simple'::regconfig, title)",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.tsvector_ops",
+              "orderingSupported": false
             }
           ],
           "live": true,
@@ -7688,6 +8148,30 @@
       "hasDescendants": false,
       "implicitVarcharToIntegerCast": false,
       "indexes": {
+        "idx_topics__search_name": {
+          "accessMethod": "gin",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_topics__search_name ON public.topics USING gin (to_tsvector('simple'::regconfig, name))",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": null,
+              "descending": false,
+              "expression": "to_tsvector('simple'::regconfig, name)",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.tsvector_ops",
+              "orderingSupported": false
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
         "idx_topics__type_id": {
           "accessMethod": "btree",
           "constraintBacked": false,

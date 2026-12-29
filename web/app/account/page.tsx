@@ -1,3 +1,4 @@
+import { Privacy } from './privacy'
 import { MyPledges } from '../../components/my-pledges'
 import { accountState } from '../../lib/api/server/account'
 import { AccountForm } from './form'
@@ -29,6 +30,13 @@ export default async function Account({
           es={es}
           cursor={params.cursor}
           cardId={state.user.cardId}
+        />
+      )}
+      {state.user && (
+        <Privacy
+          key={state.user.id}
+          es={es}
+          member={state.user.role === 'member'}
         />
       )}
     </section>

@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { serverApi } from './instance'
 
 type Inbox = {
+  preferences: { reminders: boolean; expirations: boolean }
   items: {
     id: string
     actorName: string

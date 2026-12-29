@@ -1,10 +1,14 @@
 import { Suspense, type ReactNode } from 'react'
 import { accountState } from '../lib/api/server/account'
-import { Navigation } from './navigation'
+import { Footer, Navigation } from './navigation'
 import './style.css'
 
 export const dynamic = 'force-dynamic'
-export const metadata = { title: 'funraise.me' }
+export const metadata = {
+  title: 'funraise.me',
+  metadataBase: new URL(process.env.WEB_ORIGIN ?? 'http://127.0.0.1:3100'),
+  robots: { index: false, follow: false },
+}
 
 export default async function Layout({ children }: { children: ReactNode }) {
   const { user, preview } = await accountState()
@@ -20,6 +24,9 @@ export default async function Layout({ children }: { children: ReactNode }) {
           />
         </Suspense>
         <main>{children}</main>
+        <Suspense>
+          <Footer />
+        </Suspense>
       </body>
     </html>
   )

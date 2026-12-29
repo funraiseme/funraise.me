@@ -1,3 +1,5 @@
+import { registerDiscovery } from './discovery.mts'
+import { preferences, setPreferences } from '../../../services/notifications/preferences.mts'
 import { inbox, markRead } from '../../../services/notifications/index.mts'
 import type { Application } from '@jongleberry/api-server'
 import { optionalUser, optionalViewerId, requireUser } from '../../auth.mts'
@@ -10,12 +12,31 @@ import { registerTopicRoutes } from './topics.mts'
 import { registerReportRoutes } from './reports.mts'
 
 export function registerSocialRoutes(app: Application) {
+  registerDiscovery(app)
   registerTopicRoutes(app)
   registerReportRoutes(app)
   app.route('/api/v1/notifications').get(async ctx => {
     ctx.set('Cache-Control', 'private, no-store')
     const user = await requireUser(ctx)
-    return ctx.json(await inbox(user.id, cursor(ctx)))
+    const [messages, settings] = await Promise.all([
+      inbox(user.id, cursor(ctx)),
+      preferences(user.id),
+    ])
+    return ctx.json({ ...messages, preferences: settings })
+  })
+  app.route('/api/v1/notifications/preferences').post(async ctx => {
+    ctx.set('Cache-Control', 'private, no-store')
+    const user = await requireUser(ctx)
+    const body = await json(ctx)
+    const { reminders, expirations } = body
+    if (
+      Object.keys(body).length !== 2 ||
+      typeof reminders !== 'boolean' ||
+      typeof expirations !== 'boolean'
+    )
+      return ctx.throw(422, 'Invalid preferences')
+    await setPreferences(user.id, { reminders, expirations })
+    return ctx.json({ reminders, expirations })
   })
   app.route('/api/v1/notifications/:id/read').post(async ctx => {
     const user = await requireUser(ctx)

@@ -94,7 +94,7 @@ changed paths for the local command inventory.
   check evaluates the installed production graph for the current OS and architecture.
 - Database changes require reviewing the schema catalog and SQL inventories. The
   feed materializes one bounded page before aggregating beneficiaries with a lateral
-  join. The lock inventory covers nine lock and wait-policy entries. Review alerts about unresolved
+  join. The lock inventory covers eleven lock and wait-policy entries. Review alerts about unresolved
   transaction helpers and procedural migration bodies manually.
 - Playwright uses monitored fixtures with separate Chromium, Firefox and WebKit CI jobs. Browser errors, missed routes,
   uncovered selectors and duplicate identifiers fail the run. Retries are disabled.
@@ -104,12 +104,12 @@ Vouchington-only services are outside this repository's current build.
 
 ## SQL advisory review
 
-The current scan leaves 53 advisories visible. The UUID predicate, OFFSET and
+The current scan leaves 59 advisories visible. The UUID predicate, OFFSET and
 SQL shape checks each flag the same eight procedural migration blocks for enum creation and
 a deferred foreign key. These blocks contain no transformed UUID predicates or
 OFFSET clauses or banned query shapes. Runtime pagination queries still fail
-closed on unresolved SQL. Twenty-nine more involve transaction helpers or locks across
-tables. New pledges take a shared parent lock so different donors can pledge concurrently. Approval, cancellation and other lifecycle writes take a conflicting no-key-update lock. Both modes fail fast on contention, and payment imports and refunds
+closed on unresolved SQL. Thirty-five more involve transaction helpers or locks across
+tables. Closing an account locks its user row against new cards and pledges. The shared lock on a financial write precedes a separate closure check so a concurrent deletion is visible after waiting. New pledges take a shared parent lock so different donors can pledge concurrently. Approval, cancellation and other lifecycle writes take a conflicting no-key-update lock. Both modes fail fast on contention, and payment imports and refunds
 lock the charge before writing entries. Grant requests, decisions and imports lock
 charges in ascending ID order before reading balances. A full update lock also
 serializes the refund review foreign key check. Refund and dispute reviews take
@@ -133,7 +133,7 @@ bounded retention for both completion and failure.
 ## Additional checks
 
 Run `bun run test:resilience` on an isolated migrated preview database with dedicated
-Valkey. The load test runs 32 simultaneous pledges from 16 donors through the real
+Valkey. A 512-pledge burst checks exact beneficiary totals and records execution time and shared buffer hits with EXPLAIN ANALYZE. The collection test runs 32 simultaneous pledges from 16 donors through the real
 GlideMQ worker. Compare the Bun test duration on like hardware. The provider lane
 rate limit is included. Only correctness is asserted, never machine-specific timing.
 Failure tests open an unavailable database, simulate rejected queue writes, and
@@ -142,7 +142,7 @@ disconnect the processor after a durable claim. No live service is stopped.
 For each browser use a separate freshly migrated preview database and fresh Valkey
 instance. Run `bunx --no-install playwright install chromium firefox webkit` once,
 then `bun run e2e:browser --project=chromium`, replacing the project name for each engine.
-The suite runs axe checks on English and Spanish feeds, account and public accounting.
+The suite runs axe checks on English and Spanish feeds, account and public accounting. Signed-in scans cover account controls, notification preferences, charity review, payments and the Spanish audit log.
 
 The [standards drift workflow](.github/workflows/standards.yml) checks upstream main
 on weekdays and on manual dispatch. It reads declarations from a second checkout

@@ -9,8 +9,8 @@ import { pledgeCard } from '../backend/services/petitions/pledge.mts'
 
 const { admin, petition, charity, other, dispatch, cleanPetition } = collectionFixture()
 
-test('concurrent pledges and parallel collection preserve both beneficiary totals', async () => {
-  const donors = Array.from({ length: 16 }, () => Bun.randomUUIDv7())
+async function burst(size: number, verify: (count: number) => Promise<void>) {
+  const donors = Array.from({ length: size }, () => Bun.randomUUIDv7())
   const seeded = await write(sql`/* seedConcurrentDonors */
     INSERT INTO users (id, role) SELECT unnest(${donors}::uuid[]), 'member'
   `)
@@ -30,15 +30,7 @@ test('concurrent pledges and parallel collection preserve both beneficiary total
       ),
     )
     expect(results.filter(row => row.status === 'rejected')).toHaveLength(0)
-    await approveCompletion(admin, petition, 'Verified')
-    await dispatch(results.length)
-    const totals = await paymentAccounting(petition)
-    expect(totals?.charities.map(row => row.settledCents)).toEqual(['1600', '3200'])
-    const ledger = await write(sql`/* verifyConcurrentCharges */
-      SELECT c.id FROM payment_charges c JOIN payment_entries e ON e.charge_id=c.id
-      WHERE c.petition_id=${petition} AND e.kind='settlement' LIMIT 33
-    `)
-    expect(ledger.rowCount).toBe(results.length)
+    await verify(results.length)
   } finally {
     await cleanPetition(petition)
     const removed = await write(sql`/* cleanConcurrentDonors */
@@ -47,4 +39,48 @@ test('concurrent pledges and parallel collection preserve both beneficiary total
     `)
     expect(removed.rowCount).toBe(donors.length)
   }
+}
+
+test('concurrent pledges and parallel collection preserve both beneficiary totals', async () => {
+  await burst(16, async count => {
+    await approveCompletion(admin, petition, 'Verified')
+    await dispatch(count)
+    const totals = await paymentAccounting(petition)
+    expect(totals?.charities.map(row => row.settledCents)).toEqual(['1600', '3200'])
+    const ledger = await write(sql`/* verifyConcurrentCharges */
+      SELECT c.id FROM payment_charges c JOIN payment_entries e ON e.charge_id=c.id
+      WHERE c.petition_id=${petition} AND e.kind='settlement' LIMIT 33
+    `)
+    expect(ledger.rowCount).toBe(count)
+  })
+})
+
+test('512 concurrent pledge writes yield exact totals with a measured beneficiary aggregation', async () => {
+  await burst(256, async count => {
+    expect(count).toBe(512)
+    const totals = await write<{ amount: string }>(sql`/* burstTotals */
+    SELECT SUM(usd_minor_units)::text AS amount FROM card_pledges
+    WHERE petition_id=${petition} GROUP BY charity_id ORDER BY charity_id LIMIT 3
+  `)
+    expect(totals.rows.map(row => row.amount)).toEqual(['25600', '51200'])
+    const profile = await write<{
+      'QUERY PLAN': Array<{
+        Plan: { 'Actual Rows': number; 'Shared Hit Blocks': number }
+        'Execution Time': number
+      }>
+    }>(sql`/* profileBurst */
+    EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON)
+    SELECT SUM(usd_minor_units)::text AS amount FROM card_pledges
+    WHERE petition_id=${petition} GROUP BY charity_id ORDER BY charity_id LIMIT 3
+  `)
+    const plan = profile.rows[0]['QUERY PLAN'][0]
+    expect(plan.Plan['Actual Rows']).toBe(2)
+    console.info(
+      JSON.stringify({
+        pledges: count,
+        aggregateMs: plan['Execution Time'],
+        sharedHits: plan.Plan['Shared Hit Blocks'],
+      }),
+    )
+  })
 })

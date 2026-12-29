@@ -54,6 +54,7 @@ export function PostCard({ post, viewer, locale, detail = false }: Props) {
         ) : (
           <h2>
             <Link
+              prefetch={false}
               data-pw='post-title'
               href={href(`/posts/${post.id}`, locale)}
             >
@@ -82,6 +83,7 @@ export function PostCard({ post, viewer, locale, detail = false }: Props) {
         )}
         {post.type === 'petition' && (
           <Link
+            prefetch={false}
             data-pw='post-ledger'
             className='more'
             href={href('/accounting', locale, { id: post.id })}
@@ -91,6 +93,7 @@ export function PostCard({ post, viewer, locale, detail = false }: Props) {
         )}
         {!detail && (
           <Link
+            prefetch={false}
             className='more'
             data-pw='read-post'
             href={href(`/posts/${post.id}`, locale)}

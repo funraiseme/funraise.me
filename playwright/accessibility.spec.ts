@@ -1,15 +1,6 @@
-import { AxeBuilder } from '@axe-core/playwright'
-import { expect, type Page } from '@playwright/test'
-import { navigateTo } from './helpers/hydration'
+import { scan } from './helpers/accessibility'
+import { expect } from '@playwright/test'
 import { test } from './helpers/test'
-
-async function scan(page: Page, path: string) {
-  await navigateTo(page, path)
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze()
-  return violations.map(({ id, nodes }) => ({ id, targets: nodes.map(node => node.target) }))
-}
 
 test('English and Spanish feeds pass automated accessibility checks', async ({ page }) => {
   expect(await scan(page, '/')).toStrictEqual([])

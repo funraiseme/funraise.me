@@ -36,8 +36,8 @@
     "licenses": "bun dev/check-licenses.mts"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1194.0",
-    "@aws-sdk/client-ses": "^3.1194.0",
+    "@aws-sdk/client-s3": "^3.1195.0",
+    "@aws-sdk/client-ses": "^3.1195.0",
     "@jongleberry/api-server": "^3.1.2",
     "@valkey/valkey-glide": "^2.7.0",
     "@vouchington/api-client": "^0.3.1",
@@ -64,7 +64,7 @@
     "@types/braintree": "^3.4.6",
     "@types/braintree-web": "^3.143.2",
     "@types/bun": "^1",
-    "@types/node": "^24.19.5",
+    "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
@@ -79,11 +79,11 @@
     "knip": "^6",
     "no-mistakes": "^0.119.1",
     "oxfmt": "^0.83.0",
-    "oxlint": "^1.98.0",
+    "oxlint": "^1.99.0",
     "oxlint-plugin-react-doctor": "^0.9.23",
     "oxlint-tsgolint": "^7.1.2000",
-    "typescript": "^6.0.3",
-    "vouchington-tooling": "^9.0.0",
+    "typescript": "^7.1.2",
+    "vouchington-tooling": "^10.0.0",
     "yaml": "^2.9.1"
   },
   "engines": {

@@ -23,6 +23,7 @@ export function Navigation({ staff, signedIn, preview }: Props) {
   return (
     <header lang={locale}>
       <Link
+        prefetch={false}
         className='brand'
         data-pw='home'
         href={href('/', locale)}
@@ -31,19 +32,28 @@ export function Navigation({ staff, signedIn, preview }: Props) {
       </Link>
       <nav className='site-nav'>
         <Link
-          href={href('/topics', locale)}
           prefetch={false}
+          href={href('/search', locale)}
+          data-pw='search'
+        >
+          {locale === 'es' ? 'Buscar' : 'Search'}
+        </Link>
+        <Link
+          prefetch={false}
+          href={href('/topics', locale)}
           data-pw='topics'
         >
           {text.topics}
         </Link>
         <Link
+          prefetch={false}
           href={href('/people', locale)}
           data-pw='people'
         >
           {text.people}
         </Link>
         <Link
+          prefetch={false}
           href={href('/accounting', locale)}
           data-pw='ledger'
         >
@@ -68,6 +78,7 @@ export function Navigation({ staff, signedIn, preview }: Props) {
           </Link>
         )}
         <Link
+          prefetch={false}
           href={languagePath}
           data-pw='language'
           lang={alternate}
@@ -96,5 +107,25 @@ export function Navigation({ staff, signedIn, preview }: Props) {
       </div>
       {preview && <span className='preview'>{copy[locale].preview}</span>}
     </header>
+  )
+}
+
+export function Footer() {
+  const path = usePathname()
+  const params = useSearchParams()
+  const locale = path === '/es' || params.get('lang') === 'es' ? 'es' : 'en'
+  return (
+    <footer
+      className='panel'
+      lang={locale}
+    >
+      <Link
+        prefetch={false}
+        data-pw='terms-link'
+        href={href('/terms', locale)}
+      >
+        {locale === 'es' ? 'Términos de servicio' : 'Terms of service'}
+      </Link>
+    </footer>
   )
 }

@@ -27,6 +27,7 @@ export default async function Page({ searchParams }: SearchPage) {
       <p className='muted'>
         {text.topicHelp}{' '}
         <Link
+          prefetch={false}
           data-pw='suggest-link'
           href={href('/topics', locale)}
         >

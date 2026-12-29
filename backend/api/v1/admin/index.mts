@@ -1,3 +1,4 @@
+import { registerEligibility } from './eligibility.mts'
 import { decisions } from '../../../services/admin/audit.mts'
 import { registerStatementRoute } from './statement.mts'
 import { registerNoticeRoute } from './notice.mts'
@@ -22,6 +23,7 @@ import {
 
 export function registerAdminRoutes(app: Application) {
   registerStatementRoute(app)
+  registerEligibility(app)
   app.route('/api/v1/admin/audit').get(async ctx => {
     ctx.set('Cache-Control', 'private, no-store')
     await requireStaff(ctx, true)

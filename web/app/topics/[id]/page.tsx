@@ -1,3 +1,5 @@
+import { StructuredPage } from '../../structured-page'
+import { entityMetadata } from '../../discovery-metadata'
 import Link from 'next/link'
 import { currentUser } from '../../../lib/api/server/account'
 import { readTopic } from '../../../lib/api/server/social'
@@ -6,6 +8,10 @@ import { Feed } from '../../feed'
 import { words, language, href, type EntityPage } from '../../words'
 
 export const dynamic = 'force-dynamic'
+
+export function generateMetadata(props: EntityPage) {
+  return entityMetadata('topic', props)
+}
 
 export default async function Page({ params, searchParams }: EntityPage) {
   const { id } = await params
@@ -17,6 +23,11 @@ export default async function Page({ params, searchParams }: EntityPage) {
       className='topic'
       lang={locale}
     >
+      <StructuredPage
+        id={id}
+        kind='topic'
+        locale={locale}
+      />
       <p className='eyebrow'>
         {text[topic.type]} {topic.publicFigure && text.publicFigure}
       </p>
@@ -34,6 +45,7 @@ export default async function Page({ params, searchParams }: EntityPage) {
       {user && (
         <div className='row'>
           <Link
+            prefetch={false}
             className='button'
             href={href('/create', locale, { topic: id })}
             data-pw='create-on-topic'
@@ -42,6 +54,7 @@ export default async function Page({ params, searchParams }: EntityPage) {
           </Link>
           {topic.reviewable && (
             <Link
+              prefetch={false}
               className='quiet'
               href={href('/create', locale, { topic: id, type: 'review' })}
               data-pw='review-on-topic'

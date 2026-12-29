@@ -104,8 +104,8 @@ run "recovery_monitoring" {
 
   assert {
     condition = (
-      keys(aws_cloudwatch_log_metric_filter.payment_recovery) == ["backlog", "failure", "heartbeat", "statement"] &&
-      keys(aws_cloudwatch_metric_alarm.payment_recovery) == ["backlog", "failure", "heartbeat", "statement"] &&
+      keys(aws_cloudwatch_log_metric_filter.payment_recovery) == ["backlog", "failure", "heartbeat", "processor", "statement"] &&
+      keys(aws_cloudwatch_metric_alarm.payment_recovery) == ["backlog", "failure", "heartbeat", "processor", "statement"] &&
       alltrue([for key, filter in aws_cloudwatch_log_metric_filter.payment_recovery :
         filter.log_group_name == (key == "statement" ? "/funraise/staging/api" : "/funraise/staging/worker") &&
         filter.metric_transformation[0].namespace == "Funraise/staging" &&
@@ -126,8 +126,8 @@ run "recovery_monitoring" {
   assert {
     condition = alltrue([for key, alarm in aws_cloudwatch_metric_alarm.payment_recovery :
       alarm.alarm_actions == toset([var.alarm_topic_arn]) &&
-      alarm.threshold == 1 && alarm.evaluation_periods == (key == "statement" ? 1 : 5) &&
-      alarm.datapoints_to_alarm == (key == "statement" ? 1 : key == "heartbeat" ? 5 : 3) &&
+      alarm.threshold == 1 && alarm.evaluation_periods == (contains(["processor", "statement"], key) ? 1 : 5) &&
+      alarm.datapoints_to_alarm == (contains(["processor", "statement"], key) ? 1 : key == "heartbeat" ? 5 : 3) &&
       alarm.comparison_operator == (key == "heartbeat" ? "LessThanThreshold" : "GreaterThanOrEqualToThreshold") &&
       [for query in alarm.metric_query : query.expression if query.return_data] == [
         key == "heartbeat" ? "IF(running > 0, FILL(events, 0), 1)" : "FILL(events, 0)"
@@ -153,6 +153,9 @@ run "recovery_monitoring" {
   assert {
     condition = alltrue(flatten([
       for line, signals in {
+        "Processor report discrepancy"          = ["processor"]
+        "Processor report unavailable"          = ["processor"]
+        "Processor report unavailable detail"   = []
         "Payment statement discrepancies"       = ["statement"]
         "Payment statement discrepancies extra" = []
         "Payment review backlog"                = ["backlog"]

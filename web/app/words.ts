@@ -1,5 +1,6 @@
 export type Locale = 'en' | 'es'
 export type Query = {
+  q?: string
   month?: string
   history?: string
   id?: string

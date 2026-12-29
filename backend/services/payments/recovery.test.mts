@@ -1,3 +1,4 @@
+import { checkProcessorReport } from './processor-report.mts'
 import { Readable } from 'node:stream'
 import { afterEach, expect, spyOn, test } from 'bun:test'
 import sql from 'sql-template-strings'
@@ -7,7 +8,7 @@ import { approveCompletion } from '../petitions/completion.mts'
 import { pledgeCard } from '../petitions/pledge.mts'
 import { paymentAccounting } from './accounting.mts'
 import { attachCard } from './cards.mts'
-import { collectPledge } from './charges.mts'
+import { collectPledge, recordSettlement } from './charges.mts'
 import { collectionFixture } from './collection-fixture.mts'
 import { sandbox } from './gateway.mts'
 import { reconcileSubmitted } from './reconcile.mts'
@@ -162,4 +163,42 @@ test('a Braintree page error cannot complete a partial order lookup or emit a he
   expect(errors).toHaveBeenCalledWith('Payment recovery sweep failed')
   expect(JSON.stringify(errors.mock.calls)).not.toContain('private page error')
   expect((await paymentAccounting(petition))?.charities[0].uncertainCents).toBe('107')
+})
+
+test('scheduled processor checks flag unposted sales, refunds, mismatched amounts and incomplete reports without changing balances', async () => {
+  expect(await checkProcessorReport()).toBeNull()
+  const sale = await uncertain()
+  const api = Object.getPrototypeOf(sandbox().transaction)
+  const windows: number[] = []
+  const between = (start: Date, end: Date) => {
+    windows.push(end.getTime() - start.getTime())
+  }
+  let entries: unknown[] = [sale]
+  using search = spyOn(api, 'search').mockImplementation(
+    (query: (builder: { settledAt: () => { between: typeof between } }) => void) => {
+      query({ settledAt: () => ({ between }) })
+      return Readable.from(entries)
+    },
+  )
+  using log = spyOn(console, 'error').mockImplementation(() => {})
+  await checkProcessorReport()
+  expect(log).toHaveBeenCalledWith('Processor report discrepancy')
+  await recordSettlement(sale.orderId, sale.id, '107')
+  log.mockClear()
+  await checkProcessorReport()
+  expect(log).not.toHaveBeenCalled()
+  entries = [{ ...sale, amount: '1.08' }]
+  await checkProcessorReport()
+  expect(log).toHaveBeenCalledTimes(1)
+  entries = [{ ...sale, id: 'credit', type: 'credit', refundedTransactionId: sale.id }]
+  await checkProcessorReport()
+  expect(log).toHaveBeenCalledTimes(2)
+  entries = [sale, sale]
+  await checkProcessorReport()
+  expect(log).toHaveBeenCalledWith('Processor report unavailable')
+  entries = []
+  await checkProcessorReport()
+  expect(search).toHaveBeenCalledTimes(6)
+  expect(windows).toEqual(Array.from({ length: 6 }, () => 86_400_000))
+  expect((await paymentAccounting(petition))?.charities[0].balanceCents).toBe('107')
 })

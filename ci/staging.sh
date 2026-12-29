@@ -10,7 +10,12 @@ validate() {
     rollback) [[ $ROLLBACK =~ ^[a-f0-9]{64}$ ]] || fail "invalid rollback manifest" ;;
     *) fail "unknown operation" ;;
   esac
-  jq -e '
+  validate_config
+}
+
+validate_config() {
+  jq -se '
+    select(length == 1) | .[0] |
     .environment == "staging" and (.account_id | test("^[0-9]{12}$")) and
     (.region | test("^[a-z]+-[a-z]+-[0-9]+$")) and
     (.bucket | test("^[a-z0-9][a-z0-9-]{2,62}$")) and
@@ -19,11 +24,52 @@ validate() {
       all(.[]; test("^https://[a-z0-9.-]+$"))) and
     (.repositories | keys == ["api","migrate","web","worker"] and
       ([ .[] ] | unique | length)==4 and all(.[]; test("^[a-z0-9][a-z0-9._/-]+$"))) and
-    ([.network,.email_from,.ses_identity,.alarm_topic_arn,.parameters] | all(.[]; . != null))
-  ' <<< "$CONFIG" >/dev/null || fail "invalid STAGING_CONFIG"
+    (.network.private_subnets | type=="array" and (unique|length)>=2 and all(.[]; test("^subnet-[0-9a-f]+$"))) and
+    (.network.security_groups | [.api,.worker,.migrate,.web] | all(.[]; test("^sg-[0-9a-f]+$"))) and
+    (.network.target_groups | [.api,.web] | all(.[]; test("^arn:aws:elasticloadbalancing:"))) and
+    (.parameters | .database_url!=.migration_database_url and
+      ([.database_url,.migration_database_url,.valkey_url,.braintree_sandbox_merchant_id,
+        .braintree_sandbox_public_key,.braintree_sandbox_private_key] |
+        all(.[]; test("^/[A-Za-z0-9._/-]+$")))) and
+    (.ses_identity | test("^[A-Za-z0-9@.+_-]+$")) and
+    (.email_from | test("^[^@[:space:]]+@[^@[:space:]]+$")) and
+    (.alarm_topic_arn | startswith("arn:aws:sns:"))
+  ' <<< "$CONFIG" >/dev/null 2>&1 || fail "invalid STAGING_CONFIG"
   bucket=$(jq -r .bucket <<< "$CONFIG")
   api=$(jq -r .api_origin <<< "$CONFIG")
   account=$(jq -r .account_id <<< "$CONFIG")
+}
+
+# Do not echo responses or diagnostics containing variable values. The secret
+# endpoint returns metadata only. Read the canonical repository regardless of cwd.
+staging_read() {
+  gh api --hostname github.com --method GET "repos/funraiseme/funraise.me/$1" 2>/dev/null |
+    jq -er "$2" 2>/dev/null
+}
+
+preflight() {
+  set +x
+  local environment=environments/staging role CONFIG account api bucket
+  staging_read actions/workflows/staging.yml '.state=="active"' >/dev/null ||
+    fail "staging workflow disabled or inaccessible"
+  staging_read "$environment" '
+    .name=="staging" and .deployment_branch_policy.custom_branch_policies==true and
+    any(.protection_rules[]; .type=="required_reviewers" and (.reviewers|length)>0)
+  ' >/dev/null || fail "missing or inaccessible staging environment, branch restrictions or required reviewers"
+  staging_read "$environment/deployment-branch-policies" '
+    .total_count==1 and
+    .branch_policies[0].name=="main" and .branch_policies[0].type=="branch"
+  ' >/dev/null || fail "require a single staging deployment branch policy for main"
+  CONFIG=$(staging_read "$environment/variables/STAGING_CONFIG" '.value | strings | select(length>0)') ||
+    fail "missing or inaccessible STAGING_CONFIG"
+  validate_config
+  role=$(staging_read "$environment/variables/STAGING_ROLE" '.value | strings | select(length>0)') ||
+    fail "missing or inaccessible STAGING_ROLE"
+  [[ $role =~ ^arn:aws:iam::${account}:role/[A-Za-z0-9+=,.@_/-]+$ && $role != */ ]] ||
+    fail "invalid STAGING_ROLE or account mismatch"
+  staging_read "$environment/secrets/STAGING_CF_TOKEN" '.name=="STAGING_CF_TOKEN"' >/dev/null ||
+    fail "missing or inaccessible STAGING_CF_TOKEN metadata"
+  echo "Staging GitHub preflight passed"
 }
 
 check() {
@@ -86,7 +132,7 @@ guard_plan() {
       elif $phase=="services" then
         (.type=="aws_ecs_service" or .type=="aws_cloudwatch_metric_alarm" or
           (.type=="aws_cloudwatch_log_metric_filter" and .name=="payment_recovery" and
-            (.index=="failure" or .index=="backlog" or .index=="heartbeat" or .index=="statement"))) and
+            (.index=="failure" or .index=="backlog" or .index=="heartbeat" or .index=="statement" or .index=="processor"))) and
         (.change.actions==["create"] or .change.actions==["update"])
       else false end)
   ' >/dev/null || fail "unexpected infrastructure change during $1"
@@ -198,6 +244,10 @@ edge() {
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+  if [[ ${1:-} == preflight ]]; then
+    preflight
+    exit 0
+  fi
   validate
   case "$1" in
     check) check ;;

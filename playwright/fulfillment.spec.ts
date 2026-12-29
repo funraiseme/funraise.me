@@ -67,3 +67,10 @@ test('a member can challenge completion and see why staff reopened the petition'
   await expect(page.getByTestId('fulfillment')).toContainText('Challenge · Accepted')
   await expect(page.getByTestId('more-submissions')).toHaveCount(0)
 })
+
+test('terms explain immediate collection and challenges in both languages', async ({ page }) => {
+  await navigateTo(page, '/terms')
+  await expect(page.getByText(/no guaranteed waiting period/)).toBeVisible()
+  await page.getByTestId('language').click()
+  await expect(page.getByText(/No hay un plazo de espera garantizado/)).toBeVisible()
+})

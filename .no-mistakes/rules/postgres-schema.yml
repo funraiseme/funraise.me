@@ -144,6 +144,10 @@
     foreignKeys:
       targetSuffixes:
         - tables:
+            - user_emails
+          suffixes:
+            - _email_id
+        - tables:
             - users
             - retained_user_identities
           suffixes:

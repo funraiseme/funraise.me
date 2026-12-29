@@ -20,8 +20,14 @@ CONFIG='{"environment":"staging","account_id":"123456789012","region":"us-west-2
 "bucket":"sandbox-state","cloudflare":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 "repositories":{"api":"api","web":"web","worker":"worker","migrate":"migrate"},
 "api_origin":"https://api.example.test","web_origin":"https://public.example.test",
-"web_upstream":"https://web.example.test","network":{},"parameters":{},
-"email_from":"test@example.test","ses_identity":"example.test","alarm_topic_arn":"alerts"}'
+"web_upstream":"https://web.example.test",
+"network":{"private_subnets":["subnet-a","subnet-b"],
+"security_groups":{"api":"sg-a","worker":"sg-b","migrate":"sg-c","web":"sg-d"},
+"target_groups":{"api":"arn:aws:elasticloadbalancing:us-west-2:123456789012:targetgroup/api/1",
+"web":"arn:aws:elasticloadbalancing:us-west-2:123456789012:targetgroup/web/2"}},
+"parameters":{"database_url":"/db","migration_database_url":"/migrate","valkey_url":"/queue",
+"braintree_sandbox_merchant_id":"/merchant","braintree_sandbox_private_key":"/key","braintree_sandbox_public_key":"/public"},
+"email_from":"test@example.test","ses_identity":"example.test","alarm_topic_arn":"arn:aws:sns:us-west-2:123456789012:alerts"}'
 OPERATION=deploy
 CONFIRMATION="deploy staging"
 ROLLBACK=''
@@ -35,14 +41,62 @@ CONFIG=$(jq '.environment="production"' <<< "$CONFIG") reject validate
 CONFIG=$(jq 'del(.repositories.migrate)' <<< "$CONFIG") reject validate
 CONFIG=$(jq '.repositories.api=.repositories.web' <<< "$CONFIG") reject validate
 CONFIG=$(jq '.web_upstream=.web_origin' <<< "$CONFIG") reject validate
+CONFIG=$(jq '.network.private_subnets=["subnet-a","subnet-a"]' <<< "$CONFIG") reject validate
+CONFIG=$(jq 'del(.network.security_groups.worker)' <<< "$CONFIG") reject validate
+CONFIG=$(jq '.parameters.database_url=.parameters.migration_database_url' <<< "$CONFIG") reject validate
+CONFIG=$(jq '.parameters.valkey_url="inline"' <<< "$CONFIG") reject validate
 GITHUB_REF=refs/heads/topic reject validate
 OPERATION=rollback CONFIRMATION="rollback staging" reject validate
 gh() {
-  if [[ $2 == */commits/main ]]; then echo revision
+  if [[ $2 == --hostname ]]; then staging_fixture "$@"
+  elif [[ $2 == */commits/main ]]; then echo revision
   else echo '{"workflow_runs":[{"head_sha":"revision","conclusion":"success"}]}'; fi
 }
 check
 GITHUB_SHA=stale reject check
+
+# Exercise the same entry point as an operator without contacting GitHub.
+(
+  fixture=$CONFIG
+  staging_fixture() {
+    [[ "$1 $2 $3 $4 $5" == "api --hostname github.com --method GET" &&
+      $6 == repos/funraiseme/funraise.me/* && $# == 6 ]] || return 1
+    echo 'private-diagnostic' >&2
+    if [[ $6 == */"${missing:-none}" ]]; then return 1; fi
+    case "$6" in
+      */actions/workflows/staging.yml) jq -n --arg state "${workflow:-active}" '{$state}' ;;
+      */environments/staging)
+        echo '{"name":"staging","deployment_branch_policy":{"custom_branch_policies":true},
+          "protection_rules":[{"type":"required_reviewers","reviewers":[{}]}]}' |
+          jq "if ${unprotected:-false} then .protection_rules=[] else . end" ;;
+      */environments/staging/deployment-branch-policies)
+        jq -n --arg type "${policy:-branch}" '{total_count:1,branch_policies:[{name:"main",$type}]}' ;;
+      */environments/staging/variables/STAGING_CONFIG) jq -n --arg value "$fixture" '{$value}' ;;
+      */environments/staging/variables/STAGING_ROLE)
+        jq -n --arg value "${identity:-arn:aws:iam::123456789012:role/staging-private}" '{$value}' ;;
+      */environments/staging/secrets/STAGING_CF_TOKEN) echo '{"name":"STAGING_CF_TOKEN"}' ;;
+      *) return 1 ;;
+    esac
+  }
+  preflight > result 2>&1
+  [[ $(cat result) == "Staging GitHub preflight passed" ]]
+  expect_refusal() {
+    if ( preflight ) > result 2>&1; then echo "Unexpected staging preflight success" >&2; exit 1; fi
+    grep -q "^Staging refused: $1" result
+    if grep -Eq 'private|example.test|123456789012|sandbox-state' result; then exit 1; fi
+  }
+  workflow=disabled_manually expect_refusal "staging workflow"
+  missing=staging expect_refusal "missing or inaccessible staging environment"
+  unprotected=true expect_refusal "missing or inaccessible staging environment"
+  policy=tag expect_refusal "require a single"
+  missing=STAGING_CONFIG expect_refusal "missing or inaccessible STAGING_CONFIG"
+  fixture='private-malformed' expect_refusal "invalid STAGING_CONFIG"
+  fixture="$CONFIG $CONFIG" expect_refusal "invalid STAGING_CONFIG"
+  fixture=$(jq '.region="private-region"' <<< "$CONFIG") expect_refusal "invalid STAGING_CONFIG"
+  missing=STAGING_ROLE expect_refusal "missing or inaccessible STAGING_ROLE"
+  identity=arn:aws:iam::123456789010:role/private expect_refusal "invalid STAGING_ROLE"
+  missing=STAGING_CF_TOKEN expect_refusal "missing or inaccessible STAGING_CF_TOKEN"
+)
 
 plan() {
   jq -n --arg type "$1" --arg index "$2" --argjson actions "$3" \
@@ -59,6 +113,7 @@ recovery_filter() {
 }
 recovery_filter '["create"]' | guard_plan services
 recovery_filter '["create"]' statement | guard_plan services
+recovery_filter '["create"]' processor | guard_plan services
 recovery_filter '["update"]' statement | guard_plan services
 recovery_filter '["delete"]' statement | reject guard_plan services
 recovery_filter '["create"]' unknown | reject guard_plan services

@@ -46,6 +46,7 @@ export async function Operations({
       <nav className='row'>
         {Object.keys(states).map(key => (
           <Link
+            prefetch={false}
             data-pw='payment-filter'
             className='quiet'
             key={key}
@@ -162,6 +163,7 @@ export async function Operations({
             />
           )}
           <Link
+            prefetch={false}
             data-pw='payment-public'
             href={`/accounting?id=${row.petitionId}${es ? '&lang=es' : ''}`}
           >
@@ -171,6 +173,7 @@ export async function Operations({
       ))}
       {nextCursor && (
         <Link
+          prefetch={false}
           data-pw='payment-next'
           href={`${path + selected}&cursor=${nextCursor}`}
         >

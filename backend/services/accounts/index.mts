@@ -76,7 +76,8 @@ export async function readAccount(id: string) {
     SELECT u.id, u.role, p.name, c.card_id AS "cardId"
     FROM users u JOIN user_profiles p ON p.user_id = u.id
     LEFT JOIN user_active_cards c ON c.user_id = u.id
-    WHERE u.id = ${id} AND NOT EXISTS (SELECT 1 FROM user_suspensions s WHERE s.user_id = u.id)
+    WHERE u.id = ${id} AND NOT EXISTS (SELECT 1 FROM account_closures WHERE user_id = u.id)
+      AND NOT EXISTS (SELECT 1 FROM user_suspensions s WHERE s.user_id = u.id)
   `)
   return result.rows[0] ?? null
 }

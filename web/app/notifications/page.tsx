@@ -1,3 +1,4 @@
+import { Preferences } from './preferences'
 import { calendar } from '../dates'
 import Link from 'next/link'
 import { currentUser } from '../../lib/api/server/account'
@@ -13,7 +14,7 @@ export default async function Page({ searchParams }: SearchPage) {
   const locale = language(query)
   if (!user) return <SignIn locale={locale} />
   const es = locale === 'es'
-  const { items, nextCursor } = await notifications(query.cursor)
+  const { items, nextCursor, preferences } = await notifications(query.cursor)
   const date = calendar[locale].minute
   return (
     <section
@@ -21,6 +22,12 @@ export default async function Page({ searchParams }: SearchPage) {
       lang={locale}
     >
       <h1 className='page-title'>{es ? 'Notificaciones' : 'Notifications'}</h1>
+      <Preferences
+        key={locale}
+        es={es}
+        reminders={preferences.reminders}
+        expirations={preferences.expirations}
+      />
       {!items.length && <p>{words[locale].empty}</p>}
       {items.map(item => (
         <article
@@ -33,6 +40,7 @@ export default async function Page({ searchParams }: SearchPage) {
               <>
                 {es ? 'respondió a' : 'replied to'}{' '}
                 <Link
+                  prefetch={false}
                   data-pw='notification-post'
                   href={href(`/posts/${item.postId}`, locale)}
                 >

@@ -18,6 +18,7 @@ const labels: Record<string, [string, string]> = {
   dismiss_challenge: ['Challenge dismissed', 'Impugnación descartada'],
   hide: ['Reported content hidden', 'Contenido denunciado ocultado'],
   dismiss: ['Report dismissed', 'Denuncia descartada'],
+  reverify_charity: ['Charity verification renewed', 'Verificación renovada'],
   verify_charity: ['Charity verified', 'Organización verificada'],
   reject_charity: ['Charity application rejected', 'Solicitud de organización rechazada'],
   revoke_charity: ['Charity verification revoked', 'Verificación de organización revocada'],

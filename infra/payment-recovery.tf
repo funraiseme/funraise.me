@@ -2,6 +2,11 @@ locals {
   # The worker emits one outcome every minute even without donations. An explicit
   # failure counts as liveness so an outage produces only the failure alert.
   recovery_signals = {
+    processor = {
+      metric      = "ProcessorReportAlerts"
+      pattern     = "%^Processor\\sreport\\sdiscrepancy\\s*$|^Processor\\sreport\\sunavailable\\s*$%"
+      description = "Check the latest sandbox processor report against the ledger and investigate incomplete retrieval before adjusting funds."
+    }
     statement = {
       metric      = "PaymentStatementDiscrepancies"
       pattern     = "%^Payment\\sstatement\\sdiscrepancies\\s*$%"
@@ -48,8 +53,8 @@ resource "aws_cloudwatch_metric_alarm" "payment_recovery" {
   alarm_actions       = [var.alarm_topic_arn]
   comparison_operator = each.key == "heartbeat" ? "LessThanThreshold" : "GreaterThanOrEqualToThreshold"
   threshold           = 1
-  evaluation_periods  = each.key == "statement" ? 1 : 5
-  datapoints_to_alarm = each.key == "statement" ? 1 : each.key == "heartbeat" ? 5 : 3
+  evaluation_periods  = contains(["processor", "statement"], each.key) ? 1 : 5
+  datapoints_to_alarm = contains(["processor", "statement"], each.key) ? 1 : each.key == "heartbeat" ? 5 : 3
   treat_missing_data  = "notBreaching"
 
   metric_query {

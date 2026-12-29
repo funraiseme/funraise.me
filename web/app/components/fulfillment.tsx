@@ -65,6 +65,7 @@ export async function Fulfillment({
       ))}
       {page.nextCursor && (
         <Link
+          prefetch={false}
           data-pw='more-submissions'
           href={`/posts/${id}?history=${page.nextCursor}${es ? '&lang=es' : ''}`}
         >
@@ -90,6 +91,7 @@ export async function ReviewFulfillment({ es, cursor }: { es: boolean; cursor?: 
         >
           <h2>
             <Link
+              prefetch={false}
               data-pw='review-petition'
               href={`/posts/${item.petitionId}${es ? '?lang=es' : ''}`}
             >

@@ -12,6 +12,7 @@ export async function users(viewerId: string | null, cursor?: string) {
     FROM user_profiles profile LEFT JOIN user_follows follow
       ON follow.follower_user_id = ${viewerId} AND follow.followed_user_id = profile.user_id
     WHERE (${cursor ?? null}::uuid IS NULL OR profile.user_id < ${cursor ?? null})
+      AND NOT EXISTS (SELECT 1 FROM account_closures WHERE user_id = profile.user_id)
       AND NOT EXISTS (SELECT 1 FROM user_suspensions WHERE user_id = profile.user_id)
     ORDER BY profile.user_id DESC LIMIT ${pageSize + 1}
   `)
@@ -25,6 +26,7 @@ export async function followUser(viewerId: string, targetId: string, following: 
     WITH target AS (
       SELECT user_id AS id FROM user_profiles
       WHERE user_id = ${targetId} AND user_id <> ${viewerId}
+        AND NOT EXISTS (SELECT 1 FROM account_closures WHERE user_id IN (${targetId}, ${viewerId}))
         AND NOT EXISTS (SELECT 1 FROM user_suspensions WHERE user_id = ${targetId})
     ), added AS (
       INSERT INTO user_follows (follower_user_id, followed_user_id)

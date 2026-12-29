@@ -1,10 +1,13 @@
+import { guardOwner } from '../accounts/closure.mts'
 import sql from 'sql-template-strings'
-import { write } from '../../data-stores/psql/index.mts'
+import { beginTransaction } from '../../data-stores/psql/index.mts'
 import { vaultCard } from './gateway.mts'
 
 export async function attachCard(ownerId: string, nonce: string) {
   const { provider, token } = await vaultCard(nonce)
-  const result = await write<{ card_id: string }>(sql`/* attachCard */
+  await using tx = await beginTransaction()
+  if (!(await guardOwner(tx, ownerId))) throw new Error('Account unavailable')
+  const result = await tx<{ card_id: string }>(sql`/* attachCard */
     WITH card AS (
       INSERT INTO saved_cards (owner_user_id) VALUES (${ownerId})
       RETURNING owner_user_id, id AS card_id
@@ -18,5 +21,6 @@ export async function attachCard(ownerId: string, nonce: string) {
     ON CONFLICT (user_id) DO UPDATE SET card_id = excluded.card_id
     RETURNING card_id
   `)
+  await tx.commit()
   return result.rows[0].card_id
 }

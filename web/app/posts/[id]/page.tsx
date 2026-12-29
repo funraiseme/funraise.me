@@ -1,3 +1,5 @@
+import { StructuredPage } from '../../structured-page'
+import { entityMetadata } from '../../discovery-metadata'
 import { Fulfillment } from '../../components/fulfillment'
 import { accountState } from '../../../lib/api/server/account'
 import { readPost } from '../../../lib/api/server/social'
@@ -7,6 +9,10 @@ import { Follow, ReplyForm, Report } from '../../social-actions'
 import { words, language, type EntityPage } from '../../words'
 
 export const dynamic = 'force-dynamic'
+
+export function generateMetadata(props: EntityPage) {
+  return entityMetadata('post', props)
+}
 
 export default async function Page({ params, searchParams }: EntityPage) {
   const [{ id }, query, viewer] = await Promise.all([params, searchParams, accountState()])
@@ -18,6 +24,11 @@ export default async function Page({ params, searchParams }: EntityPage) {
       className='stack narrow'
       lang={locale}
     >
+      <StructuredPage
+        id={id}
+        kind='post'
+        locale={locale}
+      />
       <PostCard
         post={post}
         viewer={viewer}

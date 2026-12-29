@@ -65,6 +65,9 @@ export async function replyToPost(authorId: string, postId: string, body: string
       SELECT p.author_user_id, a.author_user_id, a.id
       FROM added a JOIN posts p ON p.id = a.post_id
       WHERE p.author_user_id <> a.author_user_id
+        AND NOT EXISTS (
+          SELECT 1 FROM account_closures WHERE user_id IN (p.author_user_id, a.author_user_id)
+        )
     )
     SELECT id FROM added
   `)

@@ -22,7 +22,27 @@ topic's `should_allow_reviews` flag. Its taxonomy migration defaults that flag t
 Reusing that check alone would allow reviews of an unclassified person. Both the editor and
 the server need to apply the public figure rule.
 
+## Discovery and account privacy
+
+Search covers discussions, petitions, public topics and verified charities. The sitemap
+lists the latest 30 entries per category. Moderation and eligibility checks run before
+serving search results or cached covers. Small S3 covers up to 128 KiB can stay in
+Valkey for five minutes.
+
+Members can opt into deadline reminders and expiration emails separately. From Account,
+export personal data in pages, clear the inbox or confirm deletion by email. Resolve
+open financial obligations first. Deletion removes local payment credentials and
+identifying account details. Public contributions, audit records and financial history
+remain. Processor-side removal is separate. Contact an operator if a cleanup category
+reaches the 100,000-record transaction limit.
+
 ## From pledge to grant
+
+The [launch checklist](infra/LAUNCH.md) covers staging preflight and release evidence.
+The Terms page explains that approval can lead to immediate collection. There is no
+mandatory challenge period. Staff can see charities due for review after 90 days.
+An administrator can renew verification after checking eligibility. A reminder alone
+does not revoke verification.
 
 Funraise is the intended donation recipient. The supporter chooses the charity
 for a subsequent grant from Funraise. A donation settlement and a grant payment

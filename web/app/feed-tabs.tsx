@@ -31,6 +31,7 @@ export function Tabs({
     <>
       <nav className='tabs'>
         <Link
+          prefetch={false}
           href={href(path, locale, filters)}
           data-pw='petitions'
           aria-current={!activity && type === 'petition' ? 'page' : undefined}
@@ -38,6 +39,7 @@ export function Tabs({
           {text.petitions}
         </Link>
         <Link
+          prefetch={false}
           href={href(path, locale, { view: 'discussions', ...filters })}
           data-pw='discussions'
           aria-current={type === 'discussion' ? 'page' : undefined}
@@ -46,6 +48,7 @@ export function Tabs({
         </Link>
         {topic?.reviewable && (
           <Link
+            prefetch={false}
             href={href(path, locale, { view: 'reviews' })}
             data-pw='reviews'
             aria-current={type === 'review' ? 'page' : undefined}
@@ -55,6 +58,7 @@ export function Tabs({
         )}
         {!topic && signedIn && (
           <Link
+            prefetch={false}
             href={href('/', locale, { view: 'pledges' })}
             data-pw='pledges'
             aria-current={activity ? 'page' : undefined}
@@ -68,6 +72,7 @@ export function Tabs({
           {!activity && (
             <>
               <Link
+                prefetch={false}
                 className={following ? 'quiet compact' : 'button compact'}
                 data-pw='everyone'
                 href={href('/', locale, { view: query.view })}
@@ -75,6 +80,7 @@ export function Tabs({
                 {labels.all}
               </Link>
               <Link
+                prefetch={false}
                 className={following ? 'button compact' : 'quiet compact'}
                 data-pw='following'
                 href={href('/', locale, { view: query.view, following: 'true' })}
@@ -84,6 +90,7 @@ export function Tabs({
             </>
           )}
           <Link
+            prefetch={false}
             data-pw='discover'
             href={href('/people', locale)}
           >

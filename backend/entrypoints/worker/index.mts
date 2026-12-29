@@ -1,3 +1,5 @@
+import { checkProcessorReport } from '../../services/payments/processor-report.mts'
+import { sendDeadlineNotices } from '../../services/notifications/deadlines.mts'
 import { recoverPayments } from '../../services/payments/recovery.mts'
 import { reconcileRefunds } from '../../services/payments/refunds.mts'
 import { sendPaymentNotices } from '../../services/payments/notifications.mts'
@@ -27,9 +29,11 @@ function sweep() {
 
 let notifying: Promise<void> | undefined
 function notify() {
-  notifying ??= sendPaymentNotices()
+  notifying ??= Promise.all([
+    sendPaymentNotices().catch(() => console.error('Payment notification sweep failed')),
+    sendDeadlineNotices().catch(() => console.error('Deadline notification sweep failed')),
+  ])
     .then(() => undefined)
-    .catch(() => console.error('Payment notification sweep failed'))
     .finally(() => {
       notifying = undefined
     })
@@ -56,6 +60,7 @@ function pagedSweep(run: (cursor: string | null) => Promise<string | null>, fail
   }
 }
 
+const processor = pagedSweep(checkProcessorReport, 'Processor report unavailable')
 const refunds = pagedSweep(reconcileRefunds, 'Refund sweep failed')
 const recovery = pagedSweep(recoverPayments, 'Payment recovery sweep failed')
 const settlements = pagedSweep(reconcileSubmitted, 'Settlement sweep failed')
@@ -68,18 +73,28 @@ try {
   notify()
   refunds.start()
   recovery.start()
+  processor.start()
+  const reportTimer = setInterval(processor.start, 15 * 60_000)
   const recoveryTimer = setInterval(recovery.start, 60000)
   const refundTimer = setInterval(refunds.start, 60000)
   const notificationTimer = setInterval(notify, 5000)
   const settlementTimer = setInterval(settlements.start, 15000)
   const timer = setInterval(sweep, 2000)
   await stop.promise
+  clearInterval(reportTimer)
   clearInterval(notificationTimer)
   clearInterval(recoveryTimer)
   clearInterval(refundTimer)
   clearInterval(timer)
   clearInterval(settlementTimer)
-  await Promise.all([dispatch, settlements.drain(), notifying, refunds.drain(), recovery.drain()])
+  await Promise.all([
+    dispatch,
+    settlements.drain(),
+    notifying,
+    refunds.drain(),
+    recovery.drain(),
+    processor.drain(),
+  ])
 } finally {
   await Promise.all([worker.close(), queue.close()])
   await psql.close()

@@ -110,6 +110,7 @@ export async function MonthlyReport({ locale, month }: { locale: Locale; month: 
       className='stack narrow'
     >
       <Link
+        prefetch={false}
         data-pw='global-accounts'
         href={href('/accounting', locale)}
       >

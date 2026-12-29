@@ -9,6 +9,7 @@ import { submitPledge } from '../lib/api/client/pledges'
 import type { Post } from '../lib/api/server/social'
 import { href, words } from './words'
 import { copy } from './copy'
+import { PledgeTerms } from './components/pledge-terms'
 import { Deadline } from './components/deadline'
 import { formatUSD, parseCents } from './money'
 
@@ -158,6 +159,7 @@ export function PledgeForm({ id, locale, petition, preview, guest, needsCard }: 
             />
             <small>{preview ? text.previewOnly : labels.charge}</small>
             {!guest && <small>{labels.cancelPolicy}</small>}
+            <PledgeTerms locale={locale} />
           </>
         )}
       </fieldset>
@@ -166,6 +168,7 @@ export function PledgeForm({ id, locale, petition, preview, guest, needsCard }: 
         <>
           {guest && <p>{text.setup}</p>}
           <Link
+            prefetch={false}
             className='button'
             data-pw='card-setup'
             href={href('/account', locale)}

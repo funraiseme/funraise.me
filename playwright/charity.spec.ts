@@ -1,22 +1,12 @@
+import { checkAdminAccessibility } from './helpers/accessibility'
+import { signIn as authenticate } from './helpers/sign-in'
 import { navigateTo } from './helpers/hydration'
 import { test } from './helpers/test'
-import { expect, type Page } from '@playwright/test'
-
-async function authenticate(page: Page, email: string) {
-  const start = await page.request.post('/api/v1/auth/challenges', {
-    data: { email, name: 'Morgan', locale: 'en' },
-  })
-  expect(start.ok()).toBe(true)
-  const challenge = await start.json()
-  const result = await page.request.post('/api/v1/auth/sessions', {
-    data: { challengeId: challenge.challengeId, code: challenge.previewCode },
-  })
-  expect(result.ok()).toBe(true)
-}
+import { expect } from '@playwright/test'
 
 test('charity applicants can correct a rejection and admins can withdraw approval', async ({
-  page,
-  staffPage: admin,
+  page: admin,
+  staffPage: page,
 }) => {
   const applicant = `${crypto.randomUUID()}@example.test`
   const name = `Coast club ${crypto.randomUUID()}`
@@ -27,6 +17,10 @@ test('charity applicants can correct a rejection and admins can withdraw approva
   const { id } = await created.json()
   const path = `/topics/${id}`
   await authenticate(admin, 'admin@example.test')
+
+  await test.step('Check accessibility of charity, payments and audit tabs', () =>
+    checkAdminAccessibility(admin))
+
   async function submit() {
     await page.getByTestId('application-open').click()
     await page.getByTestId('legal-name').fill('Coast Club Foundation')
@@ -50,13 +44,23 @@ test('charity applicants can correct a rejection and admins can withdraw approva
   await submit()
   await application.getByTestId('charity-decision').selectOption('approve')
   await application.getByTestId('review-charity').click()
-  await expect(application.getByTestId('apply-change')).toHaveText('Revoke verification')
+  await expect(application.getByRole('button', { name: 'Revoke verification' })).toBeVisible()
+  await application.getByTestId('eligibility-confirm').check()
+  const renewed = admin.waitForResponse(
+    response =>
+      response.url().includes('/admin/eligibility/') && response.request().method() === 'POST',
+  )
+  await application.getByRole('button', { name: 'Renew verification' }).click()
+  expect((await renewed).status()).toBe(200)
+  await admin.getByTestId('eligibility-filter').click()
+  await expect(admin.getByTestId('eligibility-filter')).toHaveText('Show all')
+  await expect(application).toHaveCount(0)
   await navigateTo(page, `${path}?lang=es`)
   await expect(page.getByText('Coast Club Foundation · EIN 57-1234567')).toBeVisible()
   await expect(page.getByText('Aprobada por la plataforma para nuevas peticiones.')).toBeVisible()
   await expect(page.getByText(evidence)).toHaveCount(0)
   await navigateTo(admin, '/admin?tab=charity')
-  await application.getByTestId('apply-change').click()
+  await application.getByRole('button', { name: 'Revoke verification' }).click()
   await expect(application).toHaveCount(0)
   await navigateTo(page, path)
   await expect(page.getByTestId('application-open')).toBeVisible()

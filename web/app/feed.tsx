@@ -28,6 +28,7 @@ export function More({
   if (!cursor) return null
   return (
     <Link
+      prefetch={false}
       className='button quiet paginate'
       data-pw='next-page'
       href={href(path, locale, { ...query, cursor })}
@@ -40,6 +41,7 @@ export function More({
 export function SignIn({ locale }: { locale: Locale }) {
   return (
     <Link
+      prefetch={false}
       className='button'
       data-pw='sign-in'
       href={href('/account', locale)}
@@ -65,6 +67,7 @@ async function Pledges({ locale, query }: FeedProps) {
           </span>
           <h2>
             <Link
+              prefetch={false}
               data-pw='pledged-petition'
               href={href(`/posts/${item.petitionId}`, locale)}
             >
