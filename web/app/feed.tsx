@@ -1,3 +1,4 @@
+import { SignIn } from './components/access'
 import { Recovery } from './components/recovery'
 import { Guide, EmptyFeed } from './components/guide'
 import { Tabs } from './feed-tabs'
@@ -36,19 +37,6 @@ export function More({
       href={href(path, locale, { ...query, cursor })}
     >
       {words[locale].next} →
-    </Link>
-  )
-}
-
-export function SignIn({ locale }: { locale: Locale }) {
-  return (
-    <Link
-      prefetch={false}
-      className='button'
-      data-pw='sign-in'
-      href={href('/account', locale)}
-    >
-      {words[locale].signedOut}
     </Link>
   )
 }

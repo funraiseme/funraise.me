@@ -1,4 +1,4 @@
-revision: f724799cf0e8195b57f1a9c397d0343b6b8a6944
+revision: 7242fdebdfb0a8002ece95c4e70060924eeecf64
 advisory:
   [
     postgres-grouping-not-aggregation,
@@ -514,6 +514,10 @@ sharedOptions:
       - .xml
       - .yml
       - .yaml
+  test-correspondence:
+    language: typescript
+    direction: test-to-source
+    checks: [subject]
   test-fixture-size-cap:
     threshold: 1000
     eachCalls: [it.each, test.each]
@@ -526,6 +530,10 @@ sharedOptions:
 # Local declarations default to a single repository-wide check.
 # Multiple applications and narrower top-level file/project scopes are listed here.
 localScopes:
+  test-correspondence:
+    - scope: repository
+      include: ['backend/**', 'cloudflare-worker/**', 'dev/**']
+      exclude: ['backend/api/v1/**']
   test-no-duplicate-bodies:
     - scope: repository
       include: ['**/*.test.*', '**/*.spec.*', '**/tests/**']
@@ -642,7 +650,7 @@ reviews:
       tsconfig-gate-coverage:
         [Y6TiQC7T49n9d8wNyp16YOhIOaCpBe746sBrluxmsMU, CVgnZ2qZfyxOsbT5rxWaaA_azPiuzCC4cZl4NvH0CrE]
       version-pin-consistency:
-        [5KsJmjJTtScoba8bNNbHKpVT_gSTVbgGYBQm8r4MDrM, GoV051i2MgZ5BMKAL9Cnx4UjUQ178_dXpoE-j31tEDk]
+        [5KsJmjJTtScoba8bNNbHKpVT_gSTVbgGYBQm8r4MDrM, pB-f70A1Txp5ZChBfFbKx-5rxbOm1ILigMjtEY2TGHE]
   - reason: The documentation tree consists of the root guide, payment and eligibility notes and queue runbook. Keep the root agent budget and Markdown limits without article or native-client exceptions.
     rules:
       agents-md-max-size:
@@ -676,13 +684,13 @@ reviews:
       github-actions-script-expressions:
         [fBZprdZ4mW1ftyb5_K0E6ytdKLfPD8KrORcIii-Lypg, Wf4DI2aILKxBLEHNqkle37NVsG1tuYBM2S3WBHzX6ws]
       github-actions-secret-allowlist:
-        [_r9bZ6FbLlRzNWjvSJnxglB6hilLbPb56Y3F_jmb8dY, EWmnR1gabBKzKqm_sbhRYMYq9hqt-TpLRm55XwL-udM]
+        [_r9bZ6FbLlRzNWjvSJnxglB6hilLbPb56Y3F_jmb8dY, nkWzf350kOx1X6LamNmuOYd6V3sabDhqXrZ4P4FaFL8]
       github-actions-workflow-script-paths:
         [aAaEX8q6FRWBhDfSaehwMg3-t4FOJhfJyZ7toNORyhw, MLjGYAHPbmkDWUlYoFIRHanU_i-WseGVw5I4HNRnPiM]
       shellcheck-runner:
         [6ZSRqpf1nqdiUPrNyXvSFXjBZB-veCYNV3Frts-3n0Q, ZgHLWxmViiJZt_MGWElw6jrIAI7SKL9LumGgWtYEmeM]
       workflow-topology-policy:
-        [E4fU61Ux0g_ZXm3w03iWsa72tJQgLhXAc5KQzTWInhU, ljxyXBXATHpyisN-BcOfJVUKw5YP0Qj4yKxmfVGRDpU]
+        [E4fU61Ux0g_ZXm3w03iWsa72tJQgLhXAc5KQzTWInhU, wWimlchgGnQNKM5xnNnIG1IT2pIwgT6rv1nemc2rmls]
   - reason: The backend uses .mts, browser tests and the edge worker use .ts and Next.js uses the App Router. Keep test helpers and the standalone API outside web routes.
     rules:
       banned-paths:
@@ -721,6 +729,10 @@ reviews:
         [uV6kYargGp0UYCbm-jmZ_L4hdCvjnPDhIkz3ORCL5PQ, pMrN0RmFRyidqnni6MHzYS7U77PKk6a79_nQFdqkoLY]
       structured-config-policy:
         [7wfJE18Qk0nQg6g-GBNlKG918yExBosTQ3Pofj2eo0w, t3cTrG8Zy10u9ukb91ytnjSwZO3vs1LXyQuacMz-d-s]
+  - reason: Check the subjects of colocated TypeScript tests in services, workers and tools. Versioned API tests exercise handlers through a shared HTTP listener.
+    rules:
+      test-correspondence:
+        [nVR3ghQ5PmbbAexGp09B5rMBO4gsHHBFBkGL8Zd36Ng, xgK05N1TghjLI8aqgsAT6ewNPCEVJEWpCSpKlulN2lQ]
   - reason: Synthetic preview data and Bun tests replace Vitest fixtures. Chromium uses the monitored local fixture. No timer sleeps, service mocks in browser tests or test retries.
     rules:
       forbidden-calls:
@@ -746,7 +758,7 @@ reviews:
   - reason: Compare typed account, pledge, fulfillment, payment and social values directly against the PostgreSQL enums and web clients. No native fixture manifest is consumed.
     rules:
       finite-set-consistency:
-        [b01Ddvn_AmQr98jcylRsURoBDOdyt7baO1lOgif93_I, On6o2knkjDk4zSBVR39Zw7hi_mGl6iUavjqo6wb6Jes]
+        [b01Ddvn_AmQr98jcylRsURoBDOdyt7baO1lOgif93_I, WdpIZD9a7nlxbSMJcjK8VR0nn7GWHMhESfO8KW4_Enk]
   - reason: Use the local PostgreSQL module and transaction factory. Include worker, service, migration and view SQL as appropriate. Procedural migration bodies stay visible as advisories.
     rules:
       postgres-conflict-ordering:

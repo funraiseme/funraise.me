@@ -67,6 +67,7 @@
   "indexes": [
     "account_closures.pk_account_closures",
     "admin_decision_events.pk_admin_decision_events",
+    "admin_decision_events.uq_admin_decision_events__bootstrap_admin",
     "card_pledges.idx_card_pledges__followed_feed",
     "card_pledges.idx_card_pledges__owner_history",
     "card_pledges.idx_card_pledges__owner_user_id_card_id",

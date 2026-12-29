@@ -5,7 +5,8 @@ import { calendar } from '../dates'
 import Link from 'next/link'
 import { currentUser } from '../../lib/api/server/account'
 import { notifications } from '../../lib/api/server/notifications'
-import { More, SignIn } from '../feed'
+import { AccessPage } from '../components/access'
+import { More } from '../feed'
 import { href, language, words, type SearchPage } from '../words'
 import { Acknowledge } from './acknowledge'
 
@@ -15,7 +16,13 @@ export const generateMetadata = pageMetadata('notifications')
 export default async function Page({ searchParams }: SearchPage) {
   const [query, user] = await Promise.all([searchParams, currentUser()])
   const locale = language(query)
-  if (!user) return <SignIn locale={locale} />
+  if (!user)
+    return (
+      <AccessPage
+        locale={locale}
+        page='notifications'
+      />
+    )
   const es = locale === 'es'
   const { items, nextCursor, preferences, updates } = await notifications(query.cursor)
   const date = calendar[locale].minute

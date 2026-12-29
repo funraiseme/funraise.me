@@ -95,6 +95,15 @@ jobs:
         timeout-minutes: 2
       - run: bun run build:worker
         timeout-minutes: 2
+      - name: Exercise first administrator provisioning on a fresh database
+        if: matrix.browser == 'chromium'
+        timeout-minutes: 2
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -u postgres "$PG_CONTAINER" createdb voucha-tmp-fr-bootstrap-ci
+          export DATABASE_URL="${DATABASE_URL%/*}/voucha-tmp-fr-bootstrap-ci"
+          bun run check:bootstrap
       - run: bun run build:import
         timeout-minutes: 2
       - run: bun run test:import

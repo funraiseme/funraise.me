@@ -1,3 +1,4 @@
+import { withLoadDonors } from './load-donors.mts'
 import { expect, test } from 'bun:test'
 import sql from 'sql-template-strings'
 import { write } from '../backend/data-stores/psql/index.mts'
@@ -79,22 +80,14 @@ async function writeWaves(donors: string[], width: number, offset: number): Prom
 }
 
 async function burst(size: number, verify: (count: number) => Promise<void>, waves = 1) {
-  const donors = Array.from({ length: size }, () => Bun.randomUUIDv7())
-  const seeded = await write(sql`/* seedConcurrentDonors */
-    INSERT INTO users (id, role) SELECT unnest(${donors}::uuid[]), 'member'
-  `)
-  expect(seeded.rowCount).toBe(donors.length)
-  try {
-    const width = size / waves
-    await verify(await writeWaves(donors, width, 0))
-  } finally {
-    await cleanPetition(petition)
-    const removed = await write(sql`/* cleanConcurrentDonors */
-      WITH cards AS (DELETE FROM saved_cards WHERE owner_user_id=ANY(${donors}::uuid[]))
-      DELETE FROM users WHERE id=ANY(${donors}::uuid[])
-    `)
-    expect(removed.rowCount).toBe(donors.length)
-  }
+  await withLoadDonors(size, async donors => {
+    try {
+      const width = size / waves
+      await verify(await writeWaves(donors, width, 0))
+    } finally {
+      await cleanPetition(petition)
+    }
+  })
 }
 
 test('concurrent pledges and parallel collection preserve both beneficiary totals', async () => {

@@ -16,6 +16,35 @@ directly in the browser. Never commit credentials or pass secret keys to the web
 Confirm processor approval, funds flow, settlement reporting, refunds and grant operations
 before enabling real donations. Crypto is outside the current scope.
 
+## First administrator
+
+Use a trusted operator workstation with the migrated installation's `DATABASE_URL`.
+Confirm the database and the intended member's ID independently. Have the member
+complete the normal email sign-in first. Use the operator's UUID from the private
+change record for `OPERATOR_ID` and the member's account UUID for `MEMBER_ID`.
+Set `ADDRESS_FILE` to a private file containing the verified email address on one
+line. Keep it outside the checkout. The command reads the address from stdin
+and omits it from its output.
+
+```sh
+bun run build:bootstrap
+./dist/bootstrap-admin --operator-id "$OPERATOR_ID" --member-id "$MEMBER_ID" < "$ADDRESS_FILE"
+```
+
+A successful rehearsal prints the member UUID and `"applied":false` and rolls
+back the role and event together. Review the target, then run the same command
+with `--apply` for the approved installation. Check the resulting role and the
+first administrator event in the private audit screen. Suspension, closure, an
+address mismatch, an existing administrator or an earlier bootstrap prevents
+assignment. Concurrent candidates compete for a unique, append-only event.
+A rejected request leaves no partial role change. This command cannot add a
+second administrator or restore access after bootstrap.
+
+For a disposable CLI test, create a **new** PostgreSQL database named
+`voucha-tmp-fr-bootstrap-<suffix>`, point `DATABASE_URL` at it and run
+`bun run check:bootstrap`. Drop that test database after the run. The test
+leaves a permanent synthetic audit entry and refuses populated installations.
+
 ## Verification
 
 Run `bun run check` for TypeScript, no-mistakes, type-aware Oxlint, AST examples and scans,
@@ -64,16 +93,18 @@ and checks the two beneficiaries through the Next.js API rewrite.
 
 ## How the checks map to Vouchington
 
-The reference is Vouchington main at `f724799cf0e8195b57f1a9c397d0343b6b8a6944`.
+The reference is Vouchington main at `7242fdebdfb0a8002ece95c4e70060924eeecf64`.
 Run `bun run standards` to check the [rule inventory](static-code-analysis/vouchington.yml).
-It tracks 136 shared rule IDs and explains the other 24. Run
+It tracks 137 shared rule IDs and explains the other 24. Run
 `bun run standards ../vouchington` with a reference checkout to detect changes
 to the upstream inventory and shared settings. The offline check compares 40
-complete declarations and common options on 42 other rules. It checks advisory
+complete declarations and common options on 43 other rules. It checks advisory
 levels, top-level file and project scopes, and declaration counts across the
 local policy. Display names are ignored and an omitted severity means error.
-For the other 96 rule IDs (including the 42 with shared options), the
+For the other 97 rule IDs (including the 43 with shared options), the
 inventory records why local settings differ and pins each side separately.
+The TypeScript test correspondence rule checks colocated test subjects. Versioned
+API integration tests exercise handlers through a shared HTTP listener.
 The local check catches drift without needing access to Vouchington. Supply its
 checkout to check both sides. A matching fingerprint means the reviewed
 configuration is unchanged. It does not imply identical behavior between projects.
@@ -111,7 +142,7 @@ changed paths for the local command inventory.
   Local rules check card logging and Next.js server actions. The API, UI and PostgreSQL
   post and topic sets must agree.
 - Bun enforces 90% coverage per measured file. The LCOV audit also rejects unloaded
-  backend and edge modules. The migration runner, API, worker and import CLI are
+  backend and edge modules. The migration runner, API, worker, bootstrap and import CLIs are
   process entrypoints. CI executes migrations twice, boots the API and worker for
   Playwright and executes the compiled import CLI against synthetic ledger data.
   Run `bun run check:import` after migrations with the same disposable services.
@@ -179,11 +210,27 @@ The localization AST rule checks multiword JSX text and literal accessible label
 Account, deadline and payment tests cover localized email copy.
 
 Run `bun run test:resilience` on an isolated migrated preview database with dedicated
-Valkey. Read benchmarks exercise feed and search pagination over 5,000 discussions and compare public and monthly accounting over 5,001 movements. A 512-pledge burst checks exact beneficiary totals and records execution time and shared buffer hits with EXPLAIN ANALYZE. A sustained test overlaps public reads with 32 waves of 128 pledges and verifies totals and distinct donors for both charities. The collection test runs 32 simultaneous pledges from 16 donors through the real
+Valkey. Read benchmarks exercise feed and search pagination over 5,000 discussions
+and compare public and monthly accounting over 5,001 movements. A 512-pledge burst
+checks exact beneficiary totals and records execution time and shared buffer hits
+with EXPLAIN ANALYZE. The collection test runs 32 pledges from 16 donors through the real
 GlideMQ worker. Compare the Bun test duration on like hardware. The provider lane
 rate limit is included. Only correctness is asserted, never machine-specific timing.
 Failure tests open an unavailable database, simulate rejected queue writes, and
 disconnect the processor after a durable claim. No live service is stopped.
+
+The sustained load test interleaves public reads with 32 waves of 128 pledges
+from 2,048 donors and checks both charities' totals and distinct donor counts.
+Two concurrent petitions exercise 40 jobs with lost acknowledgment after
+GlideMQ accepts the batch. A separate test captures six delivery batches and
+runs 512 claims directly to isolate settlement races and statement pagination
+from the payment provider rate limit. It compares both donor receipts and public balances.
+
+The route sweep reads the compiled Next.js page manifest. It visits every UI
+route as a visitor, member and administrator at 320 CSS pixels, checks for an
+accessible main heading and horizontal overflow, and runs axe on visitor pages
+and selected authenticated views. Automated tests do not cover every assistive
+technology or interaction.
 
 Run `bunx --no-install playwright install chromium firefox webkit` once.
 For each engine, use a freshly migrated preview database and two dedicated Valkey

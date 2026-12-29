@@ -46,18 +46,20 @@ type PostKind = 'petition' | 'discussion' | 'post'
 async function matchPosts(kind: PostKind, filter: Filter, body: boolean) {
   const type = kind === 'post' ? null : kind
   const { q = null, cursor = null, id = null } = filter
+  // A constant rank lets newest-first queries seek by post ID without a global score sort.
+  const trending = filter.trending ?? false
   const { rows } = await write<Hit & { rank: number }>(sql`/* discoverPosts */
     WITH activity AS (
       SELECT recent.post_id, COUNT(DISTINCT recent.actor_id)::int AS score
       FROM (
         (SELECT post_id, author_user_id AS actor_id FROM post_replies
-        WHERE ${filter.trending ?? false}
+        WHERE ${trending}
           AND created_at >= statement_timestamp() - INTERVAL '7 days'
           AND NOT EXISTS (SELECT 1 FROM hidden_replies WHERE reply_id = post_replies.id)
         ORDER BY id DESC LIMIT 5000)
         UNION ALL
         (SELECT petition_id, owner_user_id FROM card_pledges
-        WHERE ${filter.trending ?? false}
+        WHERE ${trending}
           AND pledged_at >= statement_timestamp() - INTERVAL '7 days'
         ORDER BY pledged_at DESC, owner_user_id DESC, petition_id DESC, charity_id DESC LIMIT 5000)
       ) recent
@@ -65,7 +67,8 @@ async function matchPosts(kind: PostKind, filter: Filter, body: boolean) {
         AND NOT EXISTS (SELECT 1 FROM account_closures WHERE user_id = recent.actor_id)
       GROUP BY recent.post_id
     )
-    SELECT COALESCE(a.score,0) AS rank, p.id, p.type, p.title, left(d.body, 180) AS summary,
+    SELECT CASE WHEN ${trending} THEN COALESCE(a.score,0) ELSE 0 END AS rank,
+      p.id, p.type, p.title, left(d.body, 180) AS summary,
       EXISTS (SELECT 1 FROM post_images WHERE post_id = p.id) AS "hasImage"
     FROM posts p JOIN post_details d ON d.post_id = p.id
     JOIN topics t ON t.id = d.topic_id
@@ -76,7 +79,8 @@ async function matchPosts(kind: PostKind, filter: Filter, body: boolean) {
       AND (${id}::uuid IS NULL OR p.id = ${id})
       AND (${filter.category ?? null}::topic_types IS NULL OR t.type = ${filter.category ?? null})
       AND (${filter.author ?? null}::uuid IS NULL OR p.author_user_id = ${filter.author ?? null})
-      AND (${cursor}::uuid IS NULL OR a.score < ${filter.score ?? 0}::int
+      AND (${trending} OR ${cursor}::uuid IS NULL OR p.id < ${cursor})
+      AND (${!trending} OR ${cursor}::uuid IS NULL OR a.score < ${filter.score ?? 0}::int
         OR (a.score = ${filter.score ?? 0}::int AND p.id < ${cursor}::uuid)
         OR (a.score IS NULL AND (${(filter.score ?? 0) > 0} OR p.id < ${cursor}::uuid)))
       AND (${q}::text IS NULL OR CASE WHEN ${body}

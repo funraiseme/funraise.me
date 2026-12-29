@@ -2,6 +2,7 @@
 const processEntrypoints = new Set([
   'backend/data-stores/psql/migrate.mts',
   'backend/entrypoints/api/index.mts',
+  'backend/entrypoints/bootstrap-admin/index.mts',
   'backend/entrypoints/worker/index.mts',
   'backend/entrypoints/import-payments/index.mts',
 ])

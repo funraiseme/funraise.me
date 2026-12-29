@@ -57,10 +57,12 @@ test('trending searches rank distinct recent participants before recency and see
   const ids = async (path: string) =>
     (await call(path)).items.map((item: { id: string }) => item.id)
   expect(await ids(route)).toEqual([second.id, first.id])
+  expect(await ids(`${route}&cursor=${second.id}`)).toEqual([first.id])
   expect(await ids(ranked)).toEqual([first.id, second.id])
   expect(await ids(`${ranked}&cursor=1%7C${first.id}`)).toEqual([second.id])
   await call(`/posts/${second.id}/replies`, 0, { body: 'Route two' }, 201)
   expect(await ids(ranked)).toEqual([second.id, first.id])
+  expect(await ids(`${ranked}&cursor=1%7C${second.id}`)).toEqual([first.id])
   expect(await ids(`${route}&category=person`)).toEqual([])
   expect(await ids('/discovery?kind=topic&q=weekly&category=brand')).toEqual([topicId])
   await Promise.all(

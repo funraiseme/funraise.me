@@ -38,7 +38,8 @@
         "accepted",
         "retry",
         "import_adjustment",
-        "reverify_charity"
+        "reverify_charity",
+        "bootstrap_admin"
       ]
     },
     "charge_states": {
@@ -343,6 +344,30 @@
           "live": true,
           "predicate": null,
           "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        },
+        "uq_admin_decision_events__bootstrap_admin": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE UNIQUE INDEX uq_admin_decision_events__bootstrap_admin ON public.admin_decision_events USING btree (decision) WHERE (decision = 'bootstrap_admin'::admin_decisions)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "decision",
+              "descending": false,
+              "expression": "decision",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.enum_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": "(decision = 'bootstrap_admin'::admin_decisions)",
+          "primary": false,
           "ready": true,
           "unique": true,
           "valid": true

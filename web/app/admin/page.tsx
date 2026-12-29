@@ -1,4 +1,5 @@
 import { PetitionQueue } from './petitions'
+import { AccessPage } from '../components/access'
 import { pageMetadata } from '../discovery-metadata'
 import { words } from '../words'
 import { Overview } from './overview'
@@ -94,7 +95,13 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Pa
   ])
   const es = lang === 'es'
   if (!user || user.role === 'member')
-    return <p>{es ? 'Acceso restringido' : 'Staff access required'}</p>
+    return (
+      <AccessPage
+        locale={es ? 'es' : 'en'}
+        page='administration'
+        signedIn={Boolean(user)}
+      />
+    )
   const tabs = {
     fulfillment: es ? 'Verificación' : 'Verification',
     petitions: es ? 'Peticiones' : 'Petitions',

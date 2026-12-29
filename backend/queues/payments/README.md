@@ -3,7 +3,12 @@
 GlideMQ delivers a charge ID and trace context. PostgreSQL determines the amount, beneficiary and vaulted
 payment method. The queue name includes the database namespace and payment provider.
 The provider lane limits concurrency to four jobs and starts to ten per second.
+GlideMQ checks delayed jobs every second to match that rate window.
 A ready charge must still pass the eligibility checks when claimed.
+If queue acceptance succeeds but acknowledgment is lost, the next dispatch
+recognizes a worker claim as proof of delivery. Missing charge rows and ready
+charges without a recorded enqueue keep the collection open for dispatch.
+Dispatch completion is independent of settlement and reconciliation.
 
 ## Following a collection
 

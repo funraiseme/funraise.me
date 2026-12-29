@@ -211,6 +211,13 @@ as read. **My pledges** shows amounts, deadlines, settlement receipts and record
 Sandbox receipts are not tax documents. The [operator guide](docs/PAYMENTS.md) covers
 email delivery, uncertain outcomes and refund reconciliation.
 
+### First administrator
+
+An operator can initialize a new installation with the
+[one-time provisioning command](VERIFICATION.md#first-administrator). It checks an
+existing verified member, defaults to a dry run and records the assignment in the
+private audit log. The public API cannot assign the administrator role.
+
 ### Staff and payments
 
 Staff can filter reports by post, inspect prior decisions and confirm dismissal

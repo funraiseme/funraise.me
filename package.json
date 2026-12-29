@@ -5,6 +5,9 @@
   "type": "module",
   "scripts": {
     "payments:import": "bun backend/entrypoints/import-payments/index.mts",
+    "build:bootstrap": "bun build backend/entrypoints/bootstrap-admin/index.mts --compile --aot --outfile dist/bootstrap-admin",
+    "check:bootstrap": "bun run db:migrate && bun run build:bootstrap && bun run test:bootstrap",
+    "test:bootstrap": "bun test --timeout 30000 ./dev/bootstrap-admin.test.mts",
     "build:import": "bun build backend/entrypoints/import-payments/index.mts --compile --aot --outfile dist/import-payments",
     "build:web": "bun --bun next build web",
     "start:web": "bun --bun next start web -H 127.0.0.1 -p 3100",
@@ -20,7 +23,7 @@
     "unused": "knip --treat-config-hints-as-errors",
     "coverage": "bun test ./backend ./cloudflare-worker --coverage --coverage-reporter=text --coverage-reporter=lcov && bun dev/check-coverage.mts",
     "check:import": "bun run build:import && bun run test:import",
-    "test:resilience": "bun test --timeout 30000 ./dev/payment-load.test.mts ./dev/payment-outage.test.mts ./dev/read-load.test.mts",
+    "test:resilience": "bun test --timeout 30000 ./dev/collection-scale.test.mts ./dev/payment-load.test.mts ./dev/payment-outage.test.mts ./dev/read-load.test.mts",
     "test:import": "bun test ./dev/import-payments.test.mts",
     "e2e": "bun dev/browser-shards.mts",
     "e2e:browser": "playwright test",

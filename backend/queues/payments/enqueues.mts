@@ -30,7 +30,9 @@ async function markDispatched() {
       WHERE o.dispatched_at IS NULL AND NOT EXISTS (
         SELECT 1 FROM card_pledges AS p
         LEFT JOIN payment_charges AS c USING (owner_user_id, petition_id, charity_id)
+        -- A worker claim proves delivery even if the dispatcher lost the queue acknowledgement.
         WHERE p.petition_id = o.petition_id AND c.enqueued_at IS NULL
+          AND (c.id IS NULL OR c.state = 'ready')
       )
       ORDER BY o.requested_at, o.petition_id LIMIT 100
     )

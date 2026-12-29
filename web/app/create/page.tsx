@@ -2,7 +2,7 @@ import { pageMetadata } from '../discovery-metadata'
 import Link from 'next/link'
 import { currentUser } from '../../lib/api/server/account'
 import { readTopic, topics } from '../../lib/api/server/social'
-import { SignIn } from '../feed'
+import { AccessPage } from '../components/access'
 import { words, language, href, type SearchPage } from '../words'
 import { Composer } from './composer'
 
@@ -13,7 +13,13 @@ export default async function Page({ searchParams }: SearchPage) {
   const [query, user] = await Promise.all([searchParams, currentUser()])
   const locale = language(query)
   const text = words[locale]
-  if (!user) return <SignIn locale={locale} />
+  if (!user)
+    return (
+      <AccessPage
+        locale={locale}
+        page='create'
+      />
+    )
   const [subjects, charities, selected] = await Promise.all([
     topics(),
     topics('charity', undefined, true),

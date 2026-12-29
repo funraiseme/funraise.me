@@ -21,6 +21,8 @@ export function createPaymentWorker(
     connection,
     concurrency: 4,
     blockTimeout: 500,
+    // Revisit throttled jobs each provider window. GlideMQ enforces the shared lane cap.
+    promotionInterval: 1000,
   })
   worker.on('error', () => console.error('Payment worker connection failed'))
   worker.on('failed', () => console.error('Payment job failed'))

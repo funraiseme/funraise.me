@@ -1,3 +1,12 @@
+- rule: test-correspondence
+  scope: repository
+  include: ['backend/**', 'cloudflare-worker/**', 'dev/**']
+  # Versioned API tests exercise HTTP handlers through the application listener.
+  exclude: ['backend/api/v1/**']
+  options:
+    language: typescript
+    direction: test-to-source
+    checks: [subject]
 - rule: no-test-git-sha
   scope: repository
   include:
