@@ -78,7 +78,7 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@vouchington/playwright": "^0.2.0",
+    "@vouchington/playwright": "^0.2.2",
     "babel-plugin-react-compiler": "^1.0.0",
     "dependency-cruiser": "^18",
     "eslint-plugin-no-mistakes": "^0.118.0",
