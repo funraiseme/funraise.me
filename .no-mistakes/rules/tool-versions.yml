@@ -8,6 +8,9 @@
       - file: .github/workflows/ci.yml
         pattern: 'bun-version:\s*.?(\d+\.\d+\.\d+)'
         label: setup-bun
+      - file: .github/workflows/standards.yml
+        pattern: 'bun-version:\s*.?(\d+\.\d+\.\d+)'
+        label: standards setup-bun
       - file: package.json
         pattern: '"packageManager":\s*"bun@(\d+\.\d+\.\d+)"'
         label: packageManager

@@ -63,7 +63,7 @@ and checks the two beneficiaries through the Next.js API rewrite.
 
 ## How the checks map to Vouchington
 
-The reference is Vouchington main at `23e610ec223a8c07ac8707bfb645a5b90055fc4e`.
+The reference is Vouchington main at `f724799cf0e8195b57f1a9c397d0343b6b8a6944`.
 Run `bun run standards` to check the [rule inventory](static-code-analysis/vouchington.yml).
 It tracks 136 shared rule IDs and explains the other 24. Run
 `bun run standards ../vouchington` with a reference checkout to detect changes

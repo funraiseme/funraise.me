@@ -1,4 +1,4 @@
-revision: 23e610ec223a8c07ac8707bfb645a5b90055fc4e
+revision: f724799cf0e8195b57f1a9c397d0343b6b8a6944
 advisory:
   [
     postgres-grouping-not-aggregation,
@@ -642,7 +642,7 @@ reviews:
       tsconfig-gate-coverage:
         [Y6TiQC7T49n9d8wNyp16YOhIOaCpBe746sBrluxmsMU, CVgnZ2qZfyxOsbT5rxWaaA_azPiuzCC4cZl4NvH0CrE]
       version-pin-consistency:
-        [3dvUxr-XzLQKEKDuX5rnbzRS_kVvFnLh-puRaBBCP-o, -QT_kK9rO2HrJ65flx1EQvmpaqggnI79ayDw4VGRSqg]
+        [5KsJmjJTtScoba8bNNbHKpVT_gSTVbgGYBQm8r4MDrM, GoV051i2MgZ5BMKAL9Cnx4UjUQ178_dXpoE-j31tEDk]
   - reason: The documentation tree consists of the root guide, payment and eligibility notes and queue runbook. Keep the root agent budget and Markdown limits without article or native-client exceptions.
     rules:
       agents-md-max-size:
@@ -802,7 +802,7 @@ reviews:
       postgres-lock-written-rows-only:
         [dFgN9fKm2VKVKj5KjP7696eozTKfb_GKiQAcj8aMtd0, 0hQqEF-udevZoHdI1IlOjD6zf-UtpGfhQ3nNnbqtp14]
       query-reached-per-item:
-        [-5awMK8O9JHcHA6j34ipolLYsX7KGO9NDKPxtpkrJsw, xZSy8XOnZdwDRgFaVcbJx8qknzuXXtWWMVy2mdDBGoQ]
+        [-5awMK8O9JHcHA6j34ipolLYsX7KGO9NDKPxtpkrJsw, iwO2v3S39CqsJqXZxYGLnJxNo3GzTtd93dm8lD4mjRc]
   - reason: The catalog contains petition and charity tables, a processor ledger and a private image key. Foreign-key and schema rules have their own reviewed exceptions.
     rules:
       postgres-array-columns:
