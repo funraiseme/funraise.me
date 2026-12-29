@@ -41,8 +41,21 @@ async function editPledge(page: Page) {
     data: { nonce: 'fake-valid-nonce' },
   })
   expect(card.ok()).toBe(true)
-  await navigateTo(page, '/')
-  const petition = page.getByRole('article', { name: /Pine & Peak/ })
+  // Other journeys cancel and change cards on the demo petition under a NOWAIT lock.
+  const title = `Install a trail map ${crypto.randomUUID()}`
+  const created = await page.request.post('/api/v1/posts', {
+    data: {
+      type: 'petition',
+      title,
+      body: 'Post the current map at the park entrance.',
+      topicId: '019d1100-0000-7000-8000-000000000008',
+      charityIds: ['019d1100-0000-7000-8000-000000000002', '019d1100-0000-7000-8000-000000000003'],
+    },
+  })
+  expect(created.status()).toBe(201)
+  const { id } = await created.json()
+  await navigateTo(page, `/posts/${id}`)
+  const petition = page.getByRole('article', { name: title })
   await petition.getByRole('radio', { name: /Evergreen Trails/ }).check()
   await petition.getByTestId('pledge-amount').fill('5.00')
   await petition.getByTestId('pledge-confirm').click()
@@ -63,7 +76,14 @@ async function editPledge(page: Page) {
   await page.getByTestId('revise-pledge').click()
   await page.getByTestId('edit-pledge-amount').fill('9,13')
   await review.click()
+  const saved = page.waitForResponse(
+    response =>
+      response.url().endsWith(`/api/v1/petitions/${id}/edit`) &&
+      response.request().method() === 'POST',
+  )
   await page.getByTestId('confirm-pledge-edit').click()
+  expect((await saved).status()).toBe(200)
+  await expect(entry).toContainText('$9.13')
   await expect(page.getByTestId('confirm-pledge-edit')).toHaveCount(0)
   await reloadPage(page)
   await expect(entry).toHaveCount(1)

@@ -1,5 +1,7 @@
 'use client'
 
+import { canPledge } from './pledge-eligibility'
+import { Beneficiaries } from './components/beneficiaries'
 import { Button } from '../components/ui/button'
 import { ApiError } from '@vouchington/api-client'
 import Link from 'next/link'
@@ -35,9 +37,7 @@ export function PledgeForm({ id, locale, petition, preview, guest, needsCard }: 
   const money = formatUSD(locale)
   const labels = words[locale]
   const closed = petition.completed || petition.expired || needsCard
-  const available = petition.charities.filter(
-    charity => charity.verified && charity.ownCents === null,
-  )
+  const available = petition.charities.filter(canPledge)
   const selected =
     petition.charities.length === 1 ? available[0] : available.find(item => item.id === choice)
   const cents = parseCents(amount)
@@ -85,31 +85,13 @@ export function PledgeForm({ id, locale, petition, preview, guest, needsCard }: 
         key={available.length}
       >
         <legend>{closed || !available.length ? labels.charity : text.choose}</legend>
-        {petition.charities.map(charity => (
-          <label
-            className='beneficiary'
-            key={charity.id}
-          >
-            <input
-              type='radio'
-              data-pw='beneficiary'
-              name='charity'
-              value={charity.id}
-              disabled={!charity.verified || charity.ownCents !== null}
-              required
-              checked={charity.id === selected?.id}
-              onChange={() => setChoice(charity.id)}
-            />
-            <b>{charity.name}</b>
-            <span>{money(charity.pledgedCents)}</span>
-            {!charity.verified && <small>{labels.unverifiedBeneficiary}</small>}
-            {charity.ownCents !== null && (
-              <small>
-                {preview ? text.yourPledge : labels.own} · {money(charity.ownCents)}
-              </small>
-            )}
-          </label>
-        ))}
+        <Beneficiaries
+          charities={petition.charities}
+          locale={locale}
+          preview={preview}
+          selectedId={selected?.id}
+          setChoice={setChoice}
+        />
         {!closed && available.length > 0 && (
           <>
             <label className='amount'>
