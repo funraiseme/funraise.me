@@ -31,7 +31,8 @@ test('a statement matches exact settlement and adjustment references and reports
     { chargeId, kind: 'dispute', usdCents: 10, eventReference: 'case-1' },
     { chargeId, kind: 'payout', usdCents: 100, eventReference: 'payout-1', grantId },
   ]
-  await recordDeduction(admin, file(...adjustments))
+  const { digest } = await recordDeduction(admin, file(...adjustments))
+  await recordDeduction(admin, file(adjustments[1]))
   const settlement = {
     charityId: charity,
     kind: 'settlement',
@@ -80,18 +81,24 @@ test('a statement matches exact settlement and adjustment references and reports
     discrepancies: [
       {
         eventReference: 'adjustment:credit-1',
+        chargeId,
+        sourceDigest: digest,
         issues: ['amount', 'kind', 'beneficiary'],
         statement: { charityId: other, kind: 'fee', usdCents: 210 },
         ledger: { charityId: charity, kind: 'refund', usdCents: 200 },
       },
       {
         eventReference: 'adjustment:fee-1',
+        chargeId,
+        sourceDigest: digest,
         issues: ['unexpected'],
         statement: null,
         ledger: { charityId: charity, kind: 'fee', usdCents: 50 },
       },
       {
         eventReference: 'adjustment:fee-2',
+        chargeId: null,
+        sourceDigest: null,
         issues: ['missing'],
         ledger: null,
         statement: { charityId: charity, kind: 'fee', usdCents: 50 },
@@ -99,6 +106,8 @@ test('a statement matches exact settlement and adjustment references and reports
     ],
   })
   expect(await paymentAccounting(petition)).toEqual(before)
+  expect(JSON.stringify(before)).not.toContain(digest)
+  expect(JSON.stringify(before)).not.toContain(chargeId)
 })
 
 test('comparison pages a full ledger and rejects changes between pages', async () => {
@@ -119,7 +128,9 @@ test('comparison pages a full ledger and rejects changes between pages', async (
   expect(await compareStatement(petition, [], cursor)).toMatchObject({
     totalDiscrepancies: 251,
     nextCursor: null,
-    discrepancies: [{ eventReference: `settlement:preview-${chargeId}` }],
+    discrepancies: [
+      { eventReference: `settlement:preview-${chargeId}`, chargeId, sourceDigest: null },
+    ],
   })
   const rows = Array.from({ length: 600 }, (_, i) => ({
     charityId: charity,

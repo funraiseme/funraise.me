@@ -94,7 +94,10 @@ export async function decideRefundRelease(
         WHERE r.id = ${requestId} AND r.charge_id = ${chargeId} AND h.charge_id = r.charge_id
           AND c.id = h.charge_id AND c.provider_reference = ${evidence.row.provider_reference}
           AND r.held_at = h.created_at AND h.created_at = ${evidence.row.held} AND r.reason = h.reason
-          AND r.requested_by_user_id <> ${adminId} AND r.approved_at IS NULL AND r.cancelled_at IS NULL
+          AND r.approved_at IS NULL AND r.cancelled_at IS NULL
+          AND (SELECT count(*) FROM users u
+            WHERE u.id IN (r.requested_by_user_id, ${adminId}) AND u.role = 'admin'
+              AND NOT EXISTS (SELECT 1 FROM user_suspensions s WHERE s.user_id = u.id)) = 2
           AND r.evidence_digest = ${evidence.digest} AND r.refund_minor_units = ${evidence.cents}
         RETURNING r.id
       )

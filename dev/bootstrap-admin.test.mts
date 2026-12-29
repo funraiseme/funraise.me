@@ -4,10 +4,18 @@ import { write } from '../backend/data-stores/psql/index.mts'
 
 const email = (id: string) => `${id}@example.test`
 
-async function provision(member: string, address: string, operator: string, apply = true) {
+async function provision(
+  member: string,
+  address: string,
+  operator: string,
+  apply = true,
+  operation = 'bootstrap',
+) {
   const child = Bun.spawn(
     [
       './dist/bootstrap-admin',
+      '--operation',
+      operation,
       '--operator-id',
       operator,
       '--member-id',
@@ -75,8 +83,32 @@ test('compiled provisioning admits exactly one verified member and rolls back al
     SELECT operator_key,record_key FROM admin_decision_events WHERE decision='bootstrap_admin' LIMIT 2
   `)
   expect(events.rows).toEqual([{ operator_key: operator, record_key: winner }])
+  expect((await provision(other, email(other), winner, true, 'unknown')).code).toBe(1)
+  expect((await provision(other, email(other), winner, false, 'grant')).code).toBe(0)
+  expect((await provision(other, email(other), winner, true, 'grant')).code).toBe(0)
+  expect((await provision(other, email(other), winner, true, 'grant')).code).toBe(1)
+  const revoke = (target: string, actor: string) =>
+    provision(target, email(target), actor, true, 'revoke')
+  expect((await revoke(winner, winner)).code).toBe(1)
+  const race = await Promise.all([revoke(other, winner), revoke(winner, other)])
+  expect(race.filter(result => result.code === 0)).toHaveLength(1)
+  const survivor = race[0].code === 0 ? winner : other
+  const removed = survivor === winner ? other : winner
+  expect((await revoke(survivor, removed)).code).toBe(1)
+  const log = await write(sql`/* verifyAdministratorHistory */
+    SELECT decision,operator_key,record_key FROM admin_decision_events
+    WHERE decision IN ('grant_admin','revoke_admin') ORDER BY id LIMIT 3
+  `)
+  expect(log.rows).toEqual([
+    { decision: 'grant_admin', operator_key: winner, record_key: other },
+    { decision: 'revoke_admin', operator_key: survivor, record_key: removed },
+  ])
+  expect(
+    (await write(sql`/* remainingAdministrator */ SELECT id FROM users WHERE role='admin' LIMIT 2`))
+      .rows,
+  ).toEqual([{ id: survivor }])
   // Even external role removal must not turn bootstrap into a recovery backdoor.
-  await write(sql`/* simulateRoleRemoval */ UPDATE users SET role='member' WHERE id=${winner}`)
+  await write(sql`/* simulateRoleRemoval */ UPDATE users SET role='member' WHERE id=${survivor}`)
   expect((await provision(other, email(other), operator)).code).toBe(1)
   expect(
     (

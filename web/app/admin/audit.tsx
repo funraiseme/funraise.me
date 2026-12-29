@@ -3,6 +3,8 @@ import { calendar } from '../dates'
 import { AdminMore } from './more'
 
 const labels: Record<string, [string, string]> = {
+  grant_admin: ['Administrator access granted', 'Acceso de administrador concedido'],
+  revoke_admin: ['Administrator access revoked', 'Acceso de administrador revocado'],
   bootstrap_admin: ['First administrator provisioned', 'Primer administrador asignado'],
   role_member: ['Member role assigned', 'Rol de miembro asignado'],
   role_staff: ['Staff role assigned', 'Rol de personal asignado'],

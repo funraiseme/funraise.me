@@ -1,4 +1,5 @@
 import { decisions } from '../admin/audit.mts'
+import { bootstrapAdmin } from '../admin/bootstrap.mts'
 import { expect, test } from 'bun:test'
 import sql from 'sql-template-strings'
 import { write } from '../../data-stores/psql/index.mts'
@@ -103,6 +104,29 @@ test('a grant requires two active administrators and stays out of the public led
   ])
   expect(items[0]).toMatchObject({ decision: 'import_adjustment', actor: admin })
   expect(JSON.stringify(items)).not.toContain(verification)
+})
+
+test('a revoked proposer blocks approval but a remaining administrator can cancel the stale grant', async () => {
+  const charge = await settledCharge()
+  const change = { operator: reviewer, member: admin, apply: true, email: 'grants@example.test' }
+  await write(sql`/* verifyGrantAdministrators */
+    WITH profiles AS (
+      INSERT INTO user_profiles (user_id,name) VALUES (${admin},'Grants'),(${reviewer},'Review')
+    )
+    INSERT INTO user_emails (user_id,address,locale)
+    VALUES (${admin},${change.email},'en'),(${reviewer},'grants-review@example.test','en')
+  `)
+  const id = await requestGrant(admin, charge, 400, 'case-9')
+  if (!id) throw new Error('Expected a grant')
+  expect(await bootstrapAdmin({ ...change, operation: 'revoke' })).toBe(true)
+  expect(await decideGrant(reviewer, charge, id, 'approve')).toBe(false)
+  expect(await decideGrant(reviewer, charge, id, 'cancel')).toBe(true)
+  const replacement = await requestGrant(reviewer, charge, 400, 'replacement')
+  if (!replacement) throw new Error('Expected a replacement grant')
+  expect(await decideGrant(admin, charge, replacement, 'approve')).toBe(false)
+  expect(await bootstrapAdmin({ ...change, operation: 'grant' })).toBe(true)
+  expect(await decideGrant(admin, charge, replacement, 'approve')).toBe(true)
+  expect((await paymentAccounting(petition))?.charities[0].balanceCents).toBe('1000')
 })
 
 test('one approval cannot pay two transfers even when the charge covers both', async () => {

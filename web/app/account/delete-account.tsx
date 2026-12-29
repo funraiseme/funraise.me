@@ -5,11 +5,13 @@ import { useRouter } from 'next/navigation'
 import { Button } from '../../components/ui/button'
 import type { Challenge } from '../../lib/api/client/account'
 import { deleteAccount, deletionCode } from '../../lib/api/client/privacy'
+import { useStepFocus } from './use-step-focus'
 
 export function Deletion({ es }: { es: boolean }) {
   const router = useRouter()
   const [busy, start] = useTransition()
   const [challenge, setChallenge] = useState<Challenge>()
+  const stepRef = useStepFocus(Boolean(challenge))
   const [failed, setFailed] = useState(false)
   function submit(task: () => Promise<void>) {
     start(async () => {
@@ -57,6 +59,7 @@ export function Deletion({ es }: { es: boolean }) {
               ? 'Código de eliminación de 8 dígitos. Caduca en 10 minutos.'
               : 'Eight-digit deletion code. Expires in ten minutes.'}
             <input
+              ref={stepRef}
               data-pw='deletion-code'
               name='code'
               required
@@ -74,6 +77,7 @@ export function Deletion({ es }: { es: boolean }) {
         </form>
       ) : (
         <Button
+          ref={stepRef}
           data-pw='request-deletion'
           type='button'
           busy={busy}

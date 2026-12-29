@@ -64,13 +64,7 @@ async function inspectPage(page: Page, role: Role, path: string) {
   if (role === 'visitor' && ['/admin', '/create', '/notifications'].includes(path)) {
     await expect(page.getByTestId('sign-in')).toHaveAttribute('href', '/account?lang=es')
   }
-  if (
-    role === 'visitor' ||
-    (role === 'member' && path === '/create') ||
-    (role === 'administrator' && path === '/admin')
-  ) {
-    expect(await scanCurrentPage(page)).toStrictEqual([])
-  }
+  expect(await scanCurrentPage(page)).toStrictEqual([])
 }
 
 async function visit(page: Page, role: Role, paths: string[]) {

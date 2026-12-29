@@ -4,12 +4,14 @@ import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '../../components/ui/button'
 import { Deletion } from './delete-account'
+import { useStepFocus } from './use-step-focus'
 import { clearInbox, exportRecords } from '../../lib/api/client/privacy'
 
 function Export({ es }: { es: boolean }) {
   const [busy, start] = useTransition()
   const [failed, setFailed] = useState(false)
   const [part, setPart] = useState<{ number: number; url: string; after: string | null }>()
+  const downloadRef = useStepFocus(part?.number ?? 0)
   function prepare() {
     start(async () => {
       setFailed(false)
@@ -31,6 +33,7 @@ function Export({ es }: { es: boolean }) {
       </p>
       {part && (
         <a
+          ref={downloadRef}
           href={part.url}
           data-pw='personal-download'
           download={`funraise-me-${part.number}.json`}

@@ -752,7 +752,7 @@ reviews:
       test-no-live-repository-scan:
         [n2qv_IJRy_bUK9uWq5mtp8pk5CrL3x4ZHvoJ7jvA0OE, z4xdtX2aotkJGfguwgm6KOoRfTeCuLT97pBx67LilWw]
       test-no-retries:
-        [TdiOMNivMvFVods4B3H019ZuZUAGMNHXU8P2mQJusWc, 6zQHnrZCLYvHCFrZMdLsMk1neWPv2MwEk-kb530jKhU]
+        [Gpi-T-kkrC3yApx9eYVpcgV73E2cIRl1K0KWxWXcl74, 6zQHnrZCLYvHCFrZMdLsMk1neWPv2MwEk-kb530jKhU]
       unconstructed-error-class:
         [vz5fPFpyxekPSCcwbY6okw6k-Ffd8fIHT6d8K9xzfMo, v2DmNusKf9NDxY7wg4gBfrh8E2Pjsb1S4DBM66Vo9Pk]
   - reason: Compare typed account, pledge, fulfillment, payment and social values directly against the PostgreSQL enums and web clients. No native fixture manifest is consumed.

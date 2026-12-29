@@ -15,6 +15,8 @@ test('a bootstrap rehearsal checks the verified address without retaining a prom
   try {
     const input = { operator, member, email, apply: false }
     expect(await bootstrapAdmin({ ...input, email: 'unverified@example.test' })).toBe(false)
+    expect(await bootstrapAdmin({ ...input, operation: 'grant' })).toBe(false)
+    expect(await bootstrapAdmin({ ...input, operation: 'revoke', operator: member })).toBe(false)
     const eligible = await write(sql`/* checkRehearsalEligibility */
       SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM users WHERE role='admin')
       AND NOT EXISTS (SELECT 1 FROM admin_decision_events WHERE decision='bootstrap_admin')

@@ -51,9 +51,10 @@ export async function paymentOperations(state?: string, cursor?: string) {
         ? null
         : (state ?? null)
   const { rows } = await write<Charge>(sql`/* paymentOperations */
-    SELECT c.id, c.petition_id AS "petitionId", t.name AS charity, p.usd_minor_units::text AS cents,
+    SELECT c.id, c.petition_id AS "petitionId", t.name AS charity, pledge.usd_minor_units::text AS cents,
       c.state = 'ready' AND eligible.charge_id IS NULL AS held,
-      COALESCE(b.available_minor_units, 0)::text AS "availableCents",
+      COALESCE((SELECT b.available_minor_units FROM view_grant_balances b
+        WHERE b.charge_id = c.id), 0)::text AS "availableCents",
       v.charity_id IS NOT NULL AND (g.id IS NULL OR g.charity_verified_at = v.verified_at) AS verified,
       CASE WHEN g.id IS NOT NULL THEN jsonb_build_object(
         'id', g.id, 'cents', g.usd_minor_units::text, 'verificationReference', g.verification_reference,
@@ -72,7 +73,7 @@ export async function paymentOperations(state?: string, cursor?: string) {
         'refundCents', rr.refund_minor_units::text) END AS "refundRequest",
       (SELECT COALESCE(SUM(e.usd_minor_units), 0)::text FROM payment_entries e
         WHERE e.charge_id = c.id AND e.kind = 'refund') AS "refundedCents",
-      m.provider, c.state, o.requested_at AS "requestedAt", c.claimed_at AS "claimedAt",
+      pledge.provider, c.state, o.requested_at AS "requestedAt", c.claimed_at AS "claimedAt",
       c.provider_reference AS reference, n.claimed_at AS "noticeClaimedAt",
       COALESCE(n.sent_at IS NULL AND n.claimed_at < now() - interval '15 minutes',false) AS "noticeReviewable",
       COALESCE(n.attempts < 5 AND NOT EXISTS (
@@ -80,12 +81,16 @@ export async function paymentOperations(state?: string, cursor?: string) {
       ),false) AS "noticeRetryAvailable",
       n.sent_at AS "sentAt", n.attempts
     FROM payment_charges c
-    JOIN card_pledges p USING (owner_user_id, petition_id, charity_id)
-    JOIN payment_methods m USING (owner_user_id, card_id)
+    -- Keep the ordered charge scan. Each charge has at most one matching pledge and method.
+    JOIN LATERAL (
+      SELECT p.usd_minor_units, m.provider
+      FROM card_pledges p JOIN payment_methods m USING (owner_user_id, card_id)
+      WHERE p.owner_user_id = c.owner_user_id AND p.petition_id = c.petition_id AND p.charity_id = c.charity_id
+      LIMIT 1
+    ) pledge ON true
     JOIN topics t ON t.id = c.charity_id
     JOIN collection_requests o ON o.petition_id = c.petition_id
     LEFT JOIN verified_charities v ON v.charity_id = c.charity_id
-    LEFT JOIN view_grant_balances b ON b.charge_id = c.id
     LEFT JOIN grant_requests g ON g.charge_id = c.id AND g.entry_id IS NULL AND g.cancelled_at IS NULL
     LEFT JOIN payment_dispute_reviews d ON d.charge_id = c.id
     LEFT JOIN dispute_observations obs ON obs.charge_id = d.charge_id

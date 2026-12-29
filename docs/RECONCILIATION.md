@@ -28,6 +28,10 @@ the same statement. Restart if a movement is recorded while you review.
 
 The report flags missing rows on either side and mismatched amounts, movement types
 and beneficiaries. Comparison runs on demand without writing to the ledger.
+For each difference with a ledger entry, the administrator sees the charge ID.
+For an imported adjustment, match the original file SHA-256 against the digest
+on the import receipt. Replays keep the first file's digest. A statement-only
+row has no ledger charge to look up. Investigate the external reference first.
 On the first page of a comparison with differences the API logs a fixed signal
 without statement details. In a deployed environment the CloudWatch alarm notifies
 the configured SNS topic when it enters alarm.
@@ -53,6 +57,12 @@ the source statement for reconciliation.
 Provision two distinct administrator accounts. In local preview use `admin@example.test`
 and `reviewer@example.test`. Keep the CLI and API on the same release. Retire any
 older copies of the import tool before processing grants.
+
+Grant approvals and refund and dispute releases require two distinct active
+administrators at decision time. If the requester loses access, an active
+administrator can cancel the pending request and arrange a fresh review.
+Confirm no transfer is in progress before cancelling a grant. A blocked
+approval leaves the ledger and any holds unchanged.
 
 1. In **Staff → Payments → Settled**, confirm the charity and its bank destination
    independently. Enter only the private verification record ID and the allocation
@@ -151,6 +161,10 @@ Use the same restricted operator environment as the import command. Enroll each
 petition separately. Reconcile the payout records from the grant administrator
 and the fee, dispute, sale and refund records from the processor independently.
 Normalize the complete cumulative report using the [statement format](#compare-a-statement).
+For a malformed movement the CLI prints the row number and a reason code.
+It reports up to 25 rows, starting at one, without echoing input. Row zero
+indicates a batch shape or size problem. Correct the source and verify it
+again before resubmission. Invalid files leave the prior attestation intact.
 Keep the original outside the repository. Do not derive the reference from the
 Funraise ledger itself.
 

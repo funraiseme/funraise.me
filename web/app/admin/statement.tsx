@@ -19,6 +19,8 @@ type Comparison = {
   matched: number
   discrepancies: {
     eventReference: string
+    chargeId: string | null
+    sourceDigest: string | null
     issues: (keyof typeof issues)[]
     statement: Item | null
     ledger: Item | null
@@ -158,6 +160,17 @@ export function Statement({ es }: { es: boolean }) {
                 <small>
                   {es ? 'Libro contable' : 'Ledger'} · {line(row.ledger)}
                 </small>
+                {row.chargeId && (
+                  <small>
+                    {es ? 'ID del cobro' : 'Charge ID'} · <code>{row.chargeId}</code>
+                  </small>
+                )}
+                {row.sourceDigest && (
+                  <small>
+                    {es ? 'SHA-256 del archivo original' : 'Original file SHA-256'} ·{' '}
+                    <code>{row.sourceDigest}</code>
+                  </small>
+                )}
               </div>
             ))}
           </section>

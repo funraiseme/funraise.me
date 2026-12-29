@@ -109,6 +109,7 @@ test('only authorized staff approve evidence and an admin collects each benefici
   await page.getByTestId('statement-compare').click()
   await expect(page.getByTestId('statement-result')).toContainText('Discrepancies · 2')
   await expect(page.getByTestId('statement-result')).toContainText('Missing from statement')
+  await expect(page.getByTestId('statement-result')).toContainText('Charge ID')
   await page.getByTestId('statement-entries').fill('')
   const movements = Array.from({ length: 600 }, (_, i) => ({
     eventReference: `adjustment:fee-${String(i).padStart(4, '0')}`,

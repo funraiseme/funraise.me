@@ -76,9 +76,11 @@ export async function suspend(admin: string, id: string, enabled: boolean) {
   const result = enabled
     ? await write(sql`/* suspendUser */
     WITH changed AS (
+        -- lock-reason: prevents: suspending a member during promotion; writer: bootstrapAdmin.
         INSERT INTO user_suspensions (user_id, administrator_user_id)
         SELECT id, ${admin} FROM users WHERE id = ${id} AND role <> 'admin'
           AND EXISTS (SELECT 1 FROM users WHERE id = ${admin} AND role = 'admin')
+        FOR SHARE
         ON CONFLICT DO NOTHING
       RETURNING user_id
     )

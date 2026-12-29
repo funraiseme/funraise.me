@@ -1,4 +1,5 @@
 import { statementFits } from './statement-limit.mts'
+import { InvalidBatch } from './adjustments.mts'
 
 const kinds = new Set(['settlement', 'fee', 'refund', 'dispute', 'payout'])
 export const reference =
@@ -7,9 +8,13 @@ const charity = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/iu
 
 export type Movement = { charityId: string; kind: string; usdCents: number }
 export function parseStatement(entries: unknown) {
-  if (!Array.isArray(entries) || !statementFits(entries.length)) return null
+  if (!Array.isArray(entries) || !statementFits(entries.length))
+    return new InvalidBatch([{ row: 0, reason: 'batch-size' }])
   const statement = new Map<string, Movement>()
-  for (const entry of entries as unknown[]) {
+  const problems: InvalidBatch['problems'] = []
+  for (const [index, entry] of (entries as unknown[]).entries()) {
+    if (problems.length === 25) break
+    const row = index + 1
     if (
       !entry ||
       typeof entry !== 'object' ||
@@ -18,25 +23,23 @@ export function parseStatement(entries: unknown) {
       !('kind' in entry) ||
       !('charityId' in entry) ||
       !('usdCents' in entry)
-    )
-      return null
+    ) {
+      problems.push({ row, reason: 'statement-fields' })
+      continue
+    }
     const { eventReference, kind, charityId, usdCents } = entry
-    if (
-      typeof eventReference !== 'string' ||
-      !reference.test(eventReference) ||
-      statement.has(eventReference) ||
-      typeof kind !== 'string' ||
-      !kinds.has(kind) ||
-      typeof charityId !== 'string' ||
-      !charity.test(charityId) ||
-      typeof usdCents !== 'number' ||
-      !Number.isSafeInteger(usdCents) ||
-      usdCents <= 0
-    )
-      return null
-    statement.set(eventReference, { kind, charityId: charityId.toLowerCase(), usdCents })
+    if (typeof eventReference !== 'string' || !reference.test(eventReference))
+      problems.push({ row, reason: 'invalid-reference' })
+    else if (statement.has(eventReference)) problems.push({ row, reason: 'duplicate-reference' })
+    else if (typeof kind !== 'string' || !kinds.has(kind))
+      problems.push({ row, reason: 'invalid-kind' })
+    else if (typeof charityId !== 'string' || !charity.test(charityId))
+      problems.push({ row, reason: 'invalid-charity' })
+    else if (typeof usdCents !== 'number' || !Number.isSafeInteger(usdCents) || usdCents <= 0)
+      problems.push({ row, reason: 'invalid-cents' })
+    else statement.set(eventReference, { kind, charityId: charityId.toLowerCase(), usdCents })
   }
-  return statement
+  return problems.length ? new InvalidBatch(problems) : statement
 }
 
 export function serializeStatement(statement: Map<string, Movement>) {

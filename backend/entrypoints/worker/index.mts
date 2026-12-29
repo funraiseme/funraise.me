@@ -1,3 +1,4 @@
+import { pruneReadNotifications } from '../../services/notifications/retention.mts'
 import { checkCharityRegistry } from '../../services/admin/registry.mts'
 import { processVaultRemovals } from '../../services/payments/vault-removal.mts'
 import { reconcileStatements } from '../../services/payments/statement-sweep.mts'
@@ -78,7 +79,14 @@ const refunds = pagedSweep(reconcileRefunds, 'Refund sweep failed')
 const recovery = pagedSweep(recoverPayments, 'Payment recovery sweep failed')
 const settlements = pagedSweep(reconcileSubmitted, 'Settlement sweep failed')
 
+const retention = pagedSweep(async () => {
+  const removed = await pruneReadNotifications(process.env.READ_NOTIFICATION_RETENTION_DAYS)
+  if (removed) console.info(JSON.stringify({ event: 'read_notifications_removed', removed }))
+  return null
+}, 'Read notification retention failed')
+
 const schedules = [
+  { task: retention, interval: 60_000 },
   { task: registry, interval: 6 * 60 * 60_000 },
   { task: telemetry, interval: 60_000 },
   { task: removals, interval: 60_000 },

@@ -194,6 +194,7 @@
     "user_follows.idx_user_follows__followed_user_id",
     "user_follows.pk_user_follows",
     "user_notifications.idx_user_notifications__actor_user_id",
+    "user_notifications.idx_user_notifications__read_at_id",
     "user_notifications.idx_user_notifications__user_id_id",
     "user_notifications.pk_user_notifications",
     "user_notifications.uq_user_notifications__follow",

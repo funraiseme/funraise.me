@@ -7,7 +7,10 @@ module.exports = {
         path: '^(backend|cloudflare-worker|web)/',
         pathNot: '(\\.test\\.|-fixture\\.|/listener\\.mts$|/next\\.config\\.ts$)',
       },
-      to: { dependencyTypes: ['npm-dev'], dependencyTypesNot: ['type-only'] },
+      to: {
+        dependencyTypes: ['npm-dev', 'npm-no-pkg', 'npm-unknown'],
+        dependencyTypesNot: ['type-only'],
+      },
     },
     {
       name: 'data-stores-independent-of-application',

@@ -3,10 +3,11 @@ import sql from 'sql-template-strings'
 import { beginTransaction, write } from '../backend/data-stores/psql/index.mts'
 import { openPaymentDispatcher } from '../backend/queues/payments/enqueues.mts'
 import { openPaymentWorker } from '../backend/workers/payments/workers.mts'
+import { paymentOperations } from '../backend/services/admin/payments.mts'
+import * as chargesService from '../backend/services/payments/charges.mts'
 import { pledgeHistory } from '../backend/services/accounts/pledges.mts'
 import { paymentAccounting } from '../backend/services/payments/accounting.mts'
 import { attachCard } from '../backend/services/payments/cards.mts'
-import { collectPledge, recordSettlement } from '../backend/services/payments/charges.mts'
 import { collectionFixture } from '../backend/services/payments/collection-fixture.mts'
 import * as gateway from '../backend/services/payments/gateway.mts'
 import { compareStatement } from '../backend/services/payments/statement.mts'
@@ -68,32 +69,38 @@ async function dispatchAfterLostAcknowledgement(second: string) {
 
 async function drainBothPetitions() {
   const { queue, dispatchCollections } = openPaymentDispatcher()
-  const worker = openPaymentWorker()
   const done = Promise.withResolvers<void>()
   const completed = new Set<string>()
-  let starts = 0
   let running = 0
   let peak = 0
-  try {
-    worker.on('active', () => {
-      starts++
-      running++
-      peak = Math.max(peak, running)
-    })
-    worker.on('completed', job => {
+  const { collectPledge } = chargesService
+  // Separate workers can deliver lifecycle events out of order. Measure actual overlapping calls.
+  using claims = spyOn(chargesService, 'collectPledge').mockImplementation(async id => {
+    running++
+    peak = Math.max(peak, running)
+    try {
+      return await collectPledge(id)
+    } finally {
       running--
-      completed.add(job.data.chargeId)
-      if (completed.size === 40) done.resolve()
-    })
-    rejectOnFailure(worker, done)
-    await worker.waitUntilReady()
+    }
+  })
+  const workers = [openPaymentWorker(), openPaymentWorker()]
+  try {
+    for (const worker of workers) {
+      worker.on('completed', job => {
+        completed.add(job.data.chargeId)
+        if (completed.size === 40) done.resolve()
+      })
+      rejectOnFailure(worker, done)
+    }
+    await Promise.all(workers.map(worker => worker.waitUntilReady()))
     // All accepted jobs finish before the dispatcher recovers.
     await done.promise
     expect(peak).toBeLessThanOrEqual(4)
-    expect(starts).toBe(40)
+    expect(claims).toHaveBeenCalledTimes(40)
     expect(await dispatchCollections()).toBe(0)
   } finally {
-    await Promise.all([worker.close(), queue.close()])
+    await Promise.all([...workers.map(worker => worker.close()), queue.close()])
   }
 }
 
@@ -168,7 +175,7 @@ async function uncertainBatch() {
     expect(rows).toHaveLength(512)
     const delivered = batches.mock.calls.flatMap(([batch]) => batch.map(job => job.data.chargeId))
     expect(delivered.toSorted()).toEqual(rows.map(row => row.id))
-    await inWaves(delivered, collectPledge)
+    await inWaves(delivered, chargesService.collectPledge)
     return rows
   } finally {
     await queue.close()
@@ -214,12 +221,30 @@ test('512 unresolved sales reconcile across three pages while settlements race d
       expect((await pledgeHistory(donors[0], undefined, 'receipts')).pledges).toHaveLength(0)
       await inWaves(charges, async ({ id, charity_id }) => {
         const settle = () =>
-          recordSettlement(id, `preview-${id}`, charity_id === charity ? '110' : '220')
-        await Promise.all([settle(), settle(), collectPledge(id)])
+          chargesService.recordSettlement(
+            id,
+            `preview-${id}`,
+            charity_id === charity ? '110' : '220',
+          )
+        await Promise.all([settle(), settle(), chargesService.collectPledge(id)])
       })
       expect(sales).toHaveBeenCalledTimes(512)
       expect(await compareStatement(petition, entries, first.nextCursor)).toBe('stale')
       expect(await compareStatement(petition, entries)).toEqual({ matched: 512, discrepancies: [] })
+      const firstPage = await paymentOperations('settled')
+      if (!firstPage.nextCursor) throw new Error('Expected a second settled payment page')
+      const next = await paymentOperations('settled', firstPage.nextCursor)
+      const combined = [...firstPage.items, ...next.items]
+      expect(combined.map(item => item.id)).toEqual(
+        charges
+          .slice(-60)
+          .toReversed()
+          .map(row => row.id),
+      )
+      for (const item of combined) {
+        expect(item.availableCents).toBe(item.cents)
+        expect(item.cents).toBe(item.charity === 'Water' ? '110' : '220')
+      }
       expect((await paymentAccounting(petition))?.charities).toMatchObject([
         { charityId: charity, uncertainCents: '0', balanceCents: '28160' },
         { charityId: other, uncertainCents: '0', balanceCents: '56320' },

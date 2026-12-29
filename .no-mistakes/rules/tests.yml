@@ -34,8 +34,14 @@
         [bun, test],
         [bun, run, test],
         [bun, run, coverage],
+        [bun, run, standards],
+        [bun, run, test:resilience],
+        [bun, run, check:bootstrap],
+        [bun, run, test:bootstrap],
+        [bun, run, check:import],
         [bun, run, test:import],
         [bun, run, e2e],
+        [bun, run, e2e:browser],
       ]
     files: [playwright.config.ts]
 - rule: test-fixture-size-cap

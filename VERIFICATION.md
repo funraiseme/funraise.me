@@ -37,13 +37,40 @@ with `--apply` for the approved installation. Check the resulting role and the
 first administrator event in the private audit screen. Suspension, closure, an
 address mismatch, an existing administrator or an earlier bootstrap prevents
 assignment. Concurrent candidates compete for a unique, append-only event.
-A rejected request leaves no partial role change. This command cannot add a
-second administrator or restore access after bootstrap.
+A rejected request leaves no partial role change. The default bootstrap operation cannot restore access.
+
+For subsequent changes use the same command with `--operation grant` or
+`--operation revoke`. Now `OPERATOR_ID` must identify a **different active
+administrator** authorizing the change. The trusted database operator must verify
+that authorization independently. An ID alone does not authenticate anyone.
+The target must be an active verified member for a grant or an administrator
+for revocation. Rehearse without `--apply` first. Revocation restores member
+access on the next request. Verify both the role and the new decision event.
+Keep at least two administrators available for financial approvals. Simultaneous
+changes involving the same accounts can fail immediately. Recheck the current
+roles and audit log before trying again. Loss of all administrators requires
+separate operator recovery.
 
 For a disposable CLI test, create a **new** PostgreSQL database named
 `voucha-tmp-fr-bootstrap-<suffix>`, point `DATABASE_URL` at it and run
 `bun run check:bootstrap`. Drop that test database after the run. The test
-leaves a permanent synthetic audit entry and refuses populated installations.
+leaves permanent synthetic audit entries and refuses populated installations.
+
+## Retention and offline release checks
+
+Read social notifications are retained unless the worker has
+`READ_NOTIFICATION_RETENTION_DAYS` set to a whole number from 1 through 3650.
+The worker removes up to 100 entries per minute measured from first acknowledgement.
+Invalid values stop that sweep. Unread items, payment notices, ledger entries
+and audit history are outside its scope. Leave it unset until retention is approved.
+
+Run `bash ci/tests/package-release.test.sh ../funraiseme-infra/ci/receive.sh`
+in an uncredentialed shell with a trusted local infrastructure checkout. This
+tests the receiving code against a synthetic release and a changed component.
+For a rollback rehearsal, run the previous trusted release's admin, petition
+and accounting API tests against a disposable database upgraded by the candidate
+with a dedicated Valkey instance. Keep the upgraded schema in place. Do not
+run an old migration image during rollback.
 
 ## Verification
 
@@ -158,7 +185,7 @@ changed paths for the local command inventory.
   check evaluates the installed production graph for the current OS and architecture.
 - Database changes require reviewing the schema catalog and SQL inventories. The
   feed materializes one bounded page before aggregating beneficiaries with a lateral
-  join. The lock inventory covers fourteen lock and wait-policy entries. Review alerts about unresolved
+  join. The lock inventory covers seventeen lock and wait-policy entries. Review alerts about unresolved
   transaction helpers and procedural migration bodies manually.
 - Playwright uses monitored fixtures with separate Chromium, Firefox and WebKit CI jobs. Browser errors, missed routes,
   uncovered selectors and duplicate identifiers fail the run. Retries are disabled.
@@ -168,12 +195,17 @@ Vouchington-only services are outside this repository's current build.
 
 ## SQL advisory review
 
-The current scan leaves 67 SQL advisories visible. The UUID predicate, OFFSET and
+The current scan leaves 69 SQL advisories visible. The UUID predicate, OFFSET and
 SQL shape checks each flag the same eight procedural migration blocks for enum creation and
 a deferred foreign key. These blocks contain no transformed UUID predicates or
 OFFSET clauses or banned query shapes. Runtime pagination queries still fail
 closed on unresolved SQL. Seven helper calls have unresolved transaction membership and 33 queries
-cannot be fully recovered. One closure check has unresolved transaction SQL.
+cannot be fully recovered. The closure and administrator checks cross transaction boundaries the analyzer
+cannot fully trace. The suspension lock and write share one SQL statement.
+Autocommit releases the lock only after that statement finishes.
+Administrator changes take both user rows in UUID order with NOWAIT to keep
+the authorizing role active and avoid reciprocal revocation. Suspension takes a
+shared target lock so a simultaneous promotion cannot leave a suspended admin.
 Bulk dismissal locks only the open reports being updated in ascending ID order.
 The analyzer cannot match the selected IDs through the update join. Reversed
 concurrent batches produce one set of decisions. A stale selection rolls back
@@ -209,6 +241,9 @@ The standards suite checks English and Spanish catalog keys, amounts and links.
 The localization AST rule checks multiword JSX text and literal accessible labels.
 Account, deadline and payment tests cover localized email copy.
 
+See the [payment operations profile](docs/PERFORMANCE.md) and
+[policy review](docs/POLICY-REVIEW.md) for measurements and scope decisions.
+
 Run `bun run test:resilience` on an isolated migrated preview database with dedicated
 Valkey. Read benchmarks exercise feed and search pagination over 5,000 discussions
 and compare public and monthly accounting over 5,001 movements. A 512-pledge burst
@@ -229,7 +264,7 @@ from the payment provider rate limit. It compares both donor receipts and public
 The route sweep reads the compiled Next.js page manifest. It visits every UI
 route as a visitor, member and administrator at 320 CSS pixels, checks for an
 accessible main heading and horizontal overflow, and runs axe on visitor pages
-and selected authenticated views. Automated tests do not cover every assistive
+and all authenticated routes. Automated tests do not cover every assistive
 technology or interaction.
 
 Run `bunx --no-install playwright install chromium firefox webkit` once.

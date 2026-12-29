@@ -181,6 +181,10 @@ test('only a second administrator can release a verified hold once and the ledge
   expect(await decideRelease(reviewer, id, petition, request, 'approve')).toBe(false)
   expect(await requestGrant(admin, id, 100, 'verification')).toBeNull()
   const approve = () => decideRelease(reviewer, id, review, request, 'approve')
+  await write(sql`/* revokeDisputeProposer */ UPDATE users SET role='member' WHERE id=${admin}`)
+  expect(await approve()).toBe(false)
+  expect(await heldSince(id)).not.toBeNull()
+  await write(sql`/* restoreDisputeProposer */ UPDATE users SET role='admin' WHERE id=${admin}`)
   expect((await Promise.all([approve(), approve()])).filter(Boolean)).toHaveLength(1)
   expect(await heldSince(id)).toBeNull()
   const record = await write(sql`/* releasedDisputeAudit */

@@ -82,7 +82,10 @@ export async function decideGrant(
     JOIN view_grant_balances b ON b.charge_id = c.id
     WHERE g.id = ${grantId} AND g.charge_id = ${chargeId} AND c.id = g.charge_id
       AND g.approved_at IS NULL AND g.cancelled_at IS NULL AND g.entry_id IS NULL
-      AND g.requested_by_user_id <> ${adminId} AND v.verified_at = g.charity_verified_at
+      AND v.verified_at = g.charity_verified_at
+      AND (SELECT count(*) FROM users u
+        WHERE u.id IN (g.requested_by_user_id, ${adminId}) AND u.role = 'admin'
+          AND NOT EXISTS (SELECT 1 FROM user_suspensions s WHERE s.user_id = u.id)) = 2
       AND b.available_minor_units >= g.usd_minor_units
   `)
   if (result.rowCount !== 1) return false

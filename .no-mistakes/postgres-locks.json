@@ -13,3 +13,6 @@
 {"key":"32295a79eea78bec09763a91fdd52059#1","file":"backend/services/social/moderation.mts","category":"for-no-key-update"}
 {"key":"71de6fb6ac1ed2369266652d8baf6aa1#1","file":"backend/services/social/publish.mts","category":"for-no-key-update"}
 {"key":"14d2fd9189e67d6cd5a952416a4aa44d#1","file":"backend/services/social/moderation.mts","category":"for-no-key-update"}
+{"key":"33f4dabdcf95d49e1534304ed231ae9b#1","file":"backend/services/admin/bootstrap.mts","category":"for-no-key-update"}
+{"key":"98f6bbe7787bef84f25a88386e2e0393#1","file":"backend/services/admin/bootstrap.mts","category":"nowait"}
+{"key":"47d08c0fbe7c2fac6a67322419b888b4#1","file":"backend/services/admin/index.mts","category":"for-share"}

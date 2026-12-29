@@ -1,6 +1,6 @@
 import sql from 'sql-template-strings'
 import { write } from '../../data-stores/psql/index.mts'
-import { uuid } from './adjustments.mts'
+import { InvalidBatch, uuid } from './adjustments.mts'
 import { parseStatement, serializeStatement } from './statement-format.mts'
 
 export async function registerStatement(admin: string, petition: string, bytes: Uint8Array) {
@@ -8,7 +8,7 @@ export async function registerStatement(admin: string, petition: string, bytes: 
     throw new Error('Invalid statement')
   const entries: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
   const statement = parseStatement(entries)
-  if (!statement) throw new Error('Invalid statement')
+  if (statement instanceof InvalidBatch) throw statement
   const serialized = serializeStatement(statement)
   const { rows } = await write<{ digest: string }>(sql`/* attestStatement */
     WITH expected AS (

@@ -1,6 +1,7 @@
 'use client'
 
 import { AccountCard } from './account-card'
+import { useStepFocus } from './use-step-focus'
 import { Button } from '../../components/ui/button'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
@@ -11,6 +12,7 @@ type Props = { es: boolean; name?: string; preview: boolean; saved: boolean }
 export function AccountForm({ es, name, preview, saved }: Props) {
   const router = useRouter()
   const [challenge, setChallenge] = useState<Challenge>()
+  const fieldRef = useStepFocus(Boolean(challenge))
   const [pending, start] = useTransition()
   const [failed, setFailed] = useState(false)
   function submit(task: () => Promise<unknown>) {
@@ -79,6 +81,8 @@ export function AccountForm({ es, name, preview, saved }: Props) {
               <label>
                 {es ? 'Código' : 'Code'}
                 <input
+                  key='code'
+                  ref={fieldRef}
                   data-pw='login-code'
                   name='code'
                   inputMode='numeric'
@@ -106,6 +110,8 @@ export function AccountForm({ es, name, preview, saved }: Props) {
               <label>
                 {es ? 'Nombre público' : 'Display name'}
                 <input
+                  key='name'
+                  ref={fieldRef}
                   data-pw='login-name'
                   name='name'
                   autoComplete='name'

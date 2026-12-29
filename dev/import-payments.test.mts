@@ -177,5 +177,24 @@ test('verified statement mode registers only a digest without importing the move
   })
   expect((await importReport(admin, path, true, true, petition)).code).toBe(1)
   expect((await importReport(owner, path, true, false, petition)).code).toBe(1)
+  const movement = {
+    charityId: charity,
+    kind: 'fee',
+    usdCents: 12,
+    eventReference: 'adjustment:example',
+  }
+  writeFileSync(
+    path,
+    file(movement, movement, { ...movement, notes: 'private' }, ...Array(30).fill(null)),
+  )
+  const rejected = await importReport(admin, path, true, false, petition)
+  expect(rejected.code).toBe(1)
+  expect(rejected.stdout).toBe('')
+  expect(rejected.stderr).not.toContain('private')
+  expect(rejected.stderr).not.toContain(movement.eventReference)
+  const diagnostics = JSON.parse(rejected.stderr.split('\n')[0])
+  expect(diagnostics.problems).toHaveLength(25)
+  expect(diagnostics.problems[0]).toEqual({ row: 2, reason: 'duplicate-reference' })
+  expect(diagnostics.problems[1]).toEqual({ row: 3, reason: 'statement-fields' })
   expect((await paymentAccounting(petition))?.charities[0].balanceCents).toBe('2000')
 })

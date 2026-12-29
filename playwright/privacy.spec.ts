@@ -1,6 +1,22 @@
 import { navigateTo } from './helpers/hydration'
 import { test } from './helpers/test'
 import { expect } from '@playwright/test'
+import { scanCurrentPage } from './helpers/accessibility'
+
+test('a keyboard user can abandon a code and restart sign-in', async ({ page }) => {
+  await navigateTo(page, '/account')
+  const name = page.getByTestId('login-name')
+  await name.fill('Mar')
+  await page.keyboard.press('Tab')
+  const email = page.getByTestId('login-email')
+  await expect(email).toBeFocused()
+  await email.fill(`${crypto.randomUUID()}@example.test`)
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('login-code')).toBeFocused()
+  await page.getByTestId('start-over').press('Space')
+  await expect(name).toBeFocused()
+  await expect(page.getByTestId('login-code')).toHaveCount(0)
+})
 
 test('a member downloads private records, clears notifications and confirms deletion in Spanish', async ({
   page,
@@ -12,15 +28,18 @@ test('a member downloads private records, clears notifications and confirms dele
   await page.getByTestId('login-code').fill(await page.getByTestId('test-code').innerText())
   await page.getByTestId('login-submit').click()
   await page.getByTestId('account-privacy').click()
-  await page.getByTestId('personal-export').click()
+  await page.getByTestId('personal-export').press('Enter')
+  await expect(page.getByTestId('personal-download')).toBeFocused()
   const ready = page.waitForEvent('download')
-  await page.getByTestId('personal-download').click()
+  await page.keyboard.press('Enter')
   expect((await ready).suggestedFilename()).toBe('funraise-me-1.json')
   await page.getByTestId('inbox-retention').click()
   await page.getByTestId('clear-inbox').click()
   await expect(page.getByText('Bandeja vacía.')).toBeVisible()
-  await page.getByTestId('delete-account').click()
-  await page.getByTestId('request-deletion').click()
+  await page.getByTestId('delete-account').press('Enter')
+  await page.getByTestId('request-deletion').press('Space')
+  await expect(page.getByTestId('deletion-code')).toBeFocused()
+  expect(await scanCurrentPage(page)).toStrictEqual([])
   await page
     .getByTestId('deletion-code')
     .fill(await page.getByTestId('preview-deletion-code').innerText())

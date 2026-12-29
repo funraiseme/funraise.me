@@ -216,7 +216,10 @@ email delivery, uncertain outcomes and refund reconciliation.
 An operator can initialize a new installation with the
 [one-time provisioning command](VERIFICATION.md#first-administrator). It checks an
 existing verified member, defaults to a dry run and records the assignment in the
-private audit log. The public API cannot assign the administrator role.
+private audit log. Subsequent grants and revocations require an independent
+active administrator and an operator with database access. Provision two
+administrators before reviewing grants or releasing holds. The public API
+cannot assign the administrator role.
 
 ### Staff and payments
 
