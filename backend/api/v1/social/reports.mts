@@ -2,7 +2,12 @@ import { applyRateLimitResult } from '@vouchington/rate-limit'
 import { limitSocial } from '../../guard.mts'
 import type { Application } from '@jongleberry/api-server'
 import { requireUser } from '../../auth.mts'
-import { openReports, reportContent, resolveReport } from '../../../services/social/moderation.mts'
+import {
+  dismissReports,
+  openReports,
+  reportContent,
+  resolveReport,
+} from '../../../services/social/moderation.mts'
 import { cursor, json, requireStaff, text, uuid } from '../../response-helpers.mts'
 
 export function registerReportRoutes(app: Application) {
@@ -10,7 +15,9 @@ export function registerReportRoutes(app: Application) {
     .route('/api/v1/reports')
     .get(async ctx => {
       const user = await requireStaff(ctx)
-      return ctx.json(await openReports(user.id, cursor(ctx)))
+      ctx.set('Cache-Control', 'private, no-store')
+      const postId = ctx.query.postId === undefined ? undefined : uuid(ctx, ctx.query.postId)
+      return ctx.json(await openReports(user.id, cursor(ctx), ctx.query.history === 'true', postId))
     })
     .post(async ctx => {
       const user = await requireUser(ctx)
@@ -27,6 +34,16 @@ export function registerReportRoutes(app: Application) {
       if (!('duplicate' in report)) ctx.setStatus(201)
       return ctx.json(report)
     })
+  app.route('/api/v1/reports/bulk/dismiss').post(async ctx => {
+    const user = await requireStaff(ctx)
+    const { ids } = await json(ctx)
+    if (!Array.isArray(ids) || ids.length < 1 || ids.length > 30)
+      return ctx.throw(422, 'Select up to 30 reports')
+    const selected = ids.map((id: unknown) => uuid(ctx, id))
+    if (new Set(selected).size !== selected.length) return ctx.throw(422, 'Duplicate reports')
+    if (!(await dismissReports(user.id, selected))) return ctx.throw(409, 'Open reports changed')
+    return ctx.json({ dismissed: selected.length })
+  })
   app.route('/api/v1/reports/:id').post(async ctx => {
     const user = await requireStaff(ctx)
     const { action } = await json(ctx)

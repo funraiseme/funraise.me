@@ -38,6 +38,22 @@ export function Guide({ locale }: { locale: Locale }) {
           </li>
         ))}
       </ol>
+      <div className='row'>
+        <Link
+          prefetch={false}
+          className='button compact'
+          href={href('/search', locale)}
+        >
+          {es ? 'Encontrar una causa' : 'Find a cause'}
+        </Link>
+        <Link
+          prefetch={false}
+          className='quiet compact'
+          href={href('/account', locale)}
+        >
+          {es ? 'Configurar mi cuenta' : 'Set up my account'}
+        </Link>
+      </div>
       <Link
         prefetch={false}
         href={href('/terms', locale)}

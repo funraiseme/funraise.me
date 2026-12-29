@@ -91,3 +91,34 @@ export const monthLedger = cache(async function monthLedger(month: string) {
     throw err
   }
 })
+
+type Allocation = Omit<Summary, 'currency'>
+type CharityReport = {
+  charityId: string
+  charityName: string
+  currency: 'USD'
+  petitionCount: number
+  activeCount: number
+  reviews: number
+  rating: string | null
+  totals: Allocation
+  petitions: (Allocation & { id: string; title: string | null; active: boolean })[]
+  nextCursor: string | null
+}
+
+export const charityLedger = cache(async function charityLedger(
+  id: string,
+  activeOnly: boolean,
+  cursor?: string,
+) {
+  if (typeof id !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/iu.test(id))
+    notFound()
+  try {
+    return await serverApi.get<CharityReport>(`/api/v1/accounting/charities/${id}`, {
+      searchParams: { cursor, active: activeOnly ? 'true' : undefined },
+    })
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 404 || err.status === 422)) notFound()
+    throw err
+  }
+})

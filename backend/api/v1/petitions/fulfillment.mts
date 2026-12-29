@@ -1,3 +1,4 @@
+import { petitionProgress } from '../../../services/petitions/progress.mts'
 import type { Application } from '@jongleberry/api-server'
 import { requireUser } from '../../auth.mts'
 import { petitionError } from '../../petition-error.mts'
@@ -10,6 +11,11 @@ import {
 } from '../../../services/petitions/fulfillment.mts'
 
 export function registerFulfillment(app: Application) {
+  app.route('/api/v1/petitions/:id/progress').get(async ctx => {
+    const result = await petitionProgress(uuid(ctx, ctx.params.id))
+    if (!result) return ctx.throw(404, 'Petition not found')
+    return ctx.json(result)
+  })
   app
     .route('/api/v1/petitions/:id/fulfillment')
     .get(async ctx => {

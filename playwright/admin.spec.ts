@@ -1,6 +1,6 @@
 import { signIn } from './helpers/sign-in'
 import { seedPaymentHolds } from './helpers/payment-holds'
-import { navigateTo, reloadPage } from './helpers/hydration'
+import { navigateTo } from './helpers/hydration'
 import { test } from './helpers/test'
 import { expect, type Page } from '@playwright/test'
 
@@ -93,6 +93,9 @@ test('only authorized staff approve evidence and an admin collects each benefici
   await petition.getByTestId('apply-change').click()
   await expect(petition).toContainText('Collection requested')
   await waitForSettlement(page, id)
+  await navigateTo(donor, '/notifications')
+  await expect(donor.getByTestId('pledge-updates')).toContainText('Donation settled')
+  await expect(donor.getByTestId('pledge-updates')).toContainText(title)
   await page.getByTestId('admin-tab').filter({ hasText: 'Audit log' }).click()
   const decisions = page.getByTestId('audit-decision').filter({ hasText: id })
   await expect(decisions).toHaveCount(2)
@@ -129,7 +132,14 @@ test('only authorized staff approve evidence and an admin collects each benefici
   await expect(result).toContainText('adjustment:fee-0599')
   await expect(result).toContainText('Missing from statement')
   await expect(page.getByTestId('statement-next')).toHaveCount(0)
-  await page.getByTestId('admin-tab').filter({ hasText: 'Reports' }).click()
+
+  await test.step('Investigate, dismiss and inspect the decision', () => investigate(page, title))
+
+  const nextReport = await donor.request.post('/api/v1/reports', {
+    data: { postId: id, reason: 'Additional evidence' },
+  })
+  expect(nextReport.status()).toBe(201)
+  await navigateTo(page, '/admin?tab=reports')
   const reported = page.getByRole('article').filter({ hasText: title })
   await reported.getByTestId('apply-change').filter({ hasText: 'Hide content' }).click()
   await expect(reported).toHaveCount(0)
@@ -147,7 +157,7 @@ test('only authorized staff approve evidence and an admin collects each benefici
   await expect(page.getByTestId('payment-receipt')).toHaveCount(0)
   await page.getByTestId('sign-out').click()
   await expect(page.getByTestId('login-name')).toBeVisible()
-  await reloadPage(donor)
+  await navigateTo(donor, '/account')
   await expect(donor.getByTestId('payment-receipt')).toHaveCount(2)
   await donor.getByTestId('payment-receipt').first().click()
   await expect(
@@ -249,3 +259,19 @@ test('another administrator must release each payment hold and review the grant'
   await reviewed.getByTestId('grant-cancel').click()
   await expect(reviewed).toHaveCount(0)
 })
+
+async function investigate(staffPage: Page, title: string) {
+  await navigateTo(staffPage, '/admin?tab=reports')
+  const item = staffPage.getByTestId('report-case').filter({ hasText: title })
+  await item.getByTestId('investigate').click()
+  await expect(staffPage.getByText(/Post investigation/)).toBeVisible()
+  await item.getByTestId('select-report').check()
+  const button = staffPage.getByTestId('dismiss-selected')
+  await expect(button).toBeDisabled()
+  await staffPage.getByTestId('confirm-dismiss').check()
+  await button.click()
+  await expect(item).toHaveCount(0)
+  await staffPage.getByRole('link', { name: 'View history' }).click()
+  await expect(item).toContainText('Dismissed')
+  await expect(item.getByTestId('select-report')).toHaveCount(0)
+}

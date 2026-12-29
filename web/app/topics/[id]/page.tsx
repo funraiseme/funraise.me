@@ -1,3 +1,4 @@
+import { CharityImpact } from '../impact'
 import { StructuredPage } from '../../structured-page'
 import { entityMetadata } from '../../discovery-metadata'
 import Link from 'next/link'
@@ -39,6 +40,13 @@ export default async function Page({ params, searchParams }: EntityPage) {
           signedIn={!!user}
           verified={topic.verified}
           application={topic.application}
+        />
+      )}
+      {topic.type === 'charity' && (
+        <CharityImpact
+          id={id}
+          locale={locale}
+          reviewable={topic.reviewable}
         />
       )}
       {!topic.reviewable && <p>{text.disabled}</p>}

@@ -1,61 +1,46 @@
 import { calendar } from '../dates'
+import { Cases } from './cases'
 import { CharityQueue } from './charities'
 import { AdminMore } from './more'
 import { accounts, reports } from '../../lib/api/server/admin'
 import { topics } from '../../lib/api/server/social'
 import { Control } from './control'
 
-export async function Manage({ tab, es, cursor }: { tab: string; es: boolean; cursor?: string }) {
-  if (tab === 'reports') {
-    const page = await reports(cursor)
+export async function Manage({
+  tab,
+  es,
+  cursor,
+  postId,
+}: {
+  postId?: string
+  tab: string
+  es: boolean
+  cursor?: string
+}) {
+  if (tab === 'reports' || tab === 'resolved') {
+    const filter =
+      postId && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/iu.test(postId) ? postId : undefined
+    const history = tab === 'resolved'
+    const date = calendar[es ? 'es' : 'en'].minute
+    const page = await reports(cursor, history, filter)
     return (
       <>
-        {!page.reports.length && <p>{es ? 'Sin denuncias pendientes.' : 'No open reports.'}</p>}
-        {page.reports.map(report => (
-          <article
-            className='panel stack'
-            key={report.id}
-          >
-            <h2>{report.title}</h2>
-            <small>
-              {report.replyId
-                ? es
-                  ? 'Respuesta denunciada'
-                  : 'Reported reply'
-                : es
-                  ? 'Publicación denunciada'
-                  : 'Reported post'}{' '}
-              · {calendar[es ? 'es' : 'en'].day.format(new Date(report.createdAt))}
-            </small>
-            <p>{report.body}</p>
-            <blockquote>
-              {report.reporterName} · {report.reason}
-            </blockquote>
-            <div className='row'>
-              {['hide', 'dismiss'].map(action => (
-                <Control
-                  key={action}
-                  es={es}
-                  endpoint={`reports/${report.id}`}
-                  data={{ action }}
-                  label={
-                    action === 'hide'
-                      ? es
-                        ? 'Ocultar'
-                        : 'Hide content'
-                      : es
-                        ? 'Descartar'
-                        : 'Dismiss'
-                  }
-                />
-              ))}
-            </div>
-          </article>
-        ))}
+        <Cases
+          key={page.reports.map(row => row.id).join()}
+          rows={page.reports.map(row => ({
+            ...row,
+            createdAt: date.format(new Date(row.createdAt)),
+            resolvedAt: row.resolvedAt && date.format(new Date(row.resolvedAt)),
+          }))}
+          es={es}
+          history={history}
+          postId={filter}
+        />
         <AdminMore
           es={es}
           tab={tab}
           cursor={page.nextCursor}
+          state={filter}
         />
       </>
     )

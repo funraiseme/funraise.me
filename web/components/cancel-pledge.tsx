@@ -5,9 +5,16 @@ import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { revokePledge } from '../lib/api/client/pledges'
 
-type Props = { es: boolean; petitionId: string; charityId: string; name: string; amount: string }
+type Props = {
+  es: boolean
+  revision: string
+  petitionId: string
+  charityId: string
+  name: string
+  amount: string
+}
 
-export function CancelPledge({ es, petitionId, charityId, name, amount }: Props) {
+export function CancelPledge({ es, petitionId, charityId, name, amount, revision }: Props) {
   const [confirming, setConfirming] = useState(false)
   const [failed, setFailed] = useState(false)
   const [pending, startTransition] = useTransition()
@@ -17,7 +24,7 @@ export function CancelPledge({ es, petitionId, charityId, name, amount }: Props)
     setFailed(false)
     startTransition(async () => {
       try {
-        await revokePledge(petitionId, charityId)
+        await revokePledge(petitionId, charityId, revision)
       } catch {
         setFailed(true)
       }

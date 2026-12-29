@@ -24,7 +24,8 @@ and `bun run links` for local Markdown links. CI uses Vouchington's Lychee workf
 for both internal links and external link warnings.
 
 Build the API, worker and web preview. Stop all three processes before testing, then run `bunx --no-install playwright install chromium`
-and `bun run e2e`. Playwright starts all three processes. Leave ports 3100 and 3200 available.
+and run both Chromium shards as described below. Playwright starts all three processes.
+Leave ports 3100 and 3200 available.
 
 ## Release handoff
 
@@ -136,13 +137,17 @@ Vouchington-only services are outside this repository's current build.
 
 ## SQL advisory review
 
-The current scan leaves 61 SQL advisories visible. The UUID predicate, OFFSET and
+The current scan leaves 67 SQL advisories visible. The UUID predicate, OFFSET and
 SQL shape checks each flag the same eight procedural migration blocks for enum creation and
 a deferred foreign key. These blocks contain no transformed UUID predicates or
 OFFSET clauses or banned query shapes. Runtime pagination queries still fail
-closed on unresolved SQL. Seven helper calls have unresolved transaction membership and 28 queries
+closed on unresolved SQL. Seven helper calls have unresolved transaction membership and 33 queries
 cannot be fully recovered. One closure check has unresolved transaction SQL.
-The final warning concerns the reporter lock. It serializes open-report checks
+Bulk dismissal locks only the open reports being updated in ascending ID order.
+The analyzer cannot match the selected IDs through the update join. Reversed
+concurrent batches produce one set of decisions. A stale selection rolls back
+both the partial update and its audit events.
+Another warning concerns the reporter lock. It serializes open-report checks
 and inserts on the same account even though the write targets content_reports.
 Publishing similarly locks the topic before checking for an identical petition.
 Both checks use a fresh statement snapshot after acquiring the parent lock.
@@ -180,9 +185,12 @@ rate limit is included. Only correctness is asserted, never machine-specific tim
 Failure tests open an unavailable database, simulate rejected queue writes, and
 disconnect the processor after a durable claim. No live service is stopped.
 
-For each browser use a separate freshly migrated preview database and fresh Valkey
-instance. Run `bunx --no-install playwright install chromium firefox webkit` once,
-then `bun run e2e:browser --project=chromium`, replacing the project name for each engine.
+Run `bunx --no-install playwright install chromium firefox webkit` once.
+Use a freshly migrated preview database per engine and a dedicated Valkey instance
+per shard to keep each run within the shared IP request budget. Run
+`bun run e2e:browser --project=chromium --shard=1/2`, then point `VALKEY_URL` at
+the second instance and run `bun run e2e:browser --project=chromium --shard=2/2`.
+Repeat for Firefox and WebKit using the lowercase project names.
 The suite runs axe checks on English and Spanish feeds, account and public accounting. Signed-in scans cover account controls, notification preferences, charity review, payments and the Spanish audit log.
 
 The [standards drift workflow](.github/workflows/standards.yml) checks upstream main

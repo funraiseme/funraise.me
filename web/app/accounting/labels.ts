@@ -1,6 +1,7 @@
 export const labels = {
   en: {
     title: 'Public accounting',
+    charity: 'Charity financial report',
     back: 'All petitions',
     detail: 'Petition accounting',
     intro:
@@ -19,6 +20,7 @@ export const labels = {
   },
   es: {
     title: 'Contabilidad pública',
+    charity: 'Informe financiero',
     back: 'Todas las peticiones',
     detail: 'Cuentas de la petición',
     intro:

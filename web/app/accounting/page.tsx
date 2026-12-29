@@ -1,3 +1,4 @@
+import { CharityReport } from './charity'
 import { AnnualReport } from '../../components/annual-report'
 import { labels } from './labels'
 import { MonthlyReport, MonthPicker, GlobalDownload } from './monthly'
@@ -16,6 +17,7 @@ export async function generateMetadata({ searchParams }: SearchPage) {
   const query = await searchParams
   const locale = language(query)
   const text = labels[locale]
+  if (query.charity) return { title: `${text.charity} · funraise.me` }
   const title = query.id
     ? text.detail
     : query.month === undefined
@@ -71,7 +73,15 @@ async function Detail({ id, locale }: { id: string; locale: Locale }) {
             aria-label={payment.charityName}
             className='panel'
           >
-            <h2>{payment.charityName}</h2>
+            <h2>
+              <Link
+                prefetch={false}
+                href={href(`/topics/${payment.charityId}`, locale)}
+                data-pw='accounted-charity'
+              >
+                {payment.charityName}
+              </Link>
+            </h2>
             <dl className='ledger'>
               <div>
                 <dt>{words[locale].pledgeTotal}</dt>
@@ -100,6 +110,15 @@ async function Detail({ id, locale }: { id: string; locale: Locale }) {
 export default async function Page({ searchParams }: SearchPage) {
   const query = await searchParams
   const locale = language(query)
+  if (query.charity)
+    return (
+      <CharityReport
+        charity={query.charity}
+        locale={locale}
+        cursor={query.cursor}
+        active={query.view === 'active'}
+      />
+    )
   if (query.id)
     return (
       <Detail

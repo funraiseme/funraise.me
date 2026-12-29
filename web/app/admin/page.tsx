@@ -24,14 +24,7 @@ async function Panel({
   es,
   cursor,
   state,
-}: {
-  tab: string
-  role: string
-  userId: string
-  es: boolean
-  cursor?: string
-  state?: string
-}) {
+}: Params & { tab: string; role: string; userId: string; es: boolean }) {
   const admin = role === 'admin'
   if (admin && tab === 'overview')
     return (
@@ -63,9 +56,14 @@ async function Panel({
         cursor={cursor}
       />
     )
-  if (tab === 'reports' || (admin && ['accounts', 'person', 'charity'].includes(tab))) {
+  if (
+    tab === 'reports' ||
+    tab === 'resolved' ||
+    (admin && ['accounts', 'person', 'charity'].includes(tab))
+  ) {
     return (
       <Manage
+        postId={state}
         tab={tab}
         es={es}
         cursor={cursor}
@@ -149,6 +147,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Pa
     fulfillment: es ? 'Verificación' : 'Verification',
     petitions: es ? 'Peticiones' : 'Petitions',
     reports: es ? 'Denuncias' : 'Reports',
+    resolved: es ? 'Historial de moderación' : 'Moderation history',
     ...(user.role === 'admin' && {
       overview: es ? 'Resumen' : 'Overview',
       audit: es ? 'Auditoría' : 'Audit log',

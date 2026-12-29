@@ -36,10 +36,12 @@ jobs:
           POSTGRES_DB: voucha-tmp-funraise-ci
         ports: ['5432']
         options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
-      valkey:
+      valkey: &valkeyService
         image: &valkeyImage valkey/valkey:9.2.0@sha256:1c2b25b09f354c66fe994733acdf12fcfd4bdf6f3bd92b88a93a70378d884056
         ports: ['6379']
         options: --health-cmd "valkey-cli ping" --health-interval 5s --health-timeout 5s --health-retries 20
+      # Each browser shard has its own request budget, like independent clients.
+      browservalkey: *valkeyService
     env:
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
@@ -106,8 +108,13 @@ jobs:
         env:
           BROWSER: ${{ matrix.browser }}
         run: bash ci/browser.sh
-      - run: bun run e2e:browser --project="$BROWSER"
+      - run: bun run e2e:browser --project="$BROWSER" --shard=1/2
         env:
+          BROWSER: ${{ matrix.browser }}
+        timeout-minutes: 5
+      - run: bun run e2e:browser --project="$BROWSER" --shard=2/2
+        env:
+          VALKEY_URL: redis://127.0.0.1:${{ job.services.browservalkey.ports['6379'] }}
           BROWSER: ${{ matrix.browser }}
         timeout-minutes: 5
       - name: Rehearse PostgreSQL restore with preview data

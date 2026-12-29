@@ -1,9 +1,10 @@
+import Link from 'next/link'
 import { pageMetadata } from '../discovery-metadata'
 import { currentUser } from '../../lib/api/server/account'
 import { people } from '../../lib/api/server/social'
 import { More, SignIn } from '../feed'
 import { Follow } from '../social-actions'
-import { words, language, type SearchPage } from '../words'
+import { href, words, language, type SearchPage } from '../words'
 
 export const dynamic = 'force-dynamic'
 export const generateMetadata = pageMetadata('discover')
@@ -27,7 +28,13 @@ export default async function Page({ searchParams }: SearchPage) {
               className='panel row between'
               key={person.id}
             >
-              <b>{person.name}</b>
+              <Link
+                prefetch={false}
+                data-pw='person-profile'
+                href={href(`/people/${person.id}`, locale)}
+              >
+                <b>{person.name}</b>
+              </Link>
               <Follow
                 id={person.id}
                 following={person.following}

@@ -12,7 +12,7 @@ import { attachCard } from '../../../services/payments/cards.mts'
 import { collectionFixture } from '../../../services/payments/collection-fixture.mts'
 import { approveCompletion } from '../../../services/petitions/completion.mts'
 import { lockPetition } from '../../../services/petitions/lock.mts'
-import { pledgeCard } from '../../../services/petitions/pledge.mts'
+import { editPledge, pledgeCard } from '../../../services/petitions/pledge.mts'
 import { serve } from './listener.mts'
 
 const { owner, charity, other, petition, admin, dispatch } = collectionFixture()
@@ -63,7 +63,13 @@ test('only a confirmed open pledge moves to the selected default, preserving amo
   await api.request(path, 200, cookie, body)
   await api.request(path, 409, cookie, body)
   const after = (await pledgeHistory(owner)).pledges
-  expect(after).toContainEqual({ ...target, currentCard: true, cardChangedAt: expect.any(Date) })
+  expect(after).toContainEqual({
+    ...target,
+    revision: expect.any(String),
+    currentCard: true,
+    cardChangedAt: expect.any(Date),
+  })
+  expect(after.find(row => row.charityId === charity)?.revision).not.toBe(target.revision)
   expect(after).toContainEqual(second)
   expect((await pledgeHistory(owner, undefined, 'previous')).pledges).toEqual([second])
   expect(await paymentAccounting(petition)).toEqual(before)
@@ -120,5 +126,129 @@ test('new promises discard the previous card consent and expired promises reject
     await write(
       sql`/* clearChangedPledge */ DELETE FROM revoked_pledges WHERE petition_id = ${petition}`,
     )
+  }
+})
+
+test('editing replaces one exact promise atomically and collects only the final version', async () => {
+  await using api = await serve(true)
+  await using donor = await signIn()
+  const { cookie } = donor
+  const path = `/petitions/${petition}/edit`
+  const card = await attachCard(owner, 'fake-valid-nonce')
+  await pledgeCard(owner, card, petition, charity, 500)
+  const first = (await pledgeHistory(owner)).pledges[0]
+  expect(first.choices.map(row => row.id)).toEqual([other, charity])
+  const body = {
+    charityId: charity,
+    destinationId: other,
+    usdCents: 850,
+    revision: first.revision,
+    confirmed: true,
+  }
+  await api.request(path, 401, '', body)
+  await Promise.all(
+    [
+      { confirmed: false },
+      { revision: 'bogus' },
+      { usdCents: -1 },
+      { usdCents: 1.25 },
+      { cardId: card },
+    ].map(change => api.request(path, 422, cookie, { ...body, ...change })),
+  )
+  await api.request(path, 409, cookie, { ...body, destinationId: charity, usdCents: 500 })
+  await api.request(path, 409, cookie, { ...body, destinationId: admin })
+  expect((await pledgeHistory(owner)).pledges).toEqual([first])
+  {
+    await using tx = await beginTransaction()
+    await lockPetition(tx, petition)
+    await api.request(path, 409, cookie, body)
+  }
+  try {
+    const changes = await Promise.allSettled(
+      [700, 800].map(usdCents =>
+        editPledge(owner, petition, { ...body, destinationId: charity, usdCents }),
+      ),
+    )
+    expect(changes.filter(result => result.status === 'fulfilled')).toHaveLength(1)
+    const edited = (await pledgeHistory(owner)).pledges[0]
+    expect(edited.revision).not.toBe(first.revision)
+    await api.request(path, 409, cookie, body)
+    await api.request(`/petitions/${petition}/revoke`, 409, cookie, {
+      charityId: charity,
+      revision: first.revision,
+    })
+    await attachCard(owner, 'fake-processor-declined-visa-nonce')
+    await api.request(path, 200, cookie, { ...body, revision: edited.revision })
+    const latest = (await pledgeHistory(owner)).pledges
+    expect(latest).toMatchObject([{ charityId: other, pledgedCents: '850', currentCard: false }])
+    const archived = await write(sql`/* checkReplacedPledges */
+      SELECT charity_id,usd_minor_units::text AS cents FROM revoked_pledges
+      WHERE petition_id=${petition} ORDER BY revoked_at
+    `)
+    expect(archived.rows).toEqual([
+      { charity_id: charity, cents: '500' },
+      { charity_id: charity, cents: edited.pledgedCents },
+    ])
+    const ledger = await (await api.request(`/accounting/${petition}`, 200)).json()
+    expect(ledger).toMatchObject({
+      accounting: {
+        pledgedCents: '850',
+        charities: [
+          { charityId: charity, pledgedCents: '0' },
+          { charityId: other, pledgedCents: '850' },
+        ],
+      },
+    })
+    await approveCompletion(admin, petition, 'Verified')
+    await api.request(path, 409, cookie, {
+      ...body,
+      charityId: other,
+      destinationId: charity,
+      revision: latest[0].revision,
+    })
+    await dispatch(1)
+    expect((await pledgeHistory(owner, undefined, 'receipts')).pledges).toMatchObject([
+      { charityId: other, pledgedCents: '850', status: 'settled', choices: [] },
+    ])
+  } finally {
+    await write(
+      sql`/* cleanEditedPledges */ DELETE FROM revoked_pledges WHERE petition_id=${petition}`,
+    )
+  }
+})
+
+test('an occupied beneficiary or expired deadline leaves both pledges intact', async () => {
+  await using api = await serve(true)
+  await using donor = await signIn()
+  const card = await attachCard(owner, 'fake-valid-nonce')
+  await pledgeCard(owner, card, petition, charity, 250)
+  await pledgeCard(owner, card, petition, other, 500)
+  const { pledges } = await pledgeHistory(owner)
+  const target = pledges.find(row => row.charityId === charity)
+  if (!target) throw new Error('Expected first pledge')
+  expect(target.choices.map(choice => choice.id)).toEqual([charity])
+  const path = `/petitions/${petition}/edit`
+  const edit = {
+    charityId: charity,
+    destinationId: other,
+    revision: target.revision,
+    usdCents: 600,
+    confirmed: true,
+  }
+  await api.request(path, 409, donor.cookie, edit)
+  expect((await pledgeHistory(owner)).pledges).toEqual(pledges)
+  await write(
+    sql`/* expireEdit */ INSERT INTO petition_deadlines (petition_id,expires_at) VALUES (${petition},statement_timestamp())`,
+  )
+  await api.request(path, 409, donor.cookie, { ...edit, destinationId: charity })
+  const expired = (await pledgeHistory(owner)).pledges
+  expect(expired).toHaveLength(2)
+  for (const [index, row] of pledges.entries()) {
+    expect(expired[index]).toEqual({
+      ...row,
+      expired: true,
+      expiresAt: expect.any(Date),
+      choices: [],
+    })
   }
 })

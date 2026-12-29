@@ -1,5 +1,6 @@
 import { currentMonth, monthlyAccounting } from '../../../services/payments/monthly.mts'
-import { cursor } from '../../response-helpers.mts'
+import { charityAccounting } from '../../../services/petitions/charity-accounting.mts'
+import { cursor, uuid } from '../../response-helpers.mts'
 import type { Application } from '@jongleberry/api-server'
 import {
   ledgerIndex,
@@ -15,6 +16,14 @@ export function registerAccountingRoutes(app: Application) {
   app.route('/api/v1/accounting/months/:month').get(async ctx => {
     const report = await monthlyAccounting(ctx.params.month ?? '')
     if (!report) return ctx.throw(422, 'Expected a current or past month in YYYY-MM format')
+    return ctx.json(report)
+  })
+  app.route('/api/v1/accounting/charities/:id').get(async ctx => {
+    const charityId = uuid(ctx, ctx.params.id)
+    const active = ctx.query.active
+    if (active !== undefined && active !== 'true') return ctx.throw(422, 'Invalid active filter')
+    const report = await charityAccounting(charityId, cursor(ctx), active === 'true')
+    if (!report) return ctx.throw(404, 'Charity not found')
     return ctx.json(report)
   })
   app.route('/api/v1/accounting/:id').get(async ctx => {

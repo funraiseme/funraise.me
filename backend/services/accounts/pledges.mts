@@ -4,6 +4,8 @@ import { page, pageSize } from '../social/pagination.mts'
 
 type PledgeRow = {
   id: string
+  revision: string
+  choices: { id: string; name: string }[]
   petitionId: string
   title: string | null
   charityId: string
@@ -29,6 +31,19 @@ export async function pledgeHistory(
   // The first read after a successful pledge must include the new row.
   const { rows } = await write<PledgeRow>(sql`/* memberPledgeHistory */
     SELECT concat_ws('|', (extract(epoch FROM p.pledged_at) * 1000000)::bigint, p.petition_id, p.charity_id) AS id,
+           (extract(epoch FROM GREATEST(p.pledged_at, change.changed_at)) * 1000000)::bigint::text AS revision,
+           CASE WHEN done.petition_id IS NULL AND h.post_id IS NULL
+             AND (deadline.expires_at IS NULL OR deadline.expires_at > statement_timestamp())
+           THEN COALESCE((
+             SELECT json_agg(json_build_object('id', beneficiary.id, 'name', beneficiary.name) ORDER BY beneficiary.name, beneficiary.id)
+             FROM petition_charities pc
+             JOIN verified_charities v ON v.charity_id = pc.charity_id
+             JOIN topics beneficiary ON beneficiary.id = v.charity_id
+             WHERE pc.petition_id = p.petition_id AND (pc.charity_id = p.charity_id OR NOT EXISTS (
+               SELECT 1 FROM card_pledges taken WHERE taken.owner_user_id = p.owner_user_id
+                 AND taken.petition_id = p.petition_id AND taken.charity_id = pc.charity_id
+             ))
+           ), '[]'::json) ELSE '[]'::json END AS choices,
            p.petition_id AS "petitionId", CASE WHEN h.post_id IS NULL THEN post.title END AS title,
            p.charity_id AS "charityId", t.name AS "charityName", p.pledged_at AS "pledgedAt",
            change.changed_at AS "cardChangedAt", p.card_id IS NOT DISTINCT FROM a.card_id AS "currentCard",
@@ -67,9 +82,7 @@ export async function pledgeHistory(
   `)
   const { items, nextCursor } = page(rows)
   return {
-    pledges: items.map(({ id, ...pledge }) =>
-      Object.assign(pledge, { revision: id.split('|')[0] }),
-    ),
+    pledges: items.map(({ id: _cursor, ...pledge }) => pledge),
     nextCursor,
     hasNextPage: nextCursor !== null,
   }

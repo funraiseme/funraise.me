@@ -23,7 +23,8 @@ export async function changePledgeCard(ownerId: string, selection: Selection) {
       FROM user_active_cards a
       WHERE p.owner_user_id = ${ownerId} AND p.petition_id = ${petitionId} AND p.charity_id = ${charityId}
         AND a.user_id = p.owner_user_id AND a.card_id = ${cardId} AND p.card_id <> a.card_id
-        AND (extract(epoch FROM p.pledged_at) * 1000000)::bigint = ${revision}::bigint
+        AND (extract(epoch FROM GREATEST(p.pledged_at, (SELECT changed_at FROM pledge_card_changes
+          WHERE owner_user_id=p.owner_user_id AND petition_id=p.petition_id AND charity_id=p.charity_id))) * 1000000)::bigint = ${revision}::bigint
         AND EXISTS (SELECT 1 FROM verified_charities WHERE charity_id = p.charity_id)
         AND NOT EXISTS (SELECT 1 FROM hidden_posts WHERE post_id = p.petition_id)
         AND NOT EXISTS (SELECT 1 FROM petition_completions WHERE petition_id = p.petition_id)

@@ -120,6 +120,9 @@ afterAll(async () => {
 
 test('a guest preview session cannot revoke a member promise', async () => {
   await using api = await serve(true)
+  const progress = await api.request(`${path}/progress`, 200)
+  expect(await progress.json()).toMatchObject({ supporters: expect.any(String) })
+  await api.request(`/petitions/${Bun.randomUUIDv7()}/progress`, 404)
   const sessions = '/preview-sessions'
   const started = await api.request(sessions, 201, '', {})
   const cookie = started.headers.get('set-cookie')?.split(';')[0] ?? ''

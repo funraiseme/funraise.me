@@ -1,7 +1,8 @@
 import { checkMemberAccessibility } from './helpers/accessibility'
 import { signIn } from './helpers/sign-in'
 import { test } from './helpers/test'
-import { expect } from '@playwright/test'
+import { navigateTo, reloadPage } from './helpers/hydration'
+import { expect, type Page } from '@playwright/test'
 
 test('deadline emails require explicit consent and can be disabled across languages', async ({
   page,
@@ -31,4 +32,44 @@ test('deadline emails require explicit consent and can be disabled across langua
   await expect(save).toHaveAccessibleName('Save preferences')
   await expect(reminders).not.toBeChecked()
   await expect(expirations).toBeChecked()
+
+  await test.step('Review and change a pledge amount and beneficiary', () => editPledge(page))
 })
+
+async function editPledge(page: Page) {
+  const card = await page.request.post('/api/v1/payments/cards', {
+    data: { nonce: 'fake-valid-nonce' },
+  })
+  expect(card.ok()).toBe(true)
+  await navigateTo(page, '/')
+  const petition = page.getByRole('article', { name: /Pine & Peak/ })
+  await petition.getByRole('radio', { name: /Evergreen Trails/ }).check()
+  await petition.getByTestId('pledge-amount').fill('5.00')
+  await petition.getByTestId('pledge-confirm').click()
+  await expect(petition.getByText(/Your test pledge/)).toContainText('$5.00')
+  await page.getByTestId('account').click()
+  await page.getByTestId('edit-pledge').click()
+  const review = page.getByTestId('review-pledge-edit')
+  await expect(review).toBeDisabled()
+  await page.getByTestId('pledge-destination').selectOption({ label: 'Repair Together' })
+  await page.getByTestId('edit-pledge-amount').fill('0')
+  await expect(review).toBeDisabled()
+  await page.getByTestId('edit-pledge-amount').fill('9.12')
+  await review.click()
+  const entry = page.getByRole('article')
+  await expect(entry.getByRole('status')).toContainText(
+    'Replace $5.00 for Evergreen Trails with $9.12 for Repair Together?',
+  )
+  await page.getByTestId('revise-pledge').click()
+  await page.getByTestId('edit-pledge-amount').fill('9,13')
+  await review.click()
+  await page.getByTestId('confirm-pledge-edit').click()
+  await expect(page.getByTestId('confirm-pledge-edit')).toHaveCount(0)
+  await reloadPage(page)
+  await expect(entry).toHaveCount(1)
+  await expect(entry).toContainText('$9.13')
+  await expect(entry).toContainText('Repair Together')
+  await page.getByTestId('my-petition').click()
+  await expect(page.getByRole('radio', { name: /Repair Together/ })).toBeDisabled()
+  await expect(page.getByRole('radio', { name: /Evergreen Trails/ })).toBeEnabled()
+}

@@ -1,9 +1,8 @@
-import { changePledgeCard } from '../../../services/petitions/change-card.mts'
+import { confirm, registerChanges } from './changes.mts'
 import { optionalUser, optionalViewerId, requireUser } from '../../auth.mts'
 import { json, uuid } from '../../response-helpers.mts'
 import { petitionError } from '../../petition-error.mts'
 import { registerFulfillment } from './fulfillment.mts'
-import { sendConfirmation } from '../../../services/accounts/email.mts'
 import type { Application } from '@jongleberry/api-server'
 import { previewAccounting } from '../../../services/petitions/accounting.mts'
 import { pledgeCard, revokePledge } from '../../../services/petitions/pledge.mts'
@@ -21,6 +20,7 @@ function resolvePetition(id: string | undefined, preview: boolean) {
 
 export function registerPetitionRoutes(app: Application, preview: boolean) {
   registerFulfillment(app)
+  registerChanges(app, preview)
   if (preview)
     app.route('/api/v1/preview-sessions').post(async ctx => {
       ctx.set('Cache-Control', 'private, no-store')
@@ -44,35 +44,17 @@ export function registerPetitionRoutes(app: Application, preview: boolean) {
     return ctx.json({ petition: { ...petition, id } })
   })
 
-  app.route('/api/v1/petitions/:id/change-card').post(async ctx => {
-    const user = await requireUser(ctx)
-    const petitionId = uuid(ctx, ctx.params.id)
-    const body = await json(ctx)
-    const { revision, confirmed } = body
-    if (
-      Object.keys(body).length !== 4 ||
-      confirmed !== true ||
-      typeof revision !== 'string' ||
-      !/^\d{16}$/u.test(revision)
-    )
-      return ctx.throw(422, 'Confirm a single pledge')
-    const charityId = uuid(ctx, body.charityId)
-    const cardId = uuid(ctx, body.cardId)
-    try {
-      await changePledgeCard(user.id, { petitionId, charityId, cardId, revision })
-    } catch (err) {
-      return petitionError(ctx, err)
-    }
-    return ctx.json({ ok: true })
-  })
-
   app.route('/api/v1/petitions/:id/revoke').post(async ctx => {
     const user = await requireUser(ctx)
     const id = resolvePetition(ctx.params.id, preview)
     if (!id) return ctx.throw(404, 'Petition not found')
-    const charityId = uuid(ctx, (await json(ctx)).charityId)
+    const body = await json(ctx)
+    const charityId = uuid(ctx, body.charityId)
+    const { revision } = body
+    if (revision !== undefined && (typeof revision !== 'string' || !/^\d{16}$/u.test(revision)))
+      return ctx.throw(422, 'Invalid revision')
     try {
-      await revokePledge(user.id, id, charityId)
+      await revokePledge(user.id, id, charityId, revision)
     } catch (err) {
       return petitionError(ctx, err, 409)
     }
@@ -107,13 +89,7 @@ export function registerPetitionRoutes(app: Application, preview: boolean) {
     } catch (err) {
       return petitionError(ctx, err, 422)
     }
-    if (!preview) {
-      try {
-        await sendConfirmation(ownerId, id, charityId)
-      } catch {
-        console.error('Pledge saved but confirmation email could not be sent')
-      }
-    }
+    if (!preview) await confirm(ownerId, id, charityId)
     ctx.setStatus(201)
     return ctx.json({ pledge: { charityId, usdCents } })
   })

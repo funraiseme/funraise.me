@@ -104,7 +104,7 @@ test('a supporter publishes a petition and another user follows their pledge act
   const history = await reader.request.get('/api/v1/me/pledges')
   expect(await history.json()).toStrictEqual({ pledges: [], hasNextPage: false, nextCursor: null })
   await navigateTo(reader, '/people')
-  const author = reader.getByText(name, { exact: true })
+  const author = reader.getByTestId('person-profile').filter({ hasText: name })
   const follow = reader.getByTestId('follow').filter({ visible: true })
   await expect(author).toBeVisible()
   await reader.getByRole('listitem').filter({ has: author }).getByTestId('follow').click()

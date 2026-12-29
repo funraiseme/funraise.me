@@ -3,6 +3,7 @@ import sql from 'sql-template-strings'
 import { psql } from '../../../data-stores/psql/index.mts'
 import { staffPetitions } from '../../../services/admin/index.mts'
 
+import { dismissReports } from '../../../services/social/moderation.mts'
 import { socialFixture } from './social-fixture.mts'
 const { actors, call, topic, approveCharity, getBase } = socialFixture()
 
@@ -230,4 +231,37 @@ test('petition deadlines are optional future UTC instants, preserved across feed
   expect((await call(feed)).posts).toContainEqual(
     expect.objectContaining({ id: cutoff.id, expired: true }),
   )
+})
+
+test('staff can investigate a post and dismiss selected cases atomically with history', async () => {
+  const topicId = await topic('brand', 'Investigation')
+  const { id } = await call(
+    '/posts',
+    1,
+    { type: 'discussion', topicId, title: 'Review cases', body: 'Example' },
+    201,
+  )
+  const first = await call('/reports', 1, { postId: id, reason: 'A' }, 201)
+  const second = await call('/reports', 2, { postId: id, reason: 'B' }, 201)
+  const route = '/reports/bulk/dismiss'
+  const ids = [second.id, first.id]
+  await call(route, 1, { ids }, 403)
+  await call(route, 0, { ids: [] }, 422)
+  await call(route, 0, { ids: [first.id, first.id] }, 422)
+  await call(route, 0, { ids: [first.id, Bun.randomUUIDv7()] }, 409)
+  expect((await call(`/reports?postId=${id}`, 0)).reports).toHaveLength(2)
+  expect(await call(route, 0, { ids })).toEqual({ dismissed: 2 })
+  await call(route, 0, { ids }, 409)
+  const past = await call(`/reports?history=true&postId=${id}`, 0)
+  expect(past.reports).toHaveLength(2)
+  expect(past.reports[0]).toMatchObject({ resolution: 'dismiss', reviewer: expect.any(String) })
+  expect((await call(`/reports?postId=${id}`, 0)).reports).toHaveLength(0)
+  const third = await call('/reports', 1, { postId: id, reason: 'C' }, 201)
+  const fourth = await call('/reports', 2, { postId: id, reason: 'D' }, 201)
+  const results = await Promise.all([
+    dismissReports(actors[0].id, [third.id, fourth.id]),
+    dismissReports(actors[0].id, [fourth.id, third.id]),
+  ])
+  expect(results.filter(Boolean)).toHaveLength(1)
+  expect((await call(`/reports?history=true&postId=${id}`, 0)).reports).toHaveLength(4)
 })

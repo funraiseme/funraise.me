@@ -41,7 +41,13 @@ export function PostCard({ post, viewer, locale, detail = false }: Props) {
           >
             {post.topicName}
           </Link>
-          <span>{post.authorName}</span>
+          <Link
+            prefetch={false}
+            data-pw='post-author'
+            href={href(`/people/${post.authorId}`, locale)}
+          >
+            {post.authorName}
+          </Link>
           {user && user.id !== post.authorId && (
             <Follow
               id={post.authorId}

@@ -1,3 +1,4 @@
+import { pledgeUpdates } from '../notifications/pledge-updates.mts'
 import { closeAccount } from '../accounts/closure.mts'
 import { processVaultRemovals } from './vault-removal.mts'
 import { checkProcessorReport } from './processor-report.mts'
@@ -129,6 +130,10 @@ test('incomplete or ambiguous search results stay frozen and generate sanitized 
   expect((await paymentOperations('review')).items).toMatchObject([
     { id: sale.orderId, reference: sale.id, state: 'uncertain' },
   ])
+  expect((await pledgeUpdates(owner)).map(row => row.kind).toSorted()).toEqual([
+    'approved',
+    'uncertain',
+  ])
   const declined = { ...sale, status: 'processor_declined' }
   search.mockReturnValueOnce(Readable.from([declined]))
   using find = spyOn(api, 'find').mockResolvedValue(declined)
@@ -139,6 +144,10 @@ test('incomplete or ambiguous search results stay frozen and generate sanitized 
     declinedCents: '107',
     settledCents: '0',
   })
+  expect((await pledgeUpdates(owner)).map(row => row.kind).toSorted()).toEqual([
+    'approved',
+    'declined',
+  ])
   expect((await paymentOperations('review')).items).toHaveLength(0)
 })
 

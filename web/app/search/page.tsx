@@ -1,3 +1,4 @@
+import { SearchFilters } from './filters'
 import Link from 'next/link'
 import { Button } from '../../components/ui/button'
 import { discover, type Kind } from '../../lib/api/server/discovery'
@@ -5,7 +6,7 @@ import { accountState } from '../../lib/api/server/account'
 import { More } from '../feed'
 import { postCopy } from '../post-copy'
 import { copy } from '../copy'
-import { href, language, words, type SearchPage } from '../words'
+import { href, language, words, type Query, type SearchPage } from '../words'
 
 export const dynamic = 'force-dynamic'
 const categories: Kind[] = ['petition', 'discussion', 'charity', 'topic']
@@ -14,6 +15,24 @@ export async function generateMetadata({ searchParams }: SearchPage) {
   return {
     title: language(await searchParams) === 'es' ? 'Buscar · funraise.me' : 'Search · funraise.me',
   }
+}
+
+function filters(query: Query) {
+  const kind = categories.find(entry => entry === query.type) ?? 'petition'
+  const q = typeof query.q === 'string' ? query.q.trim() : ''
+  const posts = kind === 'petition' || kind === 'discussion'
+  const sort = posts && query.sort === 'trending' ? 'trending' : undefined
+  const category =
+    kind !== 'charity'
+      ? ['person', 'brand', 'charity'].find(value => value === query.category)
+      : undefined
+  const position = sort
+    ? /^\d{1,9}\|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/iu
+    : /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/iu
+  const cursor =
+    typeof query.cursor === 'string' && position.test(query.cursor) ? query.cursor : undefined
+  const valid = q.length <= 100 && !q.includes('\0')
+  return { kind, q, posts, sort, category, cursor, valid }
 }
 
 export default async function Search({ searchParams }: SearchPage) {
@@ -27,19 +46,11 @@ export default async function Search({ searchParams }: SearchPage) {
     topic: text.topics,
     charity: es ? 'Organizaciones verificadas' : 'Verified charities',
   }
-  const kind = categories.find(entry => entry === query.type) ?? 'petition'
-  const q = typeof query.q === 'string' ? query.q.trim() : ''
-  const cursor =
-    typeof query.cursor === 'string' &&
-    /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/iu.test(query.cursor)
-      ? query.cursor
-      : undefined
-  const valid = q.length <= 100 && !q.includes('\0')
+  const { kind, q, posts, sort, category, cursor, valid } = filters(query)
   const [results, { preview }] = await Promise.all([
-    valid ? discover(kind, q || undefined, cursor) : null,
+    valid ? discover(kind, q || undefined, cursor, undefined, sort, category) : null,
     accountState(),
   ])
-  const posts = kind === 'petition' || kind === 'discussion'
   return (
     <div
       className='stack narrow'
@@ -51,7 +62,7 @@ export default async function Search({ searchParams }: SearchPage) {
           method='get'
           action='/search'
           className='panel stack'
-          key={JSON.stringify([kind, q])}
+          key={JSON.stringify([kind, q, sort, category])}
         >
           {es && (
             <input
@@ -70,23 +81,13 @@ export default async function Search({ searchParams }: SearchPage) {
               maxLength={100}
             />
           </label>
-          <label>
-            {es ? 'Buscar en' : 'Search in'}
-            <select
-              name='type'
-              defaultValue={kind}
-              data-pw='search-kind'
-            >
-              {categories.map(value => (
-                <option
-                  key={value}
-                  value={value}
-                >
-                  {labels[value]}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SearchFilters
+            kind={kind}
+            locale={locale}
+            labels={labels}
+            category={category}
+            sort={sort}
+          />
           <Button
             label={es ? 'Buscar' : 'Search'}
             data-pw='run-search'
@@ -94,6 +95,13 @@ export default async function Search({ searchParams }: SearchPage) {
         </form>
       </search>
       <h2>{labels[kind]}</h2>
+      {sort && (
+        <p className='note'>
+          {es
+            ? 'Ordenadas por participantes únicos que respondieron o se comprometieron en los últimos siete días.'
+            : 'Ranked by distinct people who replied or pledged in the last seven days.'}
+        </p>
+      )}
       {!valid && <p role='alert'>{text.invalid}</p>}
       {results?.items.length === 0 && (
         <output>
@@ -123,7 +131,7 @@ export default async function Search({ searchParams }: SearchPage) {
       <More
         path='/search'
         locale={locale}
-        query={{ q, type: kind }}
+        query={{ q, type: kind, sort, category }}
         cursor={results?.nextCursor ?? null}
       />
     </div>

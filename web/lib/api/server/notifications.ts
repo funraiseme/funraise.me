@@ -2,7 +2,17 @@ import { ApiError } from '@vouchington/api-client'
 import { notFound } from 'next/navigation'
 import { serverApi } from './instance'
 
+export type Update = {
+  key: string
+  petitionId: string
+  title: string | null
+  charity: string
+  kind: 'approved' | 'settlement' | 'declined' | 'uncertain' | 'refund' | 'payout'
+  occurredAt: string
+  cents: string | null
+}
 type Inbox = {
+  updates: Update[]
   preferences: { reminders: boolean; expirations: boolean }
   items: {
     id: string

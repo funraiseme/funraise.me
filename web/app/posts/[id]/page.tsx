@@ -1,3 +1,4 @@
+import { Progress } from '../progress'
 import { StructuredPage } from '../../structured-page'
 import { entityMetadata } from '../../discovery-metadata'
 import { Fulfillment } from '../../components/fulfillment'
@@ -35,6 +36,12 @@ export default async function Page({ params, searchParams }: EntityPage) {
         locale={locale}
         detail
       />
+      {post.type === 'petition' && (
+        <Progress
+          post={post}
+          locale={locale}
+        />
+      )}
       {viewer.user && post.type === 'petition' && (
         <Fulfillment
           id={post.id}

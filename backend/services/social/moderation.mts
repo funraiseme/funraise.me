@@ -43,20 +43,30 @@ type Report = {
   reason: string
   title: string
   body: string
+  resolution: string | null
+  resolvedAt: Date | null
+  reviewer: string | null
   reporterName: string
   createdAt: Date
 }
 
-export async function openReports(actorId: string, cursor?: string) {
+export async function openReports(
+  actorId: string,
+  cursor?: string,
+  history = false,
+  postId?: string,
+) {
   const { rows } = await write<Report>(sql`/* openReports */
-    SELECT r.id, r.post_id AS "postId", r.reply_id AS "replyId", r.reason,
+    SELECT r.resolution, r.resolved_at AS "resolvedAt", reviewer.name AS reviewer, r.id, r.post_id AS "postId", r.reply_id AS "replyId", r.reason,
            p.title, COALESCE(reply.body, d.body) AS body, u.name AS "reporterName", r.created_at AS "createdAt"
     FROM content_reports r
     JOIN posts p ON p.id = r.post_id
     JOIN post_details d ON d.post_id = r.post_id
     JOIN user_profiles u ON u.user_id = r.reporter_user_id
     LEFT JOIN post_replies reply ON reply.id = r.reply_id
-    WHERE r.resolution IS NULL AND (${cursor ?? null}::uuid IS NULL OR r.id < ${cursor ?? null})
+    LEFT JOIN user_profiles reviewer ON reviewer.user_id = r.resolved_by_id
+    WHERE (r.resolution IS NOT NULL)=${history}
+      AND (${postId ?? null}::uuid IS NULL OR r.post_id=${postId ?? null}) AND (${cursor ?? null}::uuid IS NULL OR r.id < ${cursor ?? null})
       AND EXISTS (SELECT 1 FROM users WHERE id = ${actorId} AND role IN ('staff','moderator','admin'))
     ORDER BY r.id DESC LIMIT ${pageSize + 1}
   `)
@@ -84,4 +94,24 @@ export async function resolveReport(actorId: string, reportId: string, action: '
     SELECT ${action}, ${actorId}::uuid, id FROM decision
   `)
   return result.rowCount === 1
+}
+
+export async function dismissReports(actorId: string, ids: string[]) {
+  await using tx = await beginTransaction()
+  // lock-reason: prevents: conflicting bulk resolutions by locking selected open cases in ID order; writer: dismissReports.
+  const result = await tx(sql`/* dismissSelectedReports */
+   WITH selected AS (
+     SELECT id FROM content_reports WHERE id=ANY(${ids}::uuid[]) AND resolution IS NULL
+       AND EXISTS(SELECT 1 FROM users WHERE id=${actorId} AND role IN ('staff','moderator','admin'))
+     ORDER BY id FOR NO KEY UPDATE
+   ), decisions AS (
+     UPDATE content_reports r SET resolution='dismiss',resolved_at=now(),resolved_by_id=${actorId}
+     FROM selected s WHERE s.id=r.id AND r.resolution IS NULL RETURNING r.id
+   )
+   INSERT INTO admin_decision_events (decision,operator_key,record_key)
+   SELECT 'dismiss',${actorId}::uuid,id FROM decisions
+ `)
+  if (result.rowCount !== ids.length) return false
+  await tx.commit()
+  return true
 }

@@ -7,6 +7,7 @@ test('search keeps result types separate and preserves the selected language', a
   await expect(page.getByTestId('search')).toHaveAttribute('href', '/search')
   await page.getByTestId('search-query').fill('repair')
   await page.getByTestId('run-search').click()
+  await expect(page).toHaveURL(/[?&]q=repair(?:&|$)/u)
   const hits = page.getByTestId('search-result')
   await expect(hits.filter({ hasText: 'Pine & Peak' })).toHaveCount(1)
   await page.getByTestId('search-kind').selectOption('discussion')
@@ -52,4 +53,33 @@ test('only public pages expose localized discovery links and social metadata', a
   )
   await navigateTo(page, '/account')
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
+})
+
+test('readers filter trending petitions by topic and explore the author’s public posts', async ({
+  page,
+}) => {
+  await navigateTo(page, '/search')
+  await page.getByTestId('search-query').fill('repair')
+  await page.getByTestId('search-sort').selectOption('trending')
+  await page.getByTestId('search-category').selectOption('person')
+  await page.getByTestId('run-search').click()
+  await expect(page.getByText('No matches. Try different keywords.')).toBeVisible()
+  await page.getByTestId('search-category').selectOption('brand')
+  await page.getByTestId('run-search').click()
+  await expect(page.getByTestId('search-sort')).toHaveValue('trending')
+  await page.getByTestId('search-result').filter({ hasText: 'Pine & Peak' }).click()
+  await page.getByTestId('post-author').click()
+  await expect(page).toHaveURL('/people/019d1100-0000-7000-8000-000000000001')
+  await expect(page.getByRole('heading', { name: 'River' })).toBeVisible()
+  const contributions = page.getByTestId('member-contribution')
+  await expect(contributions.filter({ hasText: 'Pine & Peak' })).toBeVisible()
+  await page.getByTestId('member-tab').filter({ hasText: 'Discussions' }).click()
+  await expect(contributions.filter({ hasText: 'repair program' })).toBeVisible()
+  await page.getByTestId('member-tab').filter({ hasText: 'Replies' }).click()
+  await expect(page.getByText('No public activity in this section yet.')).toBeVisible()
+  await page.getByTestId('language').click()
+  await expect(page.getByTestId('member-tab').filter({ hasText: 'Respuestas' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
 })

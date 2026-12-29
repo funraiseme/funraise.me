@@ -19,7 +19,11 @@ type Petition = {
   queued: boolean
   challenged: boolean
 }
-type Report = {
+export type Report = {
+  postId: string
+  resolution: 'hide' | 'dismiss' | null
+  reviewer: string | null
+  resolvedAt: string | null
   replyId: string | null
   createdAt: string
   id: string
@@ -35,9 +39,9 @@ export function petitions(cursor?: string) {
     searchParams: { cursor },
   })
 }
-export function reports(cursor?: string) {
+export function reports(cursor?: string, history = false, postId?: string) {
   return serverApi.get<Page & { reports: Report[] }>('/api/v1/reports', {
-    searchParams: { cursor },
+    searchParams: { cursor, history, postId },
   })
 }
 export function accounts(cursor?: string) {

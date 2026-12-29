@@ -1,4 +1,5 @@
 import { HistoryFilters, PaymentHelp } from './payment-help'
+import { EditPledge } from './edit-pledge'
 import { ChangeCard } from './change-card'
 import { calendar } from '../app/dates'
 import Link from 'next/link'
@@ -59,7 +60,7 @@ export async function MyPledges({
       {pledges.map(item => (
         <article
           className='panel'
-          key={`${item.petitionId}:${item.charityId}`}
+          key={`${item.petitionId}:${item.charityId}:${item.revision}`}
         >
           <div className='row between'>
             <b>{item.charityName}</b>
@@ -116,6 +117,12 @@ export async function MyPledges({
                     ? 'Tarjeta anterior'
                     : 'Previous card'}
               </p>
+              {item.choices.length > 0 && (
+                <EditPledge
+                  es={es}
+                  pledge={item}
+                />
+              )}
               {!item.currentCard && (
                 <ChangeCard
                   key={`${cardId}:${item.revision}`}
@@ -156,6 +163,7 @@ export async function MyPledges({
           )}
           {item.status === 'pledged' && !item.expired && (
             <CancelPledge
+              revision={item.revision}
               es={es}
               petitionId={item.petitionId}
               charityId={item.charityId}

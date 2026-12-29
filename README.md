@@ -34,6 +34,20 @@ lists the latest 30 entries per category. Moderation and eligibility checks run 
 serving search results or cached covers. Small S3 covers up to 128 KiB can stay in
 Valkey for five minutes.
 
+Public member profiles show authored petitions, discussions and visible replies.
+Search can filter by topic category and order posts by newest or trending. Trending
+counts distinct participants over seven days using up to 5,000 recent visible replies
+and 5,000 recent active pledges. Suspended and closed accounts do not contribute.
+
+Petition pages offer native sharing and a localized copy link. Milestones illustrate
+pledge totals. Only staff approval and a separate collection request can start charging.
+A supporter who chooses multiple charities counts once in the progress timeline.
+
+Charity profiles link active petitions, eligible reviews and a downloadable public
+report across petitions. The report separates commitments, settlements, deductions,
+grants and the remaining balance. Hidden titles stay private even when transactions
+remain in the totals.
+
 Members can opt into deadline reminders and expiration emails separately. From Account,
 export personal data in pages, clear the inbox or confirm deletion by email. Resolve
 open financial obligations first. Deletion removes local payment credentials and
@@ -42,6 +56,11 @@ remain. The worker requests removal of vaulted sandbox cards and tracks outstand
 reaches the 100,000-record transaction limit.
 
 ## From pledge to grant
+
+Before approval or expiry, a member can review and confirm a new amount or beneficiary.
+The edit retains the original card and records a cancellation and replacement together.
+If the pledge changed or the member already pledged to the destination charity, the
+whole edit fails and the member can reload to see their current commitments.
 
 The private funraiseme-infra repository owns staging preflight and release evidence.
 The Terms page explains that approval can lead to immediate collection. There is no
@@ -181,6 +200,10 @@ cannot recall an in-flight payment. Check **Staff → Payments** for held charge
 
 ### Notifications and receipts
 
+The inbox shows up to 20 recent private pledge updates. These include approval,
+declined or unresolved collections, settlements, refunds and grants. Clearing social
+notifications leaves these financial records available.
+
 The private inbox lists replies and new followers. Unfollowing removes the notification,
 and moderation hides affected content from the inbox. Members can mark individual items
 as read. **My pledges** shows amounts, deadlines, settlement receipts and recorded refunds.
@@ -188,6 +211,10 @@ Sandbox receipts are not tax documents. The [operator guide](docs/PAYMENTS.md) c
 email delivery, uncertain outcomes and refund reconciliation.
 
 ### Staff and payments
+
+Staff can filter reports by post, inspect prior decisions and confirm dismissal
+of up to 30 open reports together. If any case has already been resolved, the batch
+is rolled back. Hiding content remains an individual decision.
 
 Replacing the default card affects future pledges. In **My pledges**, donors can
 confirm moving one eligible open pledge to that card. Approval, expiration, a changed

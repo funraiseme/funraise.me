@@ -1,4 +1,5 @@
 import { pageMetadata } from '../discovery-metadata'
+import { Updates } from './updates'
 import { Preferences } from './preferences'
 import { calendar } from '../dates'
 import Link from 'next/link'
@@ -16,7 +17,7 @@ export default async function Page({ searchParams }: SearchPage) {
   const locale = language(query)
   if (!user) return <SignIn locale={locale} />
   const es = locale === 'es'
-  const { items, nextCursor, preferences } = await notifications(query.cursor)
+  const { items, nextCursor, preferences, updates } = await notifications(query.cursor)
   const date = calendar[locale].minute
   return (
     <section
@@ -30,6 +31,13 @@ export default async function Page({ searchParams }: SearchPage) {
         reminders={preferences.reminders}
         expirations={preferences.expirations}
       />
+      {!query.cursor && (
+        <Updates
+          items={updates}
+          locale={locale}
+        />
+      )}
+      <h2>{es ? 'Actividad social' : 'Social activity'}</h2>
       {!items.length && <p>{words[locale].empty}</p>}
       {items.map(item => (
         <article

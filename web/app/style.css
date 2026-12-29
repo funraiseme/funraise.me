@@ -775,3 +775,46 @@ button.menu-toggle {
     padding-top: 56px;
   }
 }
+.journey {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.journey li,
+.movement {
+  border-top: 1px solid var(--border);
+  padding-block: 0.75rem;
+  gap: 0.4rem;
+}
+.journey li {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.journey time {
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+progress {
+  width: 100%;
+  accent-color: var(--primary);
+}
+.placeholder div {
+  background: var(--muted);
+  border-radius: var(--radius);
+  height: 9rem;
+}
+.placeholder div:first-of-type {
+  width: 55%;
+  height: 2rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .placeholder {
+    animation: loading 1s ease-in-out infinite alternate;
+  }
+  @keyframes loading {
+    to {
+      opacity: 0.45;
+    }
+  }
+}

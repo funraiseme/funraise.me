@@ -2,6 +2,7 @@ import { applyRateLimitResult } from '@vouchington/rate-limit'
 import { limitSocial } from '../../guard.mts'
 import { registerDiscovery } from './discovery.mts'
 import { preferences, setPreferences } from '../../../services/notifications/preferences.mts'
+import { pledgeUpdates } from '../../../services/notifications/pledge-updates.mts'
 import { inbox, markRead } from '../../../services/notifications/index.mts'
 import type { Application } from '@jongleberry/api-server'
 import { optionalUser, optionalViewerId, requireUser } from '../../auth.mts'
@@ -20,11 +21,12 @@ export function registerSocialRoutes(app: Application) {
   app.route('/api/v1/notifications').get(async ctx => {
     ctx.set('Cache-Control', 'private, no-store')
     const user = await requireUser(ctx)
-    const [messages, settings] = await Promise.all([
+    const [messages, settings, updates] = await Promise.all([
       inbox(user.id, cursor(ctx)),
       preferences(user.id),
+      pledgeUpdates(user.id),
     ])
-    return ctx.json({ ...messages, preferences: settings })
+    return ctx.json({ ...messages, updates, preferences: settings })
   })
   app.route('/api/v1/notifications/preferences').post(async ctx => {
     ctx.set('Cache-Control', 'private, no-store')

@@ -2,7 +2,7 @@ import sql from 'sql-template-strings'
 import { write } from '../../data-stores/psql/index.mts'
 import { page, pageSize } from './pagination.mts'
 
-export async function users(viewerId: string | null, cursor?: string) {
+export async function users(viewerId: string | null, cursor?: string, id?: string) {
   const { rows } = await write<{
     id: string
     name: string
@@ -11,7 +11,8 @@ export async function users(viewerId: string | null, cursor?: string) {
     SELECT profile.user_id AS id, profile.name, follow.followed_user_id IS NOT NULL AS following
     FROM user_profiles profile LEFT JOIN user_follows follow
       ON follow.follower_user_id = ${viewerId} AND follow.followed_user_id = profile.user_id
-    WHERE (${cursor ?? null}::uuid IS NULL OR profile.user_id < ${cursor ?? null})
+    WHERE (${id ?? null}::uuid IS NULL OR profile.user_id = ${id ?? null})
+      AND (${cursor ?? null}::uuid IS NULL OR profile.user_id < ${cursor ?? null})
       AND NOT EXISTS (SELECT 1 FROM account_closures WHERE user_id = profile.user_id)
       AND NOT EXISTS (SELECT 1 FROM user_suspensions WHERE user_id = profile.user_id)
     ORDER BY profile.user_id DESC LIMIT ${pageSize + 1}
