@@ -43,7 +43,7 @@ export async function exportAccount(userId: string, after?: string) {
       FROM card_pledges p LEFT JOIN pledge_card_changes h USING (owner_user_id,petition_id,charity_id)
       LEFT JOIN payment_charges c USING (owner_user_id,petition_id,charity_id)
       LEFT JOIN payment_entries e ON e.charge_id=c.id AND e.kind='settlement'
-      WHERE p.owner_user_id=${userId}
+      WHERE p.owner_user_id=${userId} AND c.state IS DISTINCT FROM 'replaced'
       UNION ALL
       SELECT 'cancellation', id, id, jsonb_build_object('petitionId',petition_id,'charityId',charity_id,
         'usdCents',usd_minor_units::text,'pledgedAt',pledged_at,'canceledAt',revoked_at)

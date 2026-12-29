@@ -1,42 +1,11 @@
-import { once } from 'node:events'
-import { createServer } from 'node:http'
+import { serve } from './account-fixture.mts'
+import { limitEmail } from '../../guard.mts'
 import { expect, spyOn, test } from 'bun:test'
 import { SESClient, SendEmailCommand } from '@aws-sdk/client-ses'
-import { createApp } from '@jongleberry/api-server'
 import sql from 'sql-template-strings'
-import { guard, limitEmail } from '../../guard.mts'
 import { psql } from '../../../data-stores/psql/index.mts'
 import { sendConfirmation, sendMessage, signInMessage } from '../../../services/accounts/email.mts'
 import { createPetition } from '../../../services/petitions/create.mts'
-import { registerAccounts } from './index.mts'
-
-if (!new URL(process.env.DATABASE_URL ?? '').pathname.startsWith('/voucha-tmp-')) {
-  throw new Error('Account integration tests require a temporary database')
-}
-
-async function serve(preview: boolean, guarded: boolean) {
-  const app = createApp()
-  registerAccounts(app, preview)
-  app.route('/health').get(ctx => ctx.json({ ok: true }))
-  const server = createServer(guarded ? guard(app.callback(), preview) : app.callback())
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  const address = server.address()
-  if (!address || typeof address === 'string') throw new Error('No account listener')
-  const origin = `http://127.0.0.1:${address.port}`
-  return {
-    origin,
-    post(path: string, body: object, headers: Record<string, string> = {}) {
-      return fetch(`${origin}/api/v1/auth/${path}`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', ...headers },
-        body: JSON.stringify(body),
-      })
-    },
-    [Symbol.asyncDispose]: () => server[Symbol.asyncDispose](),
-  }
-}
-
 test('image posts need an allowed origin before reaching the route', async () => {
   await using api = await serve(true, true)
   const target = `${api.origin}/api/v1/posts/${Bun.randomUUIDv7()}/image`
@@ -202,75 +171,5 @@ test('non-preview mail uses the verified address and locale and never returns a 
     if (previous === undefined) Reflect.deleteProperty(process.env, 'EMAIL_FROM')
     else process.env.EMAIL_FROM = previous
     await cleanConfirmation(email, petition, charity)
-  }
-})
-
-async function signInForPrivacy(api: Awaited<ReturnType<typeof serve>>, email: string) {
-  const response = await api.post('challenges', { email, name: 'Reader' })
-  const { challengeId, previewCode } = await response.json()
-  const login = await api.post('sessions', { challengeId, code: previewCode })
-  const { user } = await login.json()
-  if (typeof user.id !== 'string') throw new Error('Expected a verified member')
-  return { id: user.id, cookie: login.headers.get('set-cookie')?.split(';')[0] ?? '' }
-}
-
-test('private export pages, inbox retention and single-session deletion use the authenticated identity', async () => {
-  await using api = await serve(true, false)
-  const email = `${Bun.randomUUIDv7()}@example.test`
-  const first = await signInForPrivacy(api, email)
-  const second = await signInForPrivacy(api, email)
-  const other = await signInForPrivacy(api, `${Bun.randomUUIDv7()}@example.test`)
-  const base = `${api.origin}/api/v1/me`
-  function request(path: string, cookie: string, data?: object) {
-    return fetch(base + path, {
-      method: data ? 'POST' : 'GET',
-      headers: { 'content-type': 'application/json', cookie },
-      body: data && JSON.stringify(data),
-    })
-  }
-  try {
-    expect((await request('/export', '')).status).toBe(401)
-    expect((await request('/export?cursor=bad', first.cookie)).status).toBe(422)
-    expect((await request('/clear-inbox', first.cookie, { confirm: false })).status).toBe(422)
-    expect((await request('/delete', first.cookie, {})).status).toBe(422)
-    const inserted = await psql.write(sql`/* seedPrivacyExport */
-      WITH notices AS (
-        INSERT INTO user_notifications(user_id,actor_user_id)
-        VALUES (${first.id},${other.id}),(${other.id},${first.id})
-      )
-      INSERT INTO posts(author_user_id,title,type)
-      SELECT ${first.id},'A personal post','discussion' FROM generate_series(1,100)
-    `)
-    expect(inserted.rowCount).toBe(100)
-    expect((await request('/clear-inbox', first.cookie, { confirm: true })).status).toBe(200)
-    const inbox = await psql.write(sql`/* retainedInbox */
-      SELECT user_id FROM user_notifications WHERE user_id IN (${first.id},${other.id}) LIMIT 2
-    `)
-    expect(inbox.rows).toEqual([{ user_id: other.id }])
-    const result = await request('/export', first.cookie)
-    expect(result.headers.get('Cache-Control')).toBe('private, no-store')
-    const { records, nextCursor } = await result.json()
-    expect(records).toHaveLength(100)
-    expect(records[0]).toMatchObject({ category: 'account', fields: { name: 'Reader', email } })
-    expect(JSON.stringify(records)).not.toContain(other.id)
-    const last = await request(`/export?cursor=${encodeURIComponent(nextCursor)}`, first.cookie)
-    expect(await last.json()).toMatchObject({ nextCursor: null, records: [{ category: 'post' }] })
-    const challenge = await request('/deletion-code', first.cookie, {})
-    const { challengeId, previewCode } = await challenge.json()
-    const confirm = { challengeId, code: previewCode, confirm: true }
-    expect((await request('/delete', second.cookie, confirm)).status).toBe(403)
-    expect((await request('/delete', first.cookie, confirm)).status).toBe(200)
-    expect((await request('/export', first.cookie)).status).toBe(401)
-    expect((await request('/export', second.cookie)).status).toBe(401)
-    expect((await request('/export', other.cookie)).status).toBe(200)
-    const replaced = await signInForPrivacy(api, email)
-    expect(replaced.id).not.toBe(first.id)
-    await api.post('logout', {}, { cookie: replaced.cookie })
-    await psql.write(sql`/* removeReplacement */ DELETE FROM users WHERE id=${replaced.id}`)
-  } finally {
-    await Promise.all([second, other].map(user => api.post('logout', {}, { cookie: user.cookie })))
-    await psql.write(sql`/* clearPrivacyExport */
-      WITH removed AS (DELETE FROM posts WHERE author_user_id=${first.id})
-      DELETE FROM users WHERE id IN (${first.id},${other.id})`)
   }
 })

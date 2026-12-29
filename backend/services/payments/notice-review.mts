@@ -35,7 +35,7 @@ export async function resolvePaymentNotice(
         AND n.claimed_at < now() - INTERVAL '15 minutes'
         AND n.claimed_at >= ${claimedAt}::timestamptz
         AND n.claimed_at < ${claimedAt}::timestamptz + INTERVAL '1 millisecond'
-        AND EXISTS (SELECT 1 FROM payment_charges c WHERE c.id = n.charge_id AND c.state IN ('settled','declined'))
+        AND EXISTS (SELECT 1 FROM payment_charges c WHERE c.id = n.charge_id AND c.state IN ('settled','declined','replaced'))
         AND EXISTS (SELECT 1 FROM users u WHERE u.id = ${adminId} AND u.role = 'admin'
           AND NOT EXISTS (SELECT 1 FROM user_suspensions s WHERE s.user_id = u.id))
         AND (NOT ${retry} OR NOT EXISTS (

@@ -12,6 +12,7 @@ export type Query = {
   view?: string
   following?: string
   cursor?: string
+  activity?: string
   topic?: string
 }
 export type SearchPage = { searchParams: Promise<Query> }

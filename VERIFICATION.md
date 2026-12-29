@@ -67,7 +67,11 @@ and audit history are outside its scope. Leave it unset until retention is appro
 Run `bash ci/tests/package-release.test.sh ../funraiseme-infra/ci/receive.sh`
 in an uncredentialed shell with a trusted local infrastructure checkout. This
 tests the receiving code against a synthetic release and a changed component.
-For a rollback rehearsal, run the previous trusted release's admin, petition
+Review [payment migration compatibility](docs/PAYMENTS.md#replace-a-declined-payment)
+before rolling back. The new Valkey session index requires members to sign in
+again when replacing pre-index API instances. Drain those instances before
+enabling remote sign-out. A rollback must preserve the two-part session check.
+For a rollback rehearsal, run a compatible previous release's admin, petition
 and accounting API tests against a disposable database upgraded by the candidate
 with a dedicated Valkey instance. Keep the upgraded schema in place. Do not
 run an old migration image during rollback.
@@ -195,11 +199,11 @@ Vouchington-only services are outside this repository's current build.
 
 ## SQL advisory review
 
-The current scan leaves 69 SQL advisories visible. The UUID predicate, OFFSET and
+The current scan leaves 71 SQL advisories visible. The UUID predicate, OFFSET and
 SQL shape checks each flag the same eight procedural migration blocks for enum creation and
 a deferred foreign key. These blocks contain no transformed UUID predicates or
 OFFSET clauses or banned query shapes. Runtime pagination queries still fail
-closed on unresolved SQL. Seven helper calls have unresolved transaction membership and 33 queries
+closed on unresolved SQL. Seven helper calls have unresolved transaction membership and 35 queries
 cannot be fully recovered. The closure and administrator checks cross transaction boundaries the analyzer
 cannot fully trace. The suspension lock and write share one SQL statement.
 Autocommit releases the lock only after that statement finishes.
@@ -252,7 +256,11 @@ with EXPLAIN ANALYZE. The collection test runs 32 pledges from 16 donors through
 GlideMQ worker. Compare the Bun test duration on like hardware. The provider lane
 rate limit is included. Only correctness is asserted, never machine-specific timing.
 Failure tests open an unavailable database, simulate rejected queue writes, and
-disconnect the processor after a durable claim. No live service is stopped.
+disconnect the processor after a durable claim. The worker interruption test exits a child process after it commits its claim
+and before recording a gateway response. A replacement worker must leave
+the charge unresolved until settlement evidence arrives. The restore rehearsal
+disconnects an uncommitted schema change on the restored copy and verifies
+that every table fingerprint still matches. No live service is stopped.
 
 The sustained load test interleaves public reads with 32 waves of 128 pledges
 from 2,048 donors and checks both charities' totals and distinct donor counts.

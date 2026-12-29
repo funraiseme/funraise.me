@@ -5,6 +5,7 @@ import { registerStatementRoute } from './statement.mts'
 import { registerNoticeRoute } from './notice.mts'
 import { registerReleaseRoutes } from './releases.mts'
 import { requestGrant, decideGrant } from '../../../services/payments/grants.mts'
+import { grantAllocations } from '../../../services/admin/allocations.mts'
 import { paymentOperations } from '../../../services/admin/payments.mts'
 import { petitionError } from '../../petition-error.mts'
 import type { Application } from '@jongleberry/api-server'
@@ -40,7 +41,14 @@ export function registerAdminRoutes(app: Application) {
   app.route('/api/v1/admin/audit').get(async ctx => {
     ctx.set('Cache-Control', 'private, no-store')
     await requireStaff(ctx, true)
-    return ctx.json(await decisions(cursor(ctx)))
+    if (ctx.query.scope !== undefined && ctx.query.scope !== 'access')
+      return ctx.throw(422, 'Unknown audit scope')
+    return ctx.json(await decisions(cursor(ctx), ctx.query.scope === 'access'))
+  })
+  app.route('/api/v1/admin/grants').get(async ctx => {
+    ctx.set('Cache-Control', 'private, no-store')
+    await requireStaff(ctx, true)
+    return ctx.json(await grantAllocations(cursor(ctx)))
   })
   app.route('/api/v1/admin/payments').get(async ctx => {
     await requireStaff(ctx, true)
@@ -54,15 +62,25 @@ export function registerAdminRoutes(app: Application) {
           'submitted',
           'settled',
           'declined',
+          'replaced',
           'uncertain',
           'refunds',
+          'grants',
           'review',
           'disputes',
         ].includes(state))
     ) {
       return ctx.throw(422, 'Unknown payment state')
     }
-    return ctx.json(await paymentOperations(state, cursor(ctx)))
+    const charity = ctx.query.charity
+    if (charity !== undefined && state !== 'grants') return ctx.throw(422, 'Expected grant filter')
+    return ctx.json(
+      await paymentOperations(
+        state,
+        cursor(ctx),
+        charity === undefined ? undefined : uuid(ctx, charity),
+      ),
+    )
   })
   registerNoticeRoute(app)
   registerReleaseRoutes(app)

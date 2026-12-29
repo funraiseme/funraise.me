@@ -5,6 +5,8 @@ import { words } from '../words'
 import { Overview } from './overview'
 import { Audit } from './audit'
 import { Settings } from './settings'
+import { notFound } from 'next/navigation'
+import { Grants } from './grants'
 import { Operations } from './operations'
 import { ReviewFulfillment } from '../components/fulfillment'
 import Link from 'next/link'
@@ -15,8 +17,9 @@ import { Manage } from './manage'
 export const dynamic = 'force-dynamic'
 export const generateMetadata = pageMetadata('administration')
 
-type Params = { lang?: string; tab?: string; cursor?: string; state?: string }
+type Params = { charity?: string; lang?: string; tab?: string; cursor?: string; state?: string }
 async function Panel({
+  charity,
   tab,
   role,
   userId,
@@ -25,6 +28,13 @@ async function Panel({
   state,
 }: Params & { tab: string; role: string; userId: string; es: boolean }) {
   const admin = role === 'admin'
+  if (
+    charity !== undefined &&
+    (state !== 'grants' ||
+      typeof charity !== 'string' ||
+      !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/iu.test(charity))
+  )
+    notFound()
   if (admin && tab === 'overview')
     return (
       <Overview
@@ -35,6 +45,14 @@ async function Panel({
   if (admin && tab === 'audit')
     return (
       <Audit
+        access={state === 'access'}
+        es={es}
+        cursor={cursor}
+      />
+    )
+  if (admin && tab === 'grants')
+    return (
+      <Grants
         es={es}
         cursor={cursor}
       />
@@ -42,6 +60,7 @@ async function Panel({
   if (admin && tab === 'payments')
     return (
       <Operations
+        charity={charity}
         userId={userId}
         es={es}
         cursor={cursor}
@@ -89,7 +108,7 @@ async function Panel({
 }
 
 export default async function Admin({ searchParams }: { searchParams: Promise<Params> }) {
-  const [user, { lang, tab = 'petitions', cursor, state }] = await Promise.all([
+  const [user, { lang, tab = 'petitions', cursor, state, charity }] = await Promise.all([
     currentUser(),
     searchParams,
   ])
@@ -110,6 +129,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Pa
     ...(user.role === 'admin' && {
       overview: es ? 'Resumen' : 'Overview',
       audit: es ? 'Auditoría' : 'Audit log',
+      grants: es ? 'Subvenciones' : 'Grants',
       payments: es ? 'Pagos' : 'Payments',
       accounts: es ? 'Cuentas' : 'Accounts',
       settings: es ? 'Permisos' : 'Permissions',
@@ -141,6 +161,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Pa
         ))}
       </nav>
       <Panel
+        charity={charity}
         state={state}
         es={es}
         tab={tab}

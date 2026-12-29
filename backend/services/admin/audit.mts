@@ -10,12 +10,13 @@ type Event = {
   decision: string
 }
 
-export async function decisions(cursor?: string) {
+export async function decisions(cursor?: string, access = false) {
   const { rows } = await write<Event>(sql`/* adminDecisions */
     SELECT id, occurred_at AS "occurredAt", decision,
       operator_key AS actor, COALESCE(record_key::text, permission_role::text, review_type::text) AS subject
     FROM admin_decision_events
     WHERE (${cursor ?? null}::uuid IS NULL OR id < ${cursor ?? null})
+      AND (NOT ${access} OR decision IN ('bootstrap_admin','grant_admin','revoke_admin','role_member','role_staff','role_moderator','suspend','restore'))
     ORDER BY id DESC LIMIT ${pageSize + 1}
   `)
   return page(rows)

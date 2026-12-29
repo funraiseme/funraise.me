@@ -31,14 +31,26 @@ export async function registerStatement(admin: string, petition: string, bytes: 
   return { digest: rows[0].digest, movements: statement.size }
 }
 
-type Check = { post_id: string; stale: boolean; mismatch: boolean; checkedAt: Date }
+type Check = { post_id: string; stale: boolean; mismatch: boolean; checkedAt: Date | null }
 
 export async function statementChecks(cursor: string | null) {
   // One consistent snapshot per batch. The extra ledger row forces a mismatch
   // when a petition outgrows the 10,000-movement statement contract.
   const { rows } = await write<Check>(sql`/* reconcileVerifiedStatements */
-    SELECT b.post_id, b.verified_at AS "checkedAt", b.verified_at < now() - interval '24 hours' AS stale,
-      b.statement_sha256 <> (
+    WITH monitored AS (
+      (SELECT post_id FROM verified_statements
+      WHERE (${cursor}::uuid IS NULL OR post_id > ${cursor})
+      ORDER BY post_id LIMIT 32)
+      UNION
+      (SELECT r.petition_id FROM collection_requests r
+      WHERE (${cursor}::uuid IS NULL OR r.petition_id > ${cursor})
+        AND EXISTS (SELECT 1 FROM payment_charges c WHERE c.petition_id=r.petition_id AND c.state='settled')
+      ORDER BY r.petition_id LIMIT 32)
+      ORDER BY post_id LIMIT 32
+    )
+    SELECT m.post_id, b.verified_at AS "checkedAt",
+      coalesce(b.verified_at < now() - interval '24 hours', false) AS stale,
+      b.post_id IS NOT NULL AND b.statement_sha256 <> (
         SELECT encode(sha256(convert_to(coalesce(jsonb_agg(
           jsonb_build_array(event_reference, kind, charity_id, usd_minor_units)
           ORDER BY event_reference COLLATE "C")::text, '[]'), 'UTF8')), 'hex')
@@ -49,9 +61,8 @@ export async function statementChecks(cursor: string | null) {
           LIMIT 10001
         ) entries
       ) AS mismatch
-    FROM verified_statements b
-    WHERE (${cursor}::uuid IS NULL OR b.post_id > ${cursor})
-    ORDER BY b.post_id LIMIT 32
+    FROM monitored m LEFT JOIN verified_statements b USING (post_id)
+    ORDER BY m.post_id LIMIT 32
   `)
   return { rows, nextCursor: rows.length === 32 ? rows[31].post_id : null }
 }
@@ -59,6 +70,7 @@ export async function statementChecks(cursor: string | null) {
 export async function reconcileStatements(cursor: string | null) {
   const { rows, nextCursor } = await statementChecks(cursor)
   if (rows.some(row => row.mismatch)) console.error('Verified statement discrepancy')
+  if (rows.some(row => !row.checkedAt)) console.error('Verified statement missing')
   if (rows.some(row => row.stale)) console.error('Verified statement unavailable')
   return nextCursor
 }

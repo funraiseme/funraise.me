@@ -82,10 +82,28 @@ type MonthlyReport = {
   }
 }
 
-export const monthLedger = cache(async function monthLedger(month: string) {
+type CharityBalances = Pick<MonthlyReport, 'month' | 'currency' | 'timeZone' | 'inProgress'> & {
+  scope: 'charityBalances'
+  testLedger: true
+  cursor: string | null
+  nextCursor: string | null
+  charities: (Omit<MonthlyReport['totals'], 'newPledgesCents' | 'canceledPledgesCents'> & {
+    charityId: string
+    charityName: string
+    openingCents: string
+    closingCents: string
+  })[]
+}
+export const monthLedger = cache(async function monthLedger(month: string, cursor?: string) {
   if (typeof month !== 'string' || !/^\d{4}-\d{2}$/u.test(month)) notFound()
   try {
-    return await serverApi.get<MonthlyReport>(`/api/v1/accounting/months/${month}`)
+    const [report, balances] = await Promise.all([
+      serverApi.get<MonthlyReport>(`/api/v1/accounting/months/${month}`),
+      serverApi.get<CharityBalances>(`/api/v1/accounting/months/${month}/charities`, {
+        searchParams: { cursor },
+      }),
+    ])
+    return { ...report, balances }
   } catch (err) {
     if (err instanceof ApiError && err.status === 422) notFound()
     throw err

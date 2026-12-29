@@ -1,7 +1,8 @@
 import { CharityReport } from './charity'
 import { AnnualReport } from '../../components/annual-report'
 import { labels } from './labels'
-import { MonthlyReport, MonthPicker, GlobalDownload } from './monthly'
+import { MonthPicker } from './month-picker'
+import { MonthlyReport, GlobalDownload } from './monthly'
 import { paymentFields, reportUrl } from './report'
 import Link from 'next/link'
 import { allPledges, petitionLedger } from '../../lib/api/server/accounting'
@@ -129,6 +130,7 @@ export default async function Page({ searchParams }: SearchPage) {
   if (query.month !== undefined)
     return (
       <MonthlyReport
+        cursor={query.cursor}
         month={query.month}
         locale={locale}
       />

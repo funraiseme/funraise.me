@@ -70,7 +70,9 @@ test('sandbox sends an unscheduled vault payment and waits for settlement verifi
   using create = spyOn(Object.getPrototypeOf(gateway.customer), 'create')
     .mockResolvedValueOnce({
       success: true,
-      customer: { creditCards: [{ token: 'sandbox-card' }] },
+      customer: {
+        creditCards: [{ token: 'sandbox-card', expirationMonth: '01', expirationYear: '2031' }],
+      },
     })
     .mockResolvedValueOnce({ success: false })
   using sale = spyOn(Object.getPrototypeOf(gateway.transaction), 'sale')
@@ -82,6 +84,7 @@ test('sandbox sends an unscheduled vault payment and waits for settlement verifi
   expect(await vaultCard('test-nonce')).toEqual({
     provider: 'braintree_sandbox',
     token: 'sandbox-card',
+    remindAt: new Date('2030-12-01T00:00:00Z'),
   })
   expect(create).toHaveBeenCalledWith({ paymentMethodNonce: 'test-nonce' })
   await expect(vaultCard('invalid')).rejects.toThrow()

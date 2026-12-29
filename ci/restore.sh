@@ -91,6 +91,14 @@ rehearse() (
   local baseline recovered
   baseline=$(all_tables "$source_db")
   restore_archive "$source_db" "$target_db"
+  # Simulate a migration process disappearing before COMMIT on the restored
+  # copy only. The independent connection below must see the original schema.
+  postgres_tool psql -XqAt --set=ON_ERROR_STOP=1 --dbname="$target_db" <<'SQL'
+BEGIN;
+CREATE TABLE public.interrupted_release_probe (id integer PRIMARY KEY);
+INSERT INTO public.interrupted_release_probe VALUES (1);
+\q
+SQL
   recovered=$(all_tables "$target_db")
   if [[ -z $baseline || $baseline != "$recovered" ]]; then
     echo 'Full restore verification failed' >&2

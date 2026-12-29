@@ -81,7 +81,7 @@ export async function sendPaymentNotices() {
   // lock-reason: prevents: duplicate receipt delivery; writer: another notification worker.
   const { rows } = await write<Notice>(sql`/* claimPaymentNotices */
     WITH ready AS (
-      SELECT n.charge_id, c.state, u.address, u.locale, t.name AS charity, p.usd_minor_units::text AS usd_minor_units
+      SELECT n.charge_id, CASE WHEN c.state='replaced' THEN 'declined' ELSE c.state END AS state, u.address, u.locale, t.name AS charity, p.usd_minor_units::text AS usd_minor_units
       FROM payment_notification_deliveries AS n
       JOIN payment_charges AS c ON c.id = n.charge_id
       JOIN card_pledges AS p USING (owner_user_id, petition_id, charity_id)
@@ -89,7 +89,7 @@ export async function sendPaymentNotices() {
       JOIN user_emails AS u ON u.user_id = c.owner_user_id
       JOIN topics AS t ON t.id = c.charity_id
       WHERE n.claimed_at IS NULL AND n.next_attempt_at <= now()
-        AND c.state IN ('settled', 'declined') AND m.provider = 'braintree_sandbox'
+        AND c.state IN ('settled', 'declined', 'replaced') AND m.provider = 'braintree_sandbox'
       ORDER BY n.next_attempt_at, n.charge_id LIMIT 4 FOR UPDATE OF n SKIP LOCKED
     )
     UPDATE payment_notification_deliveries AS n SET claimed_at = now(), attempts = attempts + 1

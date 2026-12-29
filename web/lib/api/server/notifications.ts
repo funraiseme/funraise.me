@@ -7,12 +7,13 @@ export type Update = {
   petitionId: string
   title: string | null
   charity: string
-  kind: 'approved' | 'settlement' | 'declined' | 'uncertain' | 'refund' | 'payout'
+  kind: 'submitted' | 'approved' | 'settlement' | 'declined' | 'uncertain' | 'refund' | 'payout'
   occurredAt: string
   cents: string | null
 }
 type Inbox = {
   updates: Update[]
+  nextUpdateCursor: string | null
   preferences: { reminders: boolean; expirations: boolean }
   items: {
     id: string
@@ -25,9 +26,11 @@ type Inbox = {
   nextCursor: string | null
 }
 
-export async function notifications(cursor?: string) {
+export async function notifications(cursor?: string, activity?: string) {
   try {
-    return await serverApi.get<Inbox>('/api/v1/notifications', { searchParams: { cursor } })
+    return await serverApi.get<Inbox>('/api/v1/notifications', {
+      searchParams: { cursor, activity },
+    })
   } catch (err) {
     if (err instanceof ApiError && err.status === 422) notFound()
     throw err

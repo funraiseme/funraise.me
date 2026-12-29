@@ -6,6 +6,7 @@ export type User = {
   name: string
   role: 'admin' | 'member' | 'moderator' | 'staff'
   cardId: string | null
+  cardReminder: boolean
 }
 export const accountState = cache(async function accountState() {
   return serverApi.get<{ user: User | null; preview: boolean }>('/api/v1/me')

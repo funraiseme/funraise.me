@@ -17,7 +17,7 @@ function count(n: number) {
 }
 
 export async function Overview({ es, cursor }: { es: boolean; cursor?: string }) {
-  const { counts, statements, nextCursor } = await overview(cursor)
+  const { counts, health, statements, nextCursor } = await overview(cursor)
   const language = es ? '&lang=es' : ''
   return (
     <>
@@ -39,12 +39,60 @@ export async function Overview({ es, cursor }: { es: boolean; cursor?: string })
       <p className='muted'>
         {es ? 'Tarjetas pendientes de eliminación' : 'Pending card removals'} ·{' '}
         {count(counts.removals)}
+        {counts.removals > 0 && (
+          <>
+            {' · '}
+            {es ? 'Listas para procesar' : 'Ready to process'} {count(counts.removalsDue)}
+            {' · '}
+            {es ? 'En curso o en espera de reintento' : 'In progress or awaiting retry'}{' '}
+            {count(counts.removalsWaiting)}
+          </>
+        )}
       </p>
+      <section className='panel stack'>
+        <h2>{es ? 'Procesamiento de cobros' : 'Payment processing'}</h2>
+        <p>
+          {es ? 'Peticiones por enviar' : 'Petitions awaiting dispatch'} ·{' '}
+          {count(counts.pendingDispatch)}
+        </p>
+        <p>
+          {es ? 'Pendientes de liquidación' : 'Awaiting settlement'} · {count(counts.submitted)}
+        </p>
+        <p>
+          {es ? 'Sin confirmar después de cinco minutos' : 'Unconfirmed after five minutes'} ·{' '}
+          {count(counts.uncertain)}
+        </p>
+        {health ? (
+          <>
+            <p>
+              {es ? 'En espera' : 'Waiting'} · {health.waiting} · {es ? 'Activos' : 'Active'} ·{' '}
+              {health.active} · {es ? 'Aplazados' : 'Delayed'} · {health.delayed} ·{' '}
+              {es ? 'Fallidos' : 'Failed'} · {health.failed}
+            </p>
+            {health.lastFailedAt && (
+              <p>
+                {es ? 'Último fallo en 24 horas' : 'Latest failure in 24 hours'} ·{' '}
+                {calendar[es ? 'es' : 'en'].minute.format(new Date(health.lastFailedAt))}
+              </p>
+            )}
+            <small>
+              {es ? 'Último informe de la cola' : 'Last queue report'} ·{' '}
+              {calendar[es ? 'es' : 'en'].minute.format(new Date(health.observedAt))}
+            </small>
+          </>
+        ) : (
+          <p>
+            {es
+              ? 'Sin informe de la cola en los últimos tres minutos.'
+              : 'No queue report in the last three minutes.'}
+          </p>
+        )}
+      </section>
       <h2>{es ? 'Conciliación de extractos' : 'Statement reconciliation'}</h2>
       <p>
         {es
-          ? 'Solo se incluyen peticiones con un extracto registrado. Los extractos de más de 24 horas necesitan renovación.'
-          : 'Only petitions with a registered statement are shown. Refresh statements older than 24 hours.'}
+          ? 'Registra un extracto tras el primer cobro liquidado. Los extractos de más de 24 horas necesitan renovación.'
+          : 'Register a statement after the first settled payment. Refresh statements older than 24 hours.'}
       </p>
       {!statements.length && <p>{es ? 'No hay más extractos.' : 'No statements on this page.'}</p>}
       {statements.map(item => (
@@ -53,25 +101,31 @@ export async function Overview({ es, cursor }: { es: boolean; cursor?: string })
           className='panel stack'
         >
           <h3>
-            {item.mismatch
+            {!item.checkedAt
               ? es
-                ? 'Diferencias detectadas'
-                : 'Discrepancy detected'
-              : es
-                ? 'Importes y referencias coincidentes'
-                : 'Amounts and references match'}
+                ? 'Falta el extracto'
+                : 'Missing statement'
+              : item.mismatch
+                ? es
+                  ? 'Diferencias detectadas'
+                  : 'Discrepancy detected'
+                : es
+                  ? 'Importes y referencias coincidentes'
+                  : 'Amounts and references match'}
           </h3>
           <code>{item.petitionId}</code>
-          <p>
-            {calendar[es ? 'es' : 'en'].day.format(new Date(item.checkedAt))} ·{' '}
-            {item.stale
-              ? es
-                ? 'Actualizar extracto'
-                : 'Refresh statement'
-              : es
-                ? 'Vigente'
-                : 'Current'}
-          </p>
+          {item.checkedAt && (
+            <p>
+              {calendar[es ? 'es' : 'en'].day.format(new Date(item.checkedAt))} ·{' '}
+              {item.stale
+                ? es
+                  ? 'Actualizar extracto'
+                  : 'Refresh statement'
+                : es
+                  ? 'Vigente'
+                  : 'Current'}
+            </p>
+          )}
         </article>
       ))}
       <AdminMore

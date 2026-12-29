@@ -191,6 +191,21 @@ test('all-petition reports export aggregate amounts and preserve the selected UT
       netChangeCents: '0',
     },
   })
+  const balancesReady = page.waitForEvent('download')
+  await page.getByTestId('download-charity-balances').click()
+  const balances = await balancesReady
+  expect(balances.suggestedFilename()).toBe('funraise-charities-2001-04.json')
+  expect(await json(await balances.createReadStream())).toStrictEqual({
+    month: '2001-04',
+    currency: 'USD',
+    timeZone: 'UTC',
+    testLedger: true,
+    scope: 'charityBalances',
+    cursor: null,
+    nextCursor: null,
+    inProgress: false,
+    charities: [],
+  })
   await page.getByTestId('global-accounts').click()
   await expect(page.getByRole('heading', { name: 'Contabilidad pública' })).toBeVisible()
 })

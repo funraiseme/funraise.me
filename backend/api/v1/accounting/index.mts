@@ -1,4 +1,8 @@
-import { currentMonth, monthlyAccounting } from '../../../services/payments/monthly.mts'
+import {
+  currentMonth,
+  monthlyAccounting,
+  monthlyCharities,
+} from '../../../services/payments/monthly.mts'
 import { charityAccounting } from '../../../services/petitions/charity-accounting.mts'
 import { cursor, uuid } from '../../response-helpers.mts'
 import type { Application } from '@jongleberry/api-server'
@@ -12,6 +16,11 @@ export function registerAccountingRoutes(app: Application) {
   app.route('/api/v1/accounting').get(async ctx => {
     const [entries, accounting] = await Promise.all([ledgerIndex(cursor(ctx)), publicAccounting()])
     return ctx.json({ accounting, currentMonth: currentMonth(), ...entries })
+  })
+  app.route('/api/v1/accounting/months/:month/charities').get(async ctx => {
+    const report = await monthlyCharities(ctx.params.month ?? '', cursor(ctx))
+    if (!report) return ctx.throw(422, 'Expected a current or past month in YYYY-MM format')
+    return ctx.json(report)
   })
   app.route('/api/v1/accounting/months/:month').get(async ctx => {
     const report = await monthlyAccounting(ctx.params.month ?? '')

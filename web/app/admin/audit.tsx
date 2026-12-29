@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { auditLog } from '../../lib/api/server/admin'
 import { calendar } from '../dates'
 import { AdminMore } from './more'
@@ -43,16 +44,41 @@ const labels: Record<string, [string, string]> = {
   import_adjustment: ['Adjustment imported', 'Ajuste importado'],
 }
 
-export async function Audit({ es, cursor }: { es: boolean; cursor?: string }) {
-  const { items, nextCursor } = await auditLog(cursor)
+export async function Audit({
+  es,
+  cursor,
+  access,
+}: {
+  es: boolean
+  cursor?: string
+  access: boolean
+}) {
+  const { items, nextCursor } = await auditLog(cursor, access)
   const clock = calendar[es ? 'es' : 'en'].minute
   return (
     <section className='stack'>
       <h2>{es ? 'Registro de decisiones' : 'Decision log'}</h2>
+      <Link
+        data-pw='audit-scope'
+        prefetch={false}
+        href={`/admin?tab=audit${access ? '' : '&state=access'}${es ? '&lang=es' : ''}`}
+      >
+        {access
+          ? es
+            ? 'Ver todas las decisiones'
+            : 'All decisions'
+          : es
+            ? 'Historial de acceso'
+            : 'Access history'}
+      </Link>
       <p>
-        {es
-          ? 'Decisiones financieras y de moderación, de más reciente a más antigua.'
-          : 'Financial and moderation decisions, newest first.'}
+        {access
+          ? es
+            ? 'Cambios de roles y suspensiones.'
+            : 'Role changes and suspensions.'
+          : es
+            ? 'Decisiones financieras y de moderación, de más reciente a más antigua.'
+            : 'Financial and moderation decisions, newest first.'}
       </p>
       {!items.length && <p>{es ? 'No hay decisiones registradas.' : 'No decisions recorded.'}</p>}
       {items.map(item => (
@@ -75,6 +101,7 @@ export async function Audit({ es, cursor }: { es: boolean; cursor?: string }) {
         es={es}
         cursor={nextCursor}
         tab='audit'
+        state={access ? 'access' : undefined}
       />
     </section>
   )

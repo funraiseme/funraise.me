@@ -24,7 +24,10 @@ export default async function Page({ searchParams }: SearchPage) {
       />
     )
   const es = locale === 'es'
-  const { items, nextCursor, preferences, updates } = await notifications(query.cursor)
+  const { items, nextCursor, preferences, updates, nextUpdateCursor } = await notifications(
+    query.cursor,
+    query.activity,
+  )
   const date = calendar[locale].minute
   return (
     <section
@@ -32,6 +35,18 @@ export default async function Page({ searchParams }: SearchPage) {
       lang={locale}
     >
       <h1 className='page-title'>{words[locale].notifications}</h1>
+      {user.cardReminder && (
+        <Link
+          prefetch={false}
+          href={href('/account', locale)}
+          className='panel'
+        >
+          {es
+            ? 'Comprueba el vencimiento de tu tarjeta predeterminada'
+            : 'Review your expiring default card'}{' '}
+          →
+        </Link>
+      )}
       <Preferences
         key={locale}
         es={es}
@@ -41,6 +56,8 @@ export default async function Page({ searchParams }: SearchPage) {
       {!query.cursor && (
         <Updates
           items={updates}
+          nextCursor={nextUpdateCursor}
+          previous={Boolean(query.activity)}
           locale={locale}
         />
       )}

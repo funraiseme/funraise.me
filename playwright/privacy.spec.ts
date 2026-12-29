@@ -1,3 +1,4 @@
+import { signIn } from './helpers/sign-in'
 import { navigateTo } from './helpers/hydration'
 import { test } from './helpers/test'
 import { expect } from '@playwright/test'
@@ -46,4 +47,18 @@ test('a member downloads private records, clears notifications and confirms dele
   await page.getByTestId('confirm-deletion').click()
   await expect(page.getByTestId('login-name')).toBeVisible()
   await expect(page.getByTestId('account-privacy')).toHaveCount(0)
+})
+
+test('a member signs out a second browser then ends all sessions', async ({ page, staffPage }) => {
+  const email = `${crypto.randomUUID()}@example.test`
+  await signIn(page, email)
+  await signIn(staffPage, email)
+  await navigateTo(page, '/account')
+  await page.getByTestId('list-sessions').click()
+  await page.getByTestId('end-session').click()
+  await expect(page.getByTestId('end-session')).toHaveCount(0)
+  await navigateTo(staffPage, '/account')
+  await expect(staffPage.getByTestId('login-name')).toBeVisible()
+  await page.getByTestId('end-all').click()
+  await expect(page.getByTestId('login-name')).toBeVisible()
 })

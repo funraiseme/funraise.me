@@ -53,3 +53,13 @@ export async function editPledge(
     confirmed: true,
   })
 }
+
+export async function replaceDecline(
+  id: string,
+  authorization: { charityId: string; cardId: string; declinedId: string; usdCents: number },
+) {
+  await clientApi.post(`/api/v1/petitions/${encodeURIComponent(id)}/replace-decline`, {
+    ...authorization,
+    confirmed: true,
+  })
+}

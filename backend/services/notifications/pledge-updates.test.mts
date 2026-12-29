@@ -13,7 +13,7 @@ test('progress counts each supporter once and private financial notices reflect 
   const card = await attachCard(owner, 'fake-valid-nonce')
   await pledgeCard(owner, card, petition, charity, 1000)
   await pledgeCard(owner, card, petition, other, 500)
-  expect(await pledgeUpdates(owner)).toEqual([])
+  expect(await pledgeUpdates(owner)).toEqual({ updates: [], nextUpdateCursor: null })
   expect(await petitionProgress(petition)).toMatchObject({
     supporters: '1',
     approved: null,
@@ -30,7 +30,7 @@ test('progress counts each supporter once and private financial notices reflect 
       { chargeId, kind: 'payout', usdCents: 100, eventReference: 'payout-1', grantId },
     ),
   )
-  const updates = await pledgeUpdates(owner)
+  const { updates } = await pledgeUpdates(owner)
   expect(updates.map(row => row.kind).toSorted()).toEqual([
     'approved',
     'approved',
@@ -40,11 +40,39 @@ test('progress counts each supporter once and private financial notices reflect 
     'settlement',
   ])
   expect(updates.find(row => row.kind === 'refund')?.cents).toBe('200')
-  expect(await pledgeUpdates(admin)).toEqual([])
+  expect((await pledgeUpdates(admin)).updates).toEqual([])
   expect(await petitionProgress(petition)).toMatchObject({
     supporters: '1',
     approved: expect.any(Date),
     settled: expect.any(Date),
     granted: expect.any(Date),
   })
+})
+
+test('a tied batch of credits crosses the activity cursor without repeating or exposing another donor’s entries', async () => {
+  const card = await attachCard(owner, 'fake-valid-nonce')
+  await pledgeCard(owner, card, petition, charity, 1000)
+  await approveCompletion(admin, petition, 'Verified')
+  await dispatch(1)
+  const chargeId = await findCharge()
+  await recordDeduction(
+    admin,
+    file(
+      ...Array.from({ length: 21 }, (_, i) => ({
+        chargeId,
+        kind: 'refund',
+        usdCents: 1,
+        eventReference: `private-credit-${i}`,
+      })),
+    ),
+  )
+  const first = await pledgeUpdates(owner)
+  expect(first.updates).toHaveLength(20)
+  if (!first.nextUpdateCursor) throw new Error('Expected the second activity page')
+  const next = await pledgeUpdates(owner, first.nextUpdateCursor)
+  expect(next.nextUpdateCursor).toBeNull()
+  expect(next.updates.map(row => row.kind)).toEqual(['refund', 'settlement', 'approved'])
+  expect(new Set([...first.updates, ...next.updates].map(row => row.key)).size).toBe(23)
+  expect(JSON.stringify(first)).not.toContain('private-credit')
+  expect((await pledgeUpdates(admin, first.nextUpdateCursor)).updates).toEqual([])
 })

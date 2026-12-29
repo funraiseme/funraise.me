@@ -4,6 +4,7 @@ import { socialFixture } from './social-fixture.mts'
 const { call, actors } = socialFixture()
 test('deadline consent defaults off and is scoped to the authenticated recipient', async () => {
   const path = '/notifications/preferences'
+  await call('/notifications?activity=invalid', 1, undefined, 422)
   const empty = { reminders: false, expirations: false }
   const selected = { reminders: true, expirations: false }
   await call(path, undefined, selected, 401)

@@ -43,9 +43,9 @@ type Charge = {
   attempts: number | null
 }
 
-export async function paymentOperations(state?: string, cursor?: string) {
+export async function paymentOperations(state?: string, cursor?: string, charity?: string) {
   const filter =
-    state === 'refunds' || state === 'disputes'
+    state === 'refunds' || state === 'disputes' || state === 'grants'
       ? 'settled'
       : state === 'review'
         ? null
@@ -103,6 +103,8 @@ export async function paymentOperations(state?: string, cursor?: string) {
       AND (${state !== 'review'} OR EXISTS (SELECT 1 FROM view_payment_reviews r WHERE r.charge_id = c.id))
       AND (${state !== 'disputes'} OR d.charge_id IS NOT NULL)
       AND (${state !== 'refunds'} OR review.charge_id IS NOT NULL)
+      AND (${state !== 'grants'} OR g.id IS NOT NULL)
+      AND (${charity ?? null}::uuid IS NULL OR c.charity_id=${charity ?? null})
       AND (${cursor ?? null}::uuid IS NULL OR c.id < ${cursor ?? null})
     ORDER BY c.id DESC LIMIT ${pageSize + 1}
   `)

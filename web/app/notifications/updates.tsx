@@ -6,6 +6,7 @@ import { formatUSD } from '../money'
 
 const labels = {
   en: {
+    submitted: 'Collection submitted for settlement',
     approved: 'Completion approved',
     declined: 'Card declined',
     uncertain: 'Payment under review',
@@ -14,6 +15,7 @@ const labels = {
     settlement: 'Donation settled',
   },
   es: {
+    submitted: 'Cobro enviado para liquidación',
     approved: 'Cumplimiento aprobado',
     declined: 'Tarjeta rechazada',
     uncertain: 'Pago en revisión',
@@ -22,7 +24,17 @@ const labels = {
     settlement: 'Donación liquidada',
   },
 }
-export function Updates({ items, locale }: { items: Update[]; locale: Locale }) {
+export function Updates({
+  items,
+  locale,
+  previous,
+  nextCursor,
+}: {
+  items: Update[]
+  locale: Locale
+  previous: boolean
+  nextCursor: string | null
+}) {
   const es = locale === 'es'
   return (
     <section
@@ -33,11 +45,15 @@ export function Updates({ items, locale }: { items: Update[]; locale: Locale }) 
       <p className='muted'>
         {items.length
           ? es
-            ? 'Últimos 20 movimientos. Se conservan al borrar la actividad social.'
-            : 'Latest 20 updates. Clearing social activity keeps these records.'
-          : es
-            ? 'Cuando se apruebe una petición que apoyas, verás los cambios aquí.'
-            : 'When a petition you support is approved, updates will appear here.'}
+            ? 'Se conservan al borrar la actividad social.'
+            : 'Clearing social activity keeps these records.'
+          : previous
+            ? es
+              ? 'No hay más movimientos.'
+              : 'No older pledge updates.'
+            : es
+              ? 'Cuando se apruebe una petición que apoyas, verás los cambios aquí.'
+              : 'When a petition you support is approved, updates will appear here.'}
       </p>
       {items.map(item => (
         <div
@@ -62,6 +78,23 @@ export function Updates({ items, locale }: { items: Update[]; locale: Locale }) 
               'Unavailable petition'
             )}
           </span>
+          {item.kind === 'payout' && item.title && (
+            <Link
+              prefetch={false}
+              href={href('/accounting', locale, { id: item.petitionId })}
+            >
+              {es ? 'Ver subvenciones y saldo de la petición' : 'View petition grants and balance'}{' '}
+              →
+            </Link>
+          )}
+          {(item.kind === 'settlement' || item.kind === 'refund') && (
+            <Link
+              prefetch={false}
+              href={href('/account', locale, { history: 'receipts' })}
+            >
+              {es ? 'Ver mis recibos y reembolsos' : 'View my receipts and refunds'} →
+            </Link>
+          )}
           <time
             className='muted'
             dateTime={item.occurredAt}
@@ -70,6 +103,22 @@ export function Updates({ items, locale }: { items: Update[]; locale: Locale }) 
           </time>
         </div>
       ))}
+      {nextCursor && (
+        <Link
+          prefetch={false}
+          href={href('/notifications', locale, { activity: nextCursor })}
+        >
+          {es ? 'Movimientos anteriores' : 'Older pledge updates'} →
+        </Link>
+      )}
+      {previous && (
+        <Link
+          prefetch={false}
+          href={href('/notifications', locale)}
+        >
+          {es ? 'Últimos movimientos' : 'Latest pledge updates'}
+        </Link>
+      )}
       <Link
         prefetch={false}
         href={href(items.length ? '/account' : '/search', locale)}

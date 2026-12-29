@@ -1,6 +1,7 @@
+import { More } from '../feed'
 import Link from 'next/link'
 import { type allPledges, monthLedger } from '../../lib/api/server/accounting'
-import { Button } from '../../components/ui/button'
+import { MonthPicker } from './month-picker'
 import { formatUSD } from '../money'
 import { href, type Locale } from '../words'
 import { labels } from './labels'
@@ -52,53 +53,22 @@ export function GlobalDownload({ locale, totals }: { locale: Locale; totals: Sum
   )
 }
 
-export function MonthPicker({
+export async function MonthlyReport({
   locale,
   month,
-  current,
+  cursor,
 }: {
   locale: Locale
-  month?: string
-  current: string
+  month: string
+  cursor?: string
 }) {
-  return (
-    <form
-      method='get'
-      action='/accounting'
-      className='panel stack'
-    >
-      {locale === 'es' && (
-        <input
-          type='hidden'
-          name='lang'
-          value='es'
-        />
-      )}
-      <label>
-        {locale === 'es' ? 'Mes del informe (UTC, AAAA-MM)' : 'Report month (UTC, YYYY-MM)'}
-        <input
-          data-pw='report-month'
-          name='month'
-          type='month'
-          pattern='[0-9]{4}-(0[1-9]|1[0-2])'
-          required
-          max={current}
-          defaultValue={month ?? current}
-        />
-      </label>
-      <Button
-        data-pw='view-month'
-        label={locale === 'es' ? 'Ver informe mensual' : 'View monthly report'}
-      />
-    </form>
-  )
-}
-
-export async function MonthlyReport({ locale, month }: { locale: Locale; month: string }) {
-  const report = await monthLedger(month)
+  const report = await monthLedger(month, cursor)
+  const { balances } = report
   const es = locale === 'es'
   const text = {
     ...labels[locale],
+    openingCents: es ? 'Saldo inicial' : 'Opening balance',
+    closingCents: es ? 'Saldo final' : 'Closing balance',
     newPledgesCents: es ? 'Nuevos compromisos' : 'New pledges',
     canceledPledgesCents: es ? 'Compromisos cancelados' : 'Canceled pledges',
     netChangeCents: es ? 'Cambio neto del saldo' : 'Net balance change',
@@ -142,6 +112,52 @@ export async function MonthlyReport({ locale, month }: { locale: Locale; month: 
       >
         {es ? 'Descargar informe mensual (JSON)' : 'Download monthly report (JSON)'}
       </a>
+      <h2>{es ? 'Saldos por organización' : 'Balances by charity'}</h2>
+      <p>
+        {es
+          ? 'Incluye organizaciones con movimientos anteriores al cierre del mes, aunque no haya actividad durante el mes.'
+          : 'Includes charities with entries before month end, even if they had no activity this month.'}
+      </p>
+      <a
+        className='quiet'
+        data-pw='download-charity-balances'
+        download={`funraise-charities-${month}${cursor ? `-${cursor}` : ''}.json`}
+        href={`data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(balances, null, 2))}`}
+      >
+        {es ? 'Descargar saldos de esta página (JSON)' : 'Download balances on this page (JSON)'}
+      </a>
+      {balances.charities.length === 0 && <p>{es ? 'Sin saldos.' : 'No balances.'}</p>}
+      {balances.charities.map(row => (
+        <article
+          className='panel stack'
+          key={row.charityId}
+        >
+          <h3>
+            <Link
+              prefetch={false}
+              href={href('/accounting', locale, { charity: row.charityId })}
+            >
+              {row.charityName}
+            </Link>
+          </h3>
+          <dl className='ledger'>
+            {(['openingCents', ...movements, 'netChangeCents', 'closingCents'] as const).map(
+              field => (
+                <div key={field}>
+                  <dt>{text[field]}</dt>
+                  <dd>{money(row[field])}</dd>
+                </div>
+              ),
+            )}
+          </dl>
+        </article>
+      ))}
+      <More
+        query={{ month }}
+        path='/accounting'
+        locale={locale}
+        cursor={balances.nextCursor}
+      />
       <MonthPicker
         locale={locale}
         month={month}

@@ -49,7 +49,7 @@ export async function charityAccounting(
         SUM(p.usd_minor_units) FILTER (WHERE c.state = 'uncertain') AS uncertain
       FROM card_pledges p JOIN collection_requests r USING (petition_id)
       LEFT JOIN payment_charges c USING (owner_user_id, petition_id, charity_id)
-      WHERE p.charity_id = ${charityId} GROUP BY p.petition_id
+      WHERE p.charity_id = ${charityId} AND c.state IS DISTINCT FROM 'replaced' GROUP BY p.petition_id
     ), allocation AS (
       SELECT v.petition_id AS id, CASE WHEN h.post_id IS NULL THEN p.title END AS title,
         h.post_id IS NULL AND verified.charity_id IS NOT NULL AND done.petition_id IS NULL

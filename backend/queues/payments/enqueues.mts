@@ -5,7 +5,8 @@ import { paymentProvider } from '../../services/payments/gateway.mts'
 import { createChargeBatch, createPaymentQueue } from './queues.mts'
 
 async function prepareCharges() {
-  await write(sql`/* prepareCharges */
+  try {
+    await write(sql`/* prepareCharges */
     WITH pending AS (
     SELECT p.owner_user_id, p.petition_id, p.charity_id
     FROM collection_requests AS o
@@ -18,8 +19,17 @@ async function prepareCharges() {
     INSERT INTO payment_charges (owner_user_id, petition_id, charity_id)
     SELECT owner_user_id, petition_id, charity_id FROM pending
     ORDER BY owner_user_id, petition_id, charity_id
-    ON CONFLICT (owner_user_id, petition_id, charity_id) DO NOTHING
   `)
+  } catch (err) {
+    // Concurrent dispatchers may select the same absent charge. The winning
+    // batch is durable. Any other pending pledges remain visible next sweep.
+    if (!(
+      err instanceof Error &&
+      'constraint' in err &&
+      err.constraint === 'uq_payment_charges__current'
+    ))
+      throw err
+  }
 }
 
 async function markDispatched() {

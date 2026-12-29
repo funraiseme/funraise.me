@@ -48,9 +48,13 @@ test('card routes require a session, store only supported nonces and keep creden
     const client = await post('/client-token', {})
     expect(await client.json()).toEqual({ clientToken: 'preview-only' })
     expect(client.headers.get('cache-control')).toContain('no-store')
+    const expiring = await post('/cards', { nonce: 'fake-expiring-nonce' })
+    expect(expiring.ok).toBe(true)
+    expect((await readAccount(supporter.account.id))?.cardReminder).toBe(true)
     const saved = await post('/cards', { nonce: 'fake-valid-nonce' })
     const account = await readAccount(supporter.account.id)
     expect(account?.cardId).toBeTruthy()
+    expect(account?.cardReminder).toBe(false)
     expect(await saved.json()).toEqual({ cardId: account?.cardId })
     const payments = `${base}/annual?year=2001`
     const grants = `${base}/grants/${supporter.account.id}`

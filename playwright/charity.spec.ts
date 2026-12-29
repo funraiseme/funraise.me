@@ -88,9 +88,12 @@ test('charity applicants can correct a rejection and admins can withdraw approva
   expect(publish.status()).toBe(201)
   const petition = await publish.json()
   const card = await page.request.post('/api/v1/payments/cards', {
-    data: { nonce: 'fake-valid-nonce' },
+    data: { nonce: 'fake-expiring-nonce' },
   })
   expect(card.ok()).toBe(true)
+  await navigateTo(page, '/notifications?lang=es')
+  await page.getByRole('link', { name: /Comprueba el vencimiento/ }).click()
+  await expect(page.getByText(/Tu tarjeta predeterminada está por vencer/)).toBeVisible()
   await navigateTo(admin, '/admin?tab=charity')
   await application.getByRole('button', { name: 'Revoke verification' }).click()
   await expect(application).toHaveCount(0)
@@ -131,6 +134,8 @@ test('charity applicants can correct a rejection and admins can withdraw approva
   })
   await navigateTo(page, '/account')
   await expect(page.getByTestId('change-pledge-card')).toBeVisible()
+  await expect(page.getByText(/Your default card is expiring/)).toHaveCount(0)
+  await expect(page.getByText(/Check the expiry of the card for this pledge/)).toBeVisible()
   await revoke.click()
   await expect(application).toHaveCount(0)
   await navigateTo(page, '/account')

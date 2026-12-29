@@ -7,6 +7,19 @@ from a settled credit when comparing [public totals](../backend/services/payment
 with gateway reports. Adjustments are recorded through trusted internal ledger functions.
 Fees, disputes and payouts still require verified imports.
 
+## Replace a declined payment
+
+In **Account**, save a different default card. Under **My pledges → Payment issues**,
+authorize the amount and charity for one declined order. The petition must be visible
+and the charity verified. Each new decline requires fresh consent and another card.
+An uncertain, submitted or settled order cannot be replaced.
+
+The old decline becomes `replaced` and keeps its notices. A new order and consent
+commit together. After restart the dispatcher picks up the new order. Public totals
+count the current attempt once. Stop pre-0450 API and worker tasks before migration
+0454 removes the old unique constraint. Only roll back to builds that understand
+replaced orders and the partial unique index. Rehearse on a disposable database.
+
 ## Investigate a payment alert
 
 Open **Staff → Payments → Review queue** with an administrator account. The queue includes
@@ -113,6 +126,15 @@ and the CLI blocks further refund imports for them.
 This process cannot issue a refund or replace a ledger entry. An older manual reference
 that differs from the processor ID requires separate investigation and an audited
 correction. Never enter a second allocation to force the totals to agree.
+
+## Card reminders and private updates
+
+New sandbox cards with valid expiry metadata prompt replacement from the first UTC day of the preceding month.
+Check Account and Notifications. Each open pledge keeps its own card until the donor confirms a change.
+Closure clears reminders. Staff see separate counts of ready and in-progress or delayed removals, each capped at 100+.
+
+The inbox pages through private pledge activity independently of email and social notifications.
+Submitted and uncertain orders show current status. Settlements, refunds and grant payments use posted ledger entries.
 
 ## Payment receipts and declines
 

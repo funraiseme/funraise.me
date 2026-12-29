@@ -6,7 +6,7 @@ import { beginTransaction, write } from '../../data-stores/psql/index.mts'
 import { approveCompletion, requestCollection } from '../petitions/completion.mts'
 import { attachCard } from './cards.mts'
 import { collectionFixture } from './collection-fixture.mts'
-import { monthlyAccounting } from './monthly.mts'
+import { monthlyAccounting, monthlyCharities } from './monthly.mts'
 
 const { admin, owner, petition, charity, other, cleanPetition } = collectionFixture()
 
@@ -58,6 +58,24 @@ test('monthly totals preserve canceled pledges, separate later deductions and ex
     const [february, march] = await Promise.all([
       monthlyAccounting('2000-02'),
       monthlyAccounting('2000-03'),
+    ])
+    const comparison = await monthlyCharities('2000-03')
+    expect(comparison?.charities).toEqual([
+      {
+        charityId: charity,
+        charityName: 'Water',
+        openingCents: '500',
+        closingCents: '477',
+        settledCents: '0',
+        payoutsCents: '0',
+        disputesCents: '0',
+        feesCents: '23',
+        refundsCents: '0',
+        netChangeCents: '-23',
+      },
+    ])
+    expect((await monthlyCharities('2000-04'))?.charities).toMatchObject([
+      { openingCents: '477', netChangeCents: '0', closingCents: '477' },
     ])
     expect(february).toEqual({
       currency: 'USD',

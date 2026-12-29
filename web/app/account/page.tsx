@@ -1,6 +1,7 @@
 import { pageMetadata } from '../discovery-metadata'
 import { words } from '../words'
 import { AnnualReport } from '../../components/annual-report'
+import { Sessions } from './sessions'
 import { Privacy } from './privacy'
 import { MyPledges } from '../../components/my-pledges'
 import { accountState } from '../../lib/api/server/account'
@@ -18,10 +19,18 @@ export default async function Account({
   const es = params.lang === 'es'
   return (
     <section
+      key={state.user?.id ?? 'guest'}
       className='stack'
       lang={es ? 'es' : 'en'}
     >
       <h1 className='page-title'>{words[es ? 'es' : 'en'].myAccount}</h1>
+      {state.user?.cardReminder && (
+        <p className='panel'>
+          {es
+            ? 'Tu tarjeta predeterminada está por vencer o ya venció. Cámbiala y revisa tus compromisos abiertos.'
+            : 'Your default card is expiring or has expired. Replace it and review your open pledges.'}
+        </p>
+      )}
       <AccountForm
         key={state.user?.cardId ?? state.user?.id ?? 'guest'}
         es={es}
@@ -37,15 +46,10 @@ export default async function Account({
           cardId={state.user.cardId}
         />
       )}
-      {state.user && (
-        <AnnualReport
-          key={state.user.id}
-          es={es}
-        />
-      )}
+      {state.user && <AnnualReport es={es} />}
+      {state.user && <Sessions es={es} />}
       {state.user && (
         <Privacy
-          key={state.user.id}
           es={es}
           member={state.user.role === 'member'}
         />

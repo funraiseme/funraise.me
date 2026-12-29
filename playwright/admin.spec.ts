@@ -1,3 +1,6 @@
+import { publishPledges } from './helpers/publish-pledges'
+import { PDFDocument } from 'pdf-lib'
+import { readFile } from 'node:fs/promises'
 import { signIn } from './helpers/sign-in'
 import { seedPaymentHolds } from './helpers/payment-holds'
 import { navigateTo } from './helpers/hydration'
@@ -13,35 +16,6 @@ async function login(page: Page, email: string) {
   await page.getByTestId('login-code').fill(await page.getByTestId('test-code').innerText())
   await page.getByTestId('login-submit').click()
   await expect(page.getByTestId('sign-out')).toBeVisible()
-}
-
-async function publishPledges(donor: Page) {
-  const title = `Keep parks open ${crypto.randomUUID()}`
-  const charityIds = [
-    '019d1100-0000-7000-8000-000000000002',
-    '019d1100-0000-7000-8000-000000000003',
-  ]
-  const publish = await donor.request.post('/api/v1/posts', {
-    data: {
-      title,
-      type: 'petition',
-      body: 'Publish the extended park hours.',
-      topicId: '019d1100-0000-7000-8000-000000000008',
-      charityIds,
-    },
-  })
-  expect(publish.status()).toBe(201)
-  const { id } = await publish.json()
-  async function pledgeTo(index: number) {
-    const charityId = charityIds[index]
-    const pledge = await donor.request.post(`/api/v1/petitions/${id}/pledges`, {
-      data: { charityId, usdCents: 1000 + index },
-    })
-    expect(pledge.status()).toBe(201)
-  }
-  await pledgeTo(0)
-  await pledgeTo(1)
-  return { id, title, charityIds }
 }
 
 async function waitForSettlement(page: Page, id: string) {
@@ -93,6 +67,9 @@ test('only authorized staff approve evidence and an admin collects each benefici
   await petition.getByTestId('apply-change').click()
   await expect(petition).toContainText('Collection requested')
   await waitForSettlement(page, id)
+  await page.getByTestId('admin-tab').filter({ hasText: 'Overview' }).click()
+  await expect(page.getByRole('heading', { name: 'Payment processing' })).toBeVisible()
+  await expect(page.getByRole('article').filter({ hasText: id })).toContainText('Missing statement')
   await navigateTo(donor, '/notifications')
   await expect(donor.getByTestId('pledge-updates')).toContainText('Donation settled')
   await expect(donor.getByTestId('pledge-updates')).toContainText(title)
@@ -102,6 +79,9 @@ test('only authorized staff approve evidence and an admin collects each benefici
   await expect(decisions.first()).toContainText('Collection requested')
   await expect(decisions.last()).toContainText('Completion approved')
   await expect(decisions.last()).not.toContainText('The park website')
+  await page.getByTestId('audit-scope').click()
+  await expect(page.getByTestId('audit-scope')).toHaveText('All decisions')
+  await expect(decisions).toHaveCount(0)
   await page.getByTestId('admin-tab').filter({ hasText: 'Payments' }).click()
   await page.getByTestId('statement-toggle').click()
   await page.getByTestId('statement-petition').fill(id)
@@ -161,6 +141,13 @@ test('only authorized staff approve evidence and an admin collects each benefici
   await navigateTo(donor, '/account')
   await expect(donor.getByTestId('payment-receipt')).toHaveCount(2)
   await donor.getByTestId('payment-receipt').first().click()
+  const download = donor.waitForEvent('download')
+  await donor.getByTestId('receipt-pdf').first().click()
+  const receipt = await download
+  expect(receipt.suggestedFilename()).toMatch(/^funraise-[a-f0-9-]+\.pdf$/u)
+  const pdf = await PDFDocument.load(await readFile(await receipt.path()))
+  expect(pdf.getTitle()).toBe('Payment receipt')
+  expect(pdf.getPageCount()).toBe(1)
   await expect(
     donor.getByText('Sandbox payment. This is not a tax receipt.').filter({ visible: true }),
   ).toHaveCount(1)
@@ -257,6 +244,17 @@ test('another administrator must release each payment hold and review the grant'
   const reviewed = reviewer.getByRole('article').filter({ hasText: grantId })
   await reviewed.getByTestId('grant-approve').click()
   await expect(reviewed.getByTestId('grant-approved')).toBeVisible()
+  await reviewer.getByTestId('admin-tab').filter({ hasText: 'Subvenciones' }).click()
+  const summary = reviewer.getByRole('article').filter({
+    has: reviewer.locator(
+      `a[href="/admin?tab=payments&state=grants&charity=${charityIds[0]}&lang=es"]`,
+    ),
+  })
+  await expect(summary).toContainText('Aprobado sin pago registrado')
+  await expect(summary).toContainText('2,50')
+  await summary.getByTestId('review-allocations').click()
+  await expect(reviewed.getByTestId('grant-approved')).toBeVisible()
+  await expect(held).toHaveCount(0)
   await reviewed.getByTestId('grant-cancel').click()
   await expect(reviewed).toHaveCount(0)
 })

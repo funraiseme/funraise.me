@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import sql from 'sql-template-strings'
 import { write } from '../../../data-stores/psql/index.mts'
 import { collectionFixture } from '../../../services/payments/collection-fixture.mts'
+import { currentMonth } from '../../../services/payments/monthly.mts'
 import { attachCard } from '../../../services/payments/cards.mts'
 import { recordDeduction } from '../../../services/payments/import.mts'
 import { pledgeCard } from '../../../services/petitions/pledge.mts'
@@ -54,6 +55,18 @@ test('public reports separate beneficiaries, grants and all-time totals from the
       { chargeId, kind: 'fee', usdCents: 25, eventReference: 'private-fee' },
     ),
   )
+  const monthly = `/accounting/months/${currentMonth()}/charities`
+  await server.request('/accounting/months/2100-01/charities', 422)
+  await server.request(`${monthly}?cursor=bad`, 422)
+  const publicRows = await (await server.request(monthly, 200)).json()
+  expect(publicRows.charities).toMatchObject([
+    { charityId: other, settledCents: '2000', closingCents: '2000' },
+    { charityId: charity, settledCents: '1000', payoutsCents: '300', closingCents: '675' },
+  ])
+  for (const privateValue of [chargeId, grantId, owner, card, 'private-', 'bank-check'])
+    expect(JSON.stringify(publicRows)).not.toContain(privateValue)
+  const olderBalances = await (await server.request(`${monthly}?cursor=${other}`, 200)).json()
+  expect(olderBalances.charities).toEqual([publicRows.charities[1]])
   const next = await publishPost(owner, {
     type: 'petition',
     title: 'Water for all',

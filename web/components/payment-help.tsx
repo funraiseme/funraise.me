@@ -1,6 +1,31 @@
 import Link from 'next/link'
 import { href } from '../app/words'
 
+const pledgeStates = {
+  en: {
+    pledged: 'Pledged',
+    approved: 'Completion confirmed',
+    ready: 'Queued for collection',
+    submitted: 'Payment submitted',
+    uncertain: 'Awaiting reconciliation',
+    declined: 'Declined',
+    settled: 'Settled',
+  },
+  es: {
+    pledged: 'Compromiso registrado',
+    approved: 'Cumplimiento confirmado',
+    ready: 'Pendiente de cobro',
+    submitted: 'Pago enviado',
+    uncertain: 'Por conciliar',
+    declined: 'Rechazado',
+    settled: 'Liquidado',
+  },
+}
+
+export function PledgeState({ es, status }: { es: boolean; status: keyof typeof pledgeStates.en }) {
+  return <span>{pledgeStates[es ? 'es' : 'en'][status]}</span>
+}
+
 export function HistoryFilters({ es, history }: { es: boolean; history?: string }) {
   const options = [
     { value: undefined, label: es ? 'Todos' : 'All pledges' },
@@ -48,8 +73,8 @@ export function PaymentHelp({ es, status }: { es: boolean; status: string }) {
   return (
     <p className='muted'>
       {es
-        ? 'El pago fue rechazado y no se volverá a intentar. Consulta al emisor de tu tarjeta. Cambiar la tarjeta afecta a los compromisos futuros.'
-        : 'This payment was declined and won’t be retried. Check with your card issuer. Replacing your card applies to future pledges.'}
+        ? 'El pago fue rechazado. No se volverá a intentar automáticamente. Si puedes continuar, cambia la tarjeta predeterminada y autoriza un nuevo cobro aquí.'
+        : 'This payment was declined. There is no automatic retry. To try again where eligible, replace your default card and authorize a new charge here.'}
     </p>
   )
 }

@@ -1,4 +1,5 @@
 import { pruneReadNotifications } from '../../services/notifications/retention.mts'
+import { publishHealth, recordQueueFailure } from '../../services/admin/queue-health.mts'
 import { checkCharityRegistry } from '../../services/admin/registry.mts'
 import { processVaultRemovals } from '../../services/payments/vault-removal.mts'
 import { reconcileStatements } from '../../services/payments/statement-sweep.mts'
@@ -14,6 +15,9 @@ import { openPaymentWorker } from '../../workers/payments/workers.mts'
 
 const { queue, dispatchCollections } = openPaymentDispatcher()
 const worker = openPaymentWorker()
+worker.on('failed', () => {
+  void recordQueueFailure().catch(() => console.error('Queue failure timestamp unavailable'))
+})
 const stop = Promise.withResolvers<void>()
 function shutdown() {
   stop.resolve()
@@ -66,6 +70,7 @@ function pagedSweep(run: (cursor: string | null) => Promise<string | null>, fail
 
 async function reportQueue() {
   const { waiting, failed, active, delayed } = await queue.getJobCounts()
+  await publishHealth({ waiting, failed, active, delayed })
   console.info(JSON.stringify({ event: 'payment_queue', waiting, failed, active, delayed }))
   return null
 }

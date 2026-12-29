@@ -50,7 +50,8 @@
         "uncertain",
         "submitted",
         "settled",
-        "declined"
+        "declined",
+        "replaced"
       ]
     },
     "email_locales": {
@@ -735,6 +736,121 @@
           "charity_id"
         ],
         "definition": "PRIMARY KEY (owner_user_id, petition_id, charity_id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "card_reminders": {
+      "checkConstraints": {},
+      "columns": {
+        "card_id": {
+          "collation": null,
+          "comment": "Saved method that may still back an open pledge.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "owner_user_id": {
+          "collation": null,
+          "comment": "Donor who saved the card.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "remind_at": {
+          "collation": null,
+          "comment": "First UTC day to prompt the donor to replace this method.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        }
+      },
+      "comment": "Optional private replacement prompts for sandbox methods. Closure clears the prompt while retaining the payment record.",
+      "foreignKeys": {
+        "fk_card_reminders__owner_user_id_card_id": {
+          "columns": [
+            "owner_user_id",
+            "card_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (owner_user_id, card_id) REFERENCES payment_methods(owner_user_id, card_id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "owner_user_id",
+            "card_id"
+          ],
+          "referencedTable": "payment_methods",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "pk_card_reminders": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_card_reminders ON public.card_reminders USING btree (owner_user_id, card_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "owner_user_id",
+              "descending": false,
+              "expression": "owner_user_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "card_id",
+              "descending": false,
+              "expression": "card_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "owner_user_id",
+          "card_id"
+        ],
+        "definition": "PRIMARY KEY (owner_user_id, card_id)"
       },
       "relationKind": "table",
       "rowSecurity": {
@@ -2311,6 +2427,290 @@
       },
       "triggers": {},
       "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "decline_replacements": {
+      "checkConstraints": {
+        "ck_decline_replacements__distinct": {
+          "definition": "CHECK (((charge_id <> replacement_charge_id) AND (previous_card_id <> replacement_card_id)))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "authorized_at": {
+          "collation": null,
+          "comment": "Database time of explicit donor authorization.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "statement_timestamp()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 6
+        },
+        "charge_id": {
+          "collation": null,
+          "comment": "Previous declined order. The primary key prevents two replacements.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "owner_user_id": {
+          "collation": null,
+          "comment": "Donor owning both methods and authorizing the replacement.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        },
+        "previous_card_id": {
+          "collation": null,
+          "comment": "Internal card identifier at decline. No vault token or card details.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 4
+        },
+        "replacement_card_id": {
+          "collation": null,
+          "comment": "Internal identifier of the newly authorized default card.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 5
+        },
+        "replacement_charge_id": {
+          "collation": null,
+          "comment": "New order with its own provider identity and settlement.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        }
+      },
+      "comment": "Explicit donor authorization for one new order on an existing, unchanged pledge after a decline.",
+      "foreignKeys": {
+        "fk_decline_replacements__charge_id": {
+          "columns": [
+            "charge_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (charge_id) REFERENCES payment_charges(id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "payment_charges",
+          "validated": true
+        },
+        "fk_decline_replacements__owner_user_id_previous_card_id": {
+          "columns": [
+            "owner_user_id",
+            "previous_card_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (owner_user_id, previous_card_id) REFERENCES payment_methods(owner_user_id, card_id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "owner_user_id",
+            "card_id"
+          ],
+          "referencedTable": "payment_methods",
+          "validated": true
+        },
+        "fk_decline_replacements__owner_user_id_replacement_card_id": {
+          "columns": [
+            "owner_user_id",
+            "replacement_card_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (owner_user_id, replacement_card_id) REFERENCES payment_methods(owner_user_id, card_id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "owner_user_id",
+            "card_id"
+          ],
+          "referencedTable": "payment_methods",
+          "validated": true
+        },
+        "fk_decline_replacements__replacement_charge_id": {
+          "columns": [
+            "replacement_charge_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (replacement_charge_id) REFERENCES payment_charges(id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "payment_charges",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "idx_decline_replacements__owner_user_id_previous_card_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_decline_replacements__owner_user_id_previous_card_id ON public.decline_replacements USING btree (owner_user_id, previous_card_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "owner_user_id",
+              "descending": false,
+              "expression": "owner_user_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "previous_card_id",
+              "descending": false,
+              "expression": "previous_card_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_decline_replacements__owner_user_id_replacement_card_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_decline_replacements__owner_user_id_replacement_card_id ON public.decline_replacements USING btree (owner_user_id, replacement_card_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "owner_user_id",
+              "descending": false,
+              "expression": "owner_user_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "replacement_card_id",
+              "descending": false,
+              "expression": "replacement_card_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "pk_decline_replacements": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_decline_replacements ON public.decline_replacements USING btree (charge_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "charge_id",
+              "descending": false,
+              "expression": "charge_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        },
+        "uq_decline_replacements__replacement_charge_id": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX uq_decline_replacements__replacement_charge_id ON public.decline_replacements USING btree (replacement_charge_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "replacement_charge_id",
+              "descending": false,
+              "expression": "replacement_charge_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "charge_id"
+        ],
+        "definition": "PRIMARY KEY (charge_id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {
+        "uq_decline_replacements__replacement_charge_id": {
+          "columns": [
+            "replacement_charge_id"
+          ],
+          "definition": "UNIQUE (replacement_charge_id)"
+        }
+      },
       "varcharComparisonCompetitors": [],
       "varcharComparisonOverloads": [],
       "varcharOperators": {},
@@ -4292,7 +4692,7 @@
           "ordinalPosition": 5
         }
       },
-      "comment": "One durable gateway attempt per authorized pledge. Operators reconcile ambiguous outcomes using the order identifier.",
+      "comment": "One order per authorized gateway attempt. Only a definitive decline can have a donor-authorized successor.",
       "foreignKeys": {
         "fk_payment_charges__owner_user_id_petition_id_charity_id": {
           "columns": [
@@ -4330,6 +4730,81 @@
       "hasDescendants": false,
       "implicitVarcharToIntegerCast": false,
       "indexes": {
+        "idx_payment_charges__charity_id_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_payment_charges__charity_id_id ON public.payment_charges USING btree (charity_id, id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "charity_id",
+              "descending": false,
+              "expression": "charity_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_payment_charges__owner_user_id_petition_id_charity_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_payment_charges__owner_user_id_petition_id_charity_id ON public.payment_charges USING btree (owner_user_id, petition_id, charity_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "owner_user_id",
+              "descending": false,
+              "expression": "owner_user_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "petition_id",
+              "descending": false,
+              "expression": "petition_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "charity_id",
+              "descending": false,
+              "expression": "charity_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
         "idx_payment_charges__petition_id_charity_id": {
           "accessMethod": "btree",
           "constraintBacked": false,
@@ -4453,10 +4928,10 @@
           "unique": true,
           "valid": true
         },
-        "uq_payment_charges__owner_user_id_petition_id_charity_id": {
+        "uq_payment_charges__current": {
           "accessMethod": "btree",
-          "constraintBacked": true,
-          "definition": "CREATE UNIQUE INDEX uq_payment_charges__owner_user_id_petition_id_charity_id ON public.payment_charges USING btree (owner_user_id, petition_id, charity_id)",
+          "constraintBacked": false,
+          "definition": "CREATE UNIQUE INDEX uq_payment_charges__current ON public.payment_charges USING btree (owner_user_id, petition_id, charity_id) WHERE (state <> 'replaced'::charge_states)",
           "immediate": true,
           "includedColumns": [],
           "keys": [
@@ -4489,7 +4964,7 @@
             }
           ],
           "live": true,
-          "predicate": null,
+          "predicate": "(state <> 'replaced'::charge_states)",
           "primary": false,
           "ready": true,
           "unique": true,
@@ -4536,14 +5011,6 @@
       },
       "triggers": {},
       "uniqueConstraints": {
-        "uq_payment_charges__owner_user_id_petition_id_charity_id": {
-          "columns": [
-            "owner_user_id",
-            "petition_id",
-            "charity_id"
-          ],
-          "definition": "UNIQUE (owner_user_id, petition_id, charity_id)"
-        },
         "uq_payment_charges__provider_reference": {
           "columns": [
             "provider_reference"

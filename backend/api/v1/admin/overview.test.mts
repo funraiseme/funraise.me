@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import sql from 'sql-template-strings'
 import { write } from '../../../data-stores/psql/index.mts'
+import { publishHealth, recordQueueFailure } from '../../../services/admin/queue-health.mts'
 import { registerStatement } from '../../../services/payments/statement-sweep.mts'
 import { adminFixture } from './admin-fixture.mts'
 
@@ -16,6 +17,8 @@ test('only admins see independently registered statement discrepancies, freshnes
     { charityId, kind: 'fee', eventReference: 'adjustment:admin-queued', usdCents: 200 },
   ]
   await registerStatement(admin.id, petitionId, new TextEncoder().encode(JSON.stringify(statement)))
+  const health = { waiting: 10, active: 4, failed: 2, delayed: 1 }
+  await Promise.all([publishHealth(health), recordQueueFailure()])
   const response = await fetch(`${base}/overview`, {
     headers: { cookie: `funraise-session=${admin.session}` },
   })
@@ -27,7 +30,15 @@ test('only admins see independently registered statement discrepancies, freshnes
     mismatch: true,
     stale: false,
   })
+  expect(page.health).toEqual({
+    ...health,
+    lastFailedAt: expect.any(String),
+    observedAt: expect.any(String),
+  })
   expect(page.counts).toMatchObject({
+    uncertain: expect.any(Number),
+    submitted: expect.any(Number),
+    pendingDispatch: expect.any(Number),
     reports: expect.any(Number),
     grants: expect.any(Number),
     reviews: expect.any(Number),

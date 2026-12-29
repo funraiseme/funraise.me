@@ -21,12 +21,13 @@ export function registerSocialRoutes(app: Application) {
   app.route('/api/v1/notifications').get(async ctx => {
     ctx.set('Cache-Control', 'private, no-store')
     const user = await requireUser(ctx)
+    const activity = pledgeCursor(ctx, 'activity')
     const [messages, settings, updates] = await Promise.all([
       inbox(user.id, cursor(ctx)),
       preferences(user.id),
-      pledgeUpdates(user.id),
+      pledgeUpdates(user.id, activity),
     ])
-    return ctx.json({ ...messages, updates, preferences: settings })
+    return ctx.json({ ...messages, ...updates, preferences: settings })
   })
   app.route('/api/v1/notifications/preferences').post(async ctx => {
     ctx.set('Cache-Control', 'private, no-store')

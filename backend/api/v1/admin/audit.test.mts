@@ -17,6 +17,12 @@ test('only administrators can read a private audit page and a denied decision le
   await request(completion, admin, 409, evidence)
   await request(`/accounts/${member.id}`, admin, 200, { suspended: true })
   await request(`/accounts/${member.id}`, admin, 200, { suspended: false })
+  await request('/audit?scope=invalid', admin, 422)
+  const access = await request('/audit?scope=access', admin, 200)
+  expect(access.items.slice(0, 2)).toMatchObject([{ decision: 'restore' }, { decision: 'suspend' }])
+  expect(access.items).not.toContainEqual(
+    expect.objectContaining({ decision: 'approve_completion' }),
+  )
   const result = await fetch(`${base}/audit`, {
     headers: { cookie: `funraise-session=${admin.session}` },
   })

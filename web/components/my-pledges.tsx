@@ -1,4 +1,6 @@
-import { HistoryFilters, PaymentHelp } from './payment-help'
+import { ReplaceDecline } from './replace-decline'
+import { ReceiptDownload } from './receipt-download'
+import { HistoryFilters, PaymentHelp, PledgeState } from './payment-help'
 import { EditPledge } from './edit-pledge'
 import { ChangeCard } from './change-card'
 import { calendar } from '../app/dates'
@@ -8,27 +10,6 @@ import { CancelPledge } from './cancel-pledge'
 import { pledgeHistory } from '../lib/api/server/history'
 import { formatUSD } from '../app/money'
 import { href, words } from '../app/words'
-
-const states = {
-  en: {
-    pledged: 'Pledged',
-    approved: 'Completion confirmed',
-    ready: 'Queued for collection',
-    submitted: 'Payment submitted',
-    uncertain: 'Awaiting reconciliation',
-    declined: 'Declined',
-    settled: 'Settled',
-  },
-  es: {
-    pledged: 'Compromiso registrado',
-    approved: 'Cumplimiento confirmado',
-    ready: 'Pendiente de cobro',
-    submitted: 'Pago enviado',
-    uncertain: 'Por conciliar',
-    declined: 'Rechazado',
-    settled: 'Liquidado',
-  },
-}
 
 export async function MyPledges({
   es,
@@ -89,7 +70,12 @@ export async function MyPledges({
           />
           <div className='row between muted'>
             <time dateTime={item.pledgedAt}>{date.format(new Date(item.pledgedAt))}</time>
-            {!item.expired && <span>{states[locale][item.status]}</span>}
+            {!item.expired && (
+              <PledgeState
+                es={es}
+                status={item.status}
+              />
+            )}
             <Link
               prefetch={false}
               data-pw='my-accounting'
@@ -102,6 +88,21 @@ export async function MyPledges({
             es={es}
             status={item.status}
           />
+          {item.retryChargeId && cardId && (
+            <ReplaceDecline
+              key={`${item.retryChargeId}:${cardId}`}
+              es={es}
+              name={item.charityName}
+              amount={money(item.pledgedCents)}
+              petitionId={item.petitionId}
+              authorization={{
+                cardId,
+                charityId: item.charityId,
+                declinedId: item.retryChargeId,
+                usdCents: Number(item.pledgedCents),
+              }}
+            />
+          )}
           {item.cardChangedAt && (
             <output>
               {es ? 'Tarjeta actualizada' : 'Card updated'} ·{' '}
@@ -119,6 +120,13 @@ export async function MyPledges({
                     ? 'Tarjeta anterior'
                     : 'Previous card'}
               </p>
+              {item.cardReminder && (
+                <strong>
+                  {es
+                    ? 'Comprueba el vencimiento de la tarjeta de este compromiso.'
+                    : 'Check the expiry of the card for this pledge.'}
+                </strong>
+              )}
               {item.choices.length > 0 && (
                 <EditPledge
                   es={es}
@@ -144,28 +152,14 @@ export async function MyPledges({
             </>
           )}
           {item.receiptReference && item.settledAt && (
-            <details className='receipt'>
-              <summary data-pw='payment-receipt'>
-                {es ? 'Recibo de pago' : 'Payment receipt'}
-              </summary>
-              <p>
-                {es
-                  ? 'Pago de prueba sin validez fiscal.'
-                  : 'Sandbox payment. This is not a tax receipt.'}
-              </p>
-              <p>
-                {item.charityName} · {money(item.pledgedCents)} USD ·{' '}
-                {date.format(new Date(item.settledAt))}
-              </p>
-              {item.refundedCents !== '0' && (
-                <p>
-                  {es ? 'Reembolsado' : 'Refunded'} · {money(item.refundedCents)} USD
-                </p>
-              )}
-              <small>
-                {es ? 'Referencia' : 'Reference'} · {item.receiptReference}
-              </small>
-            </details>
+            <ReceiptDownload
+              es={es}
+              charity={item.charityName}
+              amount={item.pledgedCents}
+              refunded={item.refundedCents}
+              reference={item.receiptReference}
+              at={item.settledAt}
+            />
           )}
           {item.status === 'pledged' && !item.expired && (
             <CancelPledge

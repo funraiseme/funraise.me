@@ -1,6 +1,6 @@
 import { write } from '../../data-stores/psql/index.mts'
 import sql from 'sql-template-strings'
-import { registerStatement, reconcileStatements } from './statement-sweep.mts'
+import { registerStatement, reconcileStatements, statementChecks } from './statement-sweep.mts'
 import { statementFits } from './statement-limit.mts'
 import { expect, test, spyOn } from 'bun:test'
 import { approveCompletion } from '../petitions/completion.mts'
@@ -50,9 +50,18 @@ test('a statement matches exact settlement and adjustment references and reports
     matched: 5,
     discrepancies: [],
   })
+  expect((await statementChecks(null)).rows).toContainEqual({
+    post_id: petition,
+    checkedAt: null,
+    stale: false,
+    mismatch: false,
+  })
+  using signal = spyOn(console, 'error').mockImplementation(() => {})
+  await reconcileStatements(null)
+  expect(signal).toHaveBeenCalledWith('Verified statement missing')
+  signal.mockClear()
   const attested = await registerStatement(admin, petition, file(...entries, settlement))
   expect(attested.movements).toBe(5)
-  using signal = spyOn(console, 'error').mockImplementation(() => {})
   expect(await reconcileStatements(null)).toBeNull()
   expect(signal).not.toHaveBeenCalled()
   expect(await registerStatement(admin, petition, file(settlement, ...entries))).toEqual(attested)

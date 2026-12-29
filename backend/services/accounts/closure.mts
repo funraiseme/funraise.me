@@ -55,6 +55,9 @@ async function removePrivateData(tx: TransactionQuery, userId: string) {
     ), pending AS (
       INSERT INTO vault_removals (vault_token)
       SELECT vault_token FROM candidates WHERE provider = 'braintree_sandbox'
+    ), reminders AS (
+      DELETE FROM card_reminders r USING candidates c
+      WHERE r.owner_user_id = c.owner_user_id AND r.card_id = c.card_id
     )
     UPDATE payment_methods m SET vault_token = 'closed' FROM candidates c
     WHERE m.owner_user_id = c.owner_user_id AND m.card_id = c.card_id

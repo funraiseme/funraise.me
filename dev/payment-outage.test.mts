@@ -91,3 +91,23 @@ test('concurrent redelivery and reconciliation after a disconnect produce one sa
     { status: 'settled', receiptReference: id, pledgedCents: '800' },
   ])
 })
+
+test('an interrupted worker leaves a durable claim that a replacement worker cannot charge again', async () => {
+  await pending()
+  const job = await takeJob()
+  const id = await findCharge()
+  const interrupted = Bun.spawn(['bun', 'dev/interrupted-collection.mts', id], {
+    stdout: 'ignore',
+    stderr: 'inherit',
+    env: { ...process.env, FUNRAISE_PREVIEW: '1' },
+  })
+  expect(await interrupted.exited).toBe(42)
+  using sale = spyOn(gateway, 'chargeCard')
+  await processPaymentJob(job)
+  expect(sale).not.toHaveBeenCalled()
+  expect((await paymentAccounting(petition))?.charities[0].uncertainCents).toBe('800')
+  await recordSettlement(id, `preview-${id}`, '800')
+  await processPaymentJob(job)
+  expect(sale).not.toHaveBeenCalled()
+  expect((await pledgeHistory(owner, undefined, 'receipts')).pledges).toHaveLength(1)
+})

@@ -34,7 +34,7 @@ export async function paymentAccounting(petitionId: string) {
         SUM(p.usd_minor_units) FILTER (WHERE c.state = 'uncertain') AS uncertain
       FROM card_pledges AS p JOIN collection_requests AS o USING (petition_id)
       LEFT JOIN payment_charges AS c USING (owner_user_id, petition_id, charity_id)
-      WHERE p.petition_id = ${petitionId} GROUP BY p.charity_id
+      WHERE p.petition_id = ${petitionId} AND c.state IS DISTINCT FROM 'replaced' GROUP BY p.charity_id
     )
     SELECT pc.charity_id AS "charityId", t.name AS "charityName",
       COALESCE(m.settled, 0)::text AS "settledCents", COALESCE(m.fees, 0)::text AS "feesCents",

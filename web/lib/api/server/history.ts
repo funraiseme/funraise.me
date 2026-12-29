@@ -23,9 +23,11 @@ type History = {
     settledAt: string | null
     expiresAt: string | null
     expired: boolean
+    cardReminder: boolean
     currentCard: boolean
     cardChangedAt: string | null
     choices: { id: string; name: string }[]
+    retryChargeId: string | null
     revision: string
     pledgedAt: string
     pledgedCents: string

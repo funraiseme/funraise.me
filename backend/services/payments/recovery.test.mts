@@ -1,3 +1,4 @@
+import { adminOverview } from '../admin/overview.mts'
 import { pledgeUpdates } from '../notifications/pledge-updates.mts'
 import { closeAccount } from '../accounts/closure.mts'
 import { processVaultRemovals } from './vault-removal.mts'
@@ -89,6 +90,7 @@ test('concurrent recovery looks up the original order, never charges it, and cre
     pendingCents: '107',
     settledCents: '0',
   })
+  expect((await pledgeUpdates(owner)).updates.map(item => item.kind)).toContain('submitted')
   await Promise.all([reconcileSubmitted(null), reconcileSubmitted(null)])
   expect(find).toHaveBeenCalledWith(sale.id)
   expect((await paymentAccounting(petition))?.charities[0].settledCents).toBe('107')
@@ -130,7 +132,7 @@ test('incomplete or ambiguous search results stay frozen and generate sanitized 
   expect((await paymentOperations('review')).items).toMatchObject([
     { id: sale.orderId, reference: sale.id, state: 'uncertain' },
   ])
-  expect((await pledgeUpdates(owner)).map(row => row.kind).toSorted()).toEqual([
+  expect((await pledgeUpdates(owner)).updates.map(row => row.kind).toSorted()).toEqual([
     'approved',
     'uncertain',
   ])
@@ -144,7 +146,7 @@ test('incomplete or ambiguous search results stay frozen and generate sanitized 
     declinedCents: '107',
     settledCents: '0',
   })
-  expect((await pledgeUpdates(owner)).map(row => row.kind).toSorted()).toEqual([
+  expect((await pledgeUpdates(owner)).updates.map(row => row.kind).toSorted()).toEqual([
     'approved',
     'declined',
   ])
@@ -225,15 +227,24 @@ test('closure removes vaulted methods after commit, with retries for uncertain d
     .mockRejectedValueOnce(Object.assign(new Error('absent'), { type: 'notFoundError' }))
     .mockResolvedValue(undefined)
   using signal = spyOn(console, 'error').mockImplementation(() => {})
-  await attachCard(owner, 'fake-valid-nonce')
+  await attachCard(owner, 'fake-expiring-nonce')
   process.env.FUNRAISE_PREVIEW = '0'
   await attachCard(owner, 'synthetic')
   await attachCard(owner, 'synthetic')
   await processVaultRemovals()
   expect(remove).not.toHaveBeenCalled()
   expect(await closeAccount(owner)).toBe(true)
+  const reminders = await write(sql`/* remainingCardReminders */
+    SELECT card_id FROM card_reminders WHERE owner_user_id=${owner} LIMIT 1
+  `)
+  expect(reminders.rows).toEqual([])
   await expect(attachCard(owner, 'synthetic')).rejects.toThrow('Account unavailable')
   expect(create).toHaveBeenCalledTimes(3)
+  expect((await adminOverview()).counts).toMatchObject({
+    removals: 3,
+    removalsDue: 3,
+    removalsWaiting: 0,
+  })
   process.env.FUNRAISE_PREVIEW = '1'
   await processVaultRemovals()
   expect(remove).not.toHaveBeenCalled()
@@ -243,6 +254,11 @@ test('closure removes vaulted methods after commit, with retries for uncertain d
   expect(remove).toHaveBeenCalledTimes(3)
   await processVaultRemovals()
   expect(remove).toHaveBeenCalledTimes(3)
+  expect((await adminOverview()).counts).toMatchObject({
+    removals: 1,
+    removalsDue: 0,
+    removalsWaiting: 1,
+  })
   const retry = await write(sql`/* retryAmbiguousRemoval */
     UPDATE vault_removals SET available_at = now() WHERE available_at > now()
   `)

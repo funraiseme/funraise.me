@@ -3,8 +3,8 @@ import { text, uuid } from '../../response-helpers.mts'
 import type { NewPost } from '../../../services/social/publish.mts'
 import type { TopicType } from '../../../services/social/topics.mts'
 
-export function pledgeCursor(ctx: Context) {
-  const value = ctx.query.cursor
+export function pledgeCursor(ctx: Context, field: 'cursor' | 'activity' = 'cursor') {
+  const value = ctx.query[field]
   if (value === undefined) return undefined
   if (typeof value !== 'string') return ctx.throw(422, 'Invalid cursor')
   const parts = value.split('|')

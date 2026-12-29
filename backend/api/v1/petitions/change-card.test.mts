@@ -92,6 +92,22 @@ test('only a confirmed open pledge moves to the selected default, preserving amo
   expect(collected).toContainEqual(
     expect.objectContaining({ charityId: other, pledgedCents: '560', status: 'declined' }),
   )
+  const retry = `/petitions/${petition}/replace-decline`
+  const authorization = {
+    charityId: other,
+    cardId,
+    declinedId: problems.pledges[0].retryChargeId,
+    usdCents: 560,
+    confirmed: true,
+  }
+  await api.request(retry, 401, '', authorization)
+  await api.request(retry, 422, cookie, { ...authorization, confirmed: false })
+  await api.request(retry, 422, cookie, { ...authorization, extra: true })
+  await api.request(retry, 409, cookie, { ...authorization, cardId: oldDefault })
+  await api.request(retry, 409, cookie, { ...authorization, usdCents: 561 })
+  await api.request(retry, 200, cookie, authorization)
+  await api.request(retry, 409, cookie, authorization)
+  expect((await pledgeHistory(owner, undefined, 'problems')).pledges).toEqual([])
 })
 
 test('new promises discard the previous card consent and expired promises reject card changes', async () => {

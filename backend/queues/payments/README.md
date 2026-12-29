@@ -10,6 +10,18 @@ recognizes a worker claim as proof of delivery. Missing charge rows and ready
 charges without a recorded enqueue keep the collection open for dispatch.
 Dispatch completion is independent of settlement and reconciliation.
 
+## Check the worker
+
+The administrator overview shows waiting, active, delayed and retained failed
+jobs from the last worker report. Reports arrive every minute and expire after
+three minutes. A missing report means the backlog is unknown. Failed jobs can
+leave the queue, so the latest failure time is retained separately for 24 hours.
+No job payloads or exception details are copied into the dashboard.
+
+The database counts pending dispatches, submitted charges and claims still
+uncertain after five minutes. Check the [recovery guide](../../../docs/PAYMENTS.md)
+before taking action. A worker failure alone never authorizes a new sale.
+
 ## Following a collection
 
 The browser starts a trace per API call. Server-rendered requests share a trace per

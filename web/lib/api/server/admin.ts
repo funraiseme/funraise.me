@@ -98,16 +98,32 @@ export type Charge = {
   attempts: number | null
 }
 
-export function paymentOperations(state?: string, cursor?: string) {
+type Allocation = {
+  id: string
+  charityName: string
+  outstanding: number
+  proposedCents: string
+  approvedCents: string
+  payoutsCents: string
+  unmatched: number
+}
+
+export function grantAllocations(cursor?: string) {
+  return serverApi.get<Page & { items: Allocation[] }>('/api/v1/admin/grants', {
+    searchParams: { cursor },
+  })
+}
+
+export function paymentOperations(state?: string, cursor?: string, charity?: string) {
   return serverApi.get<Page & { items: Charge[] }>('/api/v1/admin/payments', {
-    searchParams: { state, cursor },
+    searchParams: { state, cursor, charity },
   })
 }
 
 type Decision = { id: string; occurredAt: string; actor: string; subject: string; decision: string }
-export function auditLog(cursor?: string) {
+export function auditLog(cursor?: string, access = false) {
   return serverApi.get<Page & { items: Decision[] }>('/api/v1/admin/audit', {
-    searchParams: { cursor },
+    searchParams: { cursor, scope: access ? 'access' : undefined },
   })
 }
 
@@ -128,13 +144,39 @@ export function verifiedCharities(cursor?: string, due = false) {
 }
 
 type ReviewCounts = Record<
-  'fulfillment' | 'reports' | 'charities' | 'collection' | 'grants' | 'reviews' | 'removals',
+  | 'fulfillment'
+  | 'reports'
+  | 'charities'
+  | 'collection'
+  | 'grants'
+  | 'reviews'
+  | 'removals'
+  | 'removalsDue'
+  | 'removalsWaiting'
+  | 'uncertain'
+  | 'submitted'
+  | 'pendingDispatch',
   number
 >
-type StatementStatus = { petitionId: string; checkedAt: string; stale: boolean; mismatch: boolean }
+type StatementStatus = {
+  petitionId: string
+  checkedAt: string | null
+  stale: boolean
+  mismatch: boolean
+}
 export function overview(cursor?: string) {
-  return serverApi.get<Page & { counts: ReviewCounts; statements: StatementStatus[] }>(
-    '/api/v1/admin/overview',
-    { searchParams: { cursor } },
-  )
+  return serverApi.get<
+    Page & {
+      counts: ReviewCounts
+      health: {
+        waiting: number
+        delayed: number
+        active: number
+        failed: number
+        lastFailedAt: string | null
+        observedAt: string
+      } | null
+      statements: StatementStatus[]
+    }
+  >('/api/v1/admin/overview', { searchParams: { cursor } })
 }

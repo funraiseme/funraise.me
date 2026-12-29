@@ -17,3 +17,13 @@ export function deletionCode() {
 export function deleteAccount(challengeId: string, code: string) {
   return clientApi.post('/api/v1/me/delete', { confirm: true, challengeId, code })
 }
+
+export function sessions() {
+  return clientApi.get<{
+    sessions: { id: string; current: boolean; expiresAt: string }[]
+    more: boolean
+  }>('/api/v1/me/sessions')
+}
+export function endSessions(id: string) {
+  return clientApi.post('/api/v1/me/end-sessions', { id, confirm: true })
+}

@@ -6,20 +6,24 @@ import { calendar } from '../dates'
 import Link from 'next/link'
 import { paymentOperations } from '../../lib/api/server/admin'
 import { formatUSD } from '../money'
+import { PaymentFilters } from './payment-filters'
 
-const states: Record<string, [string, string]> = {
+const paymentStates: Record<string, [string, string]> = {
   all: ['All charges', 'Todos los cobros'],
   review: ['Review queue', 'Cola de revisión'],
   disputes: ['Disputes', 'Disputas'],
   uncertain: ['Needs investigation', 'Por investigar'],
+  grants: ['Outstanding allocations', 'Asignaciones pendientes'],
   refunds: ['Refund review', 'Revisar reembolsos'],
   ready: ['Queued', 'En cola'],
   submitted: ['Submitted', 'Enviado'],
   settled: ['Settled', 'Liquidado'],
   declined: ['Declined', 'Rechazado'],
+  replaced: ['Replaced attempt', 'Intento sustituido'],
 }
 
 export async function Operations({
+  charity,
   es,
   userId,
   cursor,
@@ -28,14 +32,16 @@ export async function Operations({
   es: boolean
   userId: string
   cursor?: string
+  charity?: string
   state?: string
 }) {
-  const selected = state && Object.hasOwn(states, state) ? state : 'all'
+  const selected = state && Object.hasOwn(paymentStates, state) ? state : 'all'
   const { items, nextCursor } = await paymentOperations(
     selected === 'all' ? undefined : selected,
     cursor,
+    charity,
   )
-  const label = (value: string) => states[value][es ? 1 : 0]
+  const label = (value: string) => paymentStates[value][es ? 1 : 0]
   const path = `/admin?tab=payments${es ? '&lang=es' : ''}&state=`
   const locale = es ? 'es' : 'en'
   const money = formatUSD(locale)
@@ -43,37 +49,13 @@ export async function Operations({
   return (
     <>
       <Statement es={es} />
-      <nav
-        aria-label={es ? 'Estado del cobro' : 'Charge status'}
-        className='row'
-      >
-        {Object.keys(states).map(key => (
-          <Link
-            prefetch={false}
-            data-pw='payment-filter'
-            className='quiet'
-            key={key}
-            aria-current={key === selected ? 'page' : undefined}
-            href={path + key}
-          >
-            {label(key)}
-          </Link>
-        ))}
-      </nav>
-      {selected === 'review' && (
-        <p>
-          {es
-            ? 'Revisa los cobros sin confirmar, las liquidaciones pendientes, los avisos sin confirmar y las retenciones.'
-            : 'Check unresolved charges, delayed settlements, unconfirmed emails and holds.'}
-        </p>
-      )}
-      {selected === 'uncertain' && (
-        <p>
-          {es
-            ? 'Busca la orden en el procesador antes de decidir. No repitas el cobro.'
-            : 'Look up the order with the processor. Do not submit another charge.'}
-        </p>
-      )}
+      <PaymentFilters
+        paymentStates={paymentStates}
+        selected={selected}
+        path={path}
+        es={es}
+        charity={charity && (items[0]?.charity ?? charity)}
+      />
       {!items.length && <p>{es ? 'No hay cobros.' : 'No matching charges.'}</p>}
       {items.map(row => (
         <article
@@ -178,7 +160,7 @@ export async function Operations({
         <Link
           prefetch={false}
           data-pw='payment-next'
-          href={`${path + selected}&cursor=${nextCursor}`}
+          href={`${path + selected}&cursor=${nextCursor}${charity ? `&charity=${charity}` : ''}`}
         >
           {es ? 'Siguiente' : 'Next page'}
         </Link>

@@ -42,17 +42,25 @@ export async function vaultCard(nonce: string) {
   if (provider === 'preview') {
     const cards = new Map([
       ['fake-valid-nonce', 'approved'],
+      ['fake-expiring-nonce', 'approved'],
       ['fake-processor-declined-visa-nonce', 'declined'],
       ['fake-uncertain-nonce', 'uncertain'],
     ])
     const token = cards.get(nonce)
     if (!token) throw new Error('Unknown test card')
-    return { provider, token }
+    return { provider, token, remindAt: nonce === 'fake-expiring-nonce' ? new Date(0) : null }
   }
   const result = await sandbox().customer.create({ paymentMethodNonce: nonce })
-  const token = result.success ? result.customer.creditCards?.[0]?.token : undefined
-  if (!token) throw new Error('Unable to save card')
-  return { provider, token }
+  const card = result.success ? result.customer.creditCards?.[0] : undefined
+  if (!card?.token) throw new Error('Unable to save card')
+  // Show the reminder from the first UTC day of the month before expiry.
+  const { expirationMonth, expirationYear } = card
+  const remindAt =
+    /^(?:0?[1-9]|1[0-2])$/u.test(expirationMonth ?? '') &&
+    /^20[0-9]{2}$/u.test(expirationYear ?? '')
+      ? new Date(Date.UTC(Number(expirationYear), Number(expirationMonth) - 2, 1))
+      : null
+  return { provider, token: card.token, remindAt }
 }
 
 type Attempt = {

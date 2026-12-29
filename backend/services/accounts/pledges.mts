@@ -4,6 +4,7 @@ import { page, pageSize } from '../social/pagination.mts'
 
 type PledgeRow = {
   id: string
+  retryChargeId: string | null
   revision: string
   choices: { id: string; name: string }[]
   petitionId: string
@@ -16,6 +17,7 @@ type PledgeRow = {
   expiresAt: Date | null
   expired: boolean
   cardChangedAt: Date | null
+  cardReminder: boolean
   currentCard: boolean
   pledgedAt: Date
   pledgedCents: string
@@ -31,6 +33,9 @@ export async function pledgeHistory(
   // The first read after a successful pledge must include the new row.
   const { rows } = await write<PledgeRow>(sql`/* memberPledgeHistory */
     SELECT concat_ws('|', (extract(epoch FROM p.pledged_at) * 1000000)::bigint, p.petition_id, p.charity_id) AS id,
+           CASE WHEN c.state = 'declined' AND h.post_id IS NULL AND p.card_id <> a.card_id
+             AND EXISTS (SELECT 1 FROM verified_charities WHERE charity_id = p.charity_id)
+             THEN c.id END AS "retryChargeId",
            (extract(epoch FROM GREATEST(p.pledged_at, change.changed_at)) * 1000000)::bigint::text AS revision,
            CASE WHEN done.petition_id IS NULL AND h.post_id IS NULL
              AND (deadline.expires_at IS NULL OR deadline.expires_at > statement_timestamp())
@@ -46,6 +51,7 @@ export async function pledgeHistory(
            ), '[]'::json) ELSE '[]'::json END AS choices,
            p.petition_id AS "petitionId", CASE WHEN h.post_id IS NULL THEN post.title END AS title,
            p.charity_id AS "charityId", t.name AS "charityName", p.pledged_at AS "pledgedAt",
+           COALESCE(method.remind_at <= statement_timestamp(), false) AS "cardReminder",
            change.changed_at AS "cardChangedAt", p.card_id IS NOT DISTINCT FROM a.card_id AS "currentCard",
            p.usd_minor_units::text AS "pledgedCents", deadline.expires_at AS "expiresAt",
            done.petition_id IS NULL AND COALESCE(deadline.expires_at <= statement_timestamp(), false) AS expired,
@@ -60,11 +66,12 @@ export async function pledgeHistory(
     LEFT JOIN pledge_card_changes change ON change.owner_user_id = p.owner_user_id
       AND change.petition_id = p.petition_id AND change.charity_id = p.charity_id
     LEFT JOIN user_active_cards a ON a.user_id = p.owner_user_id
+    LEFT JOIN card_reminders method ON method.owner_user_id=p.owner_user_id AND method.card_id=p.card_id
     LEFT JOIN hidden_posts h ON h.post_id = p.petition_id
     LEFT JOIN petition_deadlines deadline ON deadline.petition_id = p.petition_id
     LEFT JOIN petition_completions done ON done.petition_id = p.petition_id
     LEFT JOIN collection_requests o ON o.petition_id = p.petition_id
-    LEFT JOIN payment_charges c ON c.owner_user_id = p.owner_user_id AND c.petition_id = p.petition_id AND c.charity_id = p.charity_id
+    LEFT JOIN payment_charges c ON c.owner_user_id = p.owner_user_id AND c.petition_id = p.petition_id AND c.charity_id = p.charity_id AND c.state <> 'replaced'
     LEFT JOIN payment_entries e ON e.charge_id = c.id AND e.kind = 'settlement' AND c.state = 'settled'
     WHERE p.owner_user_id = ${ownerId}
       AND CASE ${history ?? 'all'}::text

@@ -201,14 +201,21 @@ cannot recall an in-flight payment. Check **Staff → Payments** for held charge
 
 ### Notifications and receipts
 
-The inbox shows up to 20 recent private pledge updates. These include approval,
-declined or unresolved collections, settlements, refunds and grants. Clearing social
-notifications leaves these financial records available.
+The inbox shows private pledge updates in pages of 20. These include approval,
+submitted, declined or unresolved collections, settlements, refunds and grants.
+Clearing social notifications leaves these financial records available. When
+the provider supplies expiry information, the inbox and account page prompt
+donors to replace an expiring default card. Open pledges retain their own card
+and reminder until the donor confirms a change.
 
 The private inbox lists replies and new followers. Unfollowing removes the notification,
 and moderation hides affected content from the inbox. Members can mark individual items
 as read. **My pledges** shows amounts, deadlines, settlement receipts and recorded refunds.
-Sandbox receipts are not tax documents. The [operator guide](docs/PAYMENTS.md) covers
+Members can download each settled receipt as a PDF in English or Spanish.
+The browser creates it locally from the private payment record. Sandbox receipts
+are not tax documents. Under **Active sessions**, members can end another session
+or sign out everywhere. The list shows the newest 30 sessions and UTC expiry
+times. Signing out everywhere also ends older sessions. The [operator guide](docs/PAYMENTS.md) covers
 email delivery, uncertain outcomes and refund reconciliation.
 
 ### First administrator
@@ -243,12 +250,13 @@ current years are incomplete and these files are unsuitable for tax reporting.
 
 The administrator overview links to outstanding evidence, moderation, charity,
 collection, grant and payment review queues. It lists statement discrepancies
-and flags statements older than 24 hours. Only registered statements appear.
+and flags statements older than 24 hours. Settled petitions without a registered statement are flagged for review.
 
 Administrators can page through an append-only decision log covering moderation,
 permissions and financial actions recorded since migration 0300. It stores operator and
 subject identifiers or setting values without evidence text or payment credentials.
-Review retention before launch.
+Select **Access history** to review administrator assignments, staff changes,
+suspensions and restorations. Review retention before launch.
 
 Only administrators can approve completion by default. In the staff console an administrator
 can grant that permission to staff or moderators, assign roles, suspend users, verify charities,

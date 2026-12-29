@@ -5,6 +5,18 @@ import { adminFixture } from './admin-fixture.mts'
 
 const { request, petitionId, charityId, actors } = adminFixture()
 
+test('grant summaries and beneficiary filters are restricted to administrators', async () => {
+  const { admin, reviewer } = actors()
+  await request('/grants', null, 401)
+  await request('/grants', reviewer, 403)
+  await request('/grants?cursor=bad', admin, 422)
+  await request('/payments?state=grants&charity=invalid', admin, 422)
+  await request('/payments?state=replaced', admin, 200)
+  await request(`/payments?state=settled&charity=${charityId}`, admin, 422)
+  const report = await request('/grants', admin, 200)
+  expect(Array.isArray(report.items)).toBe(true)
+})
+
 test('admin role and suspension changes take effect on the next request using the current session', async () => {
   const { admin, member, reviewer } = actors()
   const account = `/accounts/${member.id}`

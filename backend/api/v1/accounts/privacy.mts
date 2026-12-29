@@ -3,7 +3,7 @@ import { requireUser } from '../../auth.mts'
 import { limitEmail } from '../../guard.mts'
 import { json, uuid } from '../../response-helpers.mts'
 import { sendMessage } from '../../../services/accounts/email.mts'
-import { revokeSession } from '../../../services/accounts/index.mts'
+import { revokeSession, endSessions, listSessions } from '../../../services/accounts/index.mts'
 import { clearInbox, closeAccount } from '../../../services/accounts/closure.mts'
 import {
   startDeletion,
@@ -34,6 +34,19 @@ async function deletionIdentity(ctx: Context) {
 }
 
 export function registerPrivacy(app: Application, preview: boolean) {
+  app.route('/api/v1/me/sessions').get(async ctx => {
+    const user = await requireUser(ctx)
+    return ctx.json(await listSessions(user.id, ctx.cookies.get('funraise-session')))
+  })
+  app.route('/api/v1/me/end-sessions').post(async ctx => {
+    const user = await requireUser(ctx)
+    const body = await json(ctx)
+    if (body.confirm !== true || typeof body.id !== 'string' || Object.keys(body).length !== 2)
+      return ctx.throw(422, 'Confirmation required')
+    if (body.id !== 'all') uuid(ctx, body.id)
+    if (!(await endSessions(user.id, body.id))) return ctx.throw(404, 'No active session')
+    return body.id === 'all' ? logout(ctx, preview) : ctx.json({ ok: true })
+  })
   app.route('/api/v1/me/export').get(async ctx => {
     const user = await requireUser(ctx)
     const cursor = ctx.query.cursor

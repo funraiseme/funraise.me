@@ -54,6 +54,11 @@ the source statement for reconciliation.
 
 ## Review grant allocations
 
+**Staff → Grants** groups proposed, approved unpaid and paid amounts by
+charity. Open outstanding requests to review them. Check unmatched transfers
+against historical reports before acting. Monthly public exports show 30 charity
+balances per page. Follow `nextCursor` until null.
+
 Provision two distinct administrator accounts. In local preview use `admin@example.test`
 and `reviewer@example.test`. Keep the CLI and API on the same release. Retire any
 older copies of the import tool before processing grants.
@@ -177,7 +182,12 @@ digest, administrator ID and verification time. It prints only the digest and
 movement count. Supplying this flag never imports movements. Use the comparison
 screen for a preview. A new attestation replaces the previous target.
 
-The worker compares a page of 32 enrolled petitions on startup and every 15
+Monitoring starts at the first settled payment or first registration, whichever
+comes first. The administrator overview distinguishes missing, expired and
+mismatched evidence. A missing statement has no verification date. Register
+the independently verified report to clear that alert.
+
+The worker compares a page of 32 monitored petitions on startup and every 15
 minutes. It checks each event reference, amount, movement type and beneficiary.
 Order in the source file does not matter. A ledger change can trigger a discrepancy
 until the next independent report arrives. An attestation older than 24 hours

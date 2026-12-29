@@ -18,6 +18,10 @@ postgres_tool() {
     psql)
       local query
       query=$(cat)
+      if [[ $query == *interrupted_release_probe* ]]; then
+        [[ $* == *voucha-tmp-restore-* && $query == *BEGIN* && $query != *COMMIT* && $failure != interrupt ]]
+        return
+      fi
       if [[ $query == *pg_tables* ]]; then
         echo 'users|2|digest'
         if [[ $failure == table && $* == *voucha-tmp-restore-* ]]; then echo altered; fi
@@ -77,7 +81,7 @@ verify_cleanup() {
   [[ $name =~ ^voucha-tmp-restore-[0-9]+-[0-9]+$ ]]
   [[ $(tail -1 "$log") == "dropdb --maintenance-db=$DATABASE_URL $name" ]]
 }
-for failure in pg_dump pg_restore migrate catalog mismatch table corrupt empty write; do
+for failure in pg_dump pg_restore interrupt migrate catalog mismatch table corrupt empty write; do
   reject
   verify_cleanup
 done
