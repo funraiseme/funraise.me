@@ -31,10 +31,26 @@ and `bun run e2e`. Playwright starts all three processes. Leave ports 3100 and 3
 On pushes to main, the ARM64 container job saves the four smoke-tested images and
 bundled Cloudflare Worker in a seven-day GitHub artifact. The private receiver
 requires a successful CI run, its exact attempt, commit and immutable artifact ID.
-It checks the archive and file digests before publication. No cloud credentials
-or cross-repository dispatch token belong in this repository. The loopback web
-rewrite supports local verification. In staging Cloudflare routes API paths directly
-and server-side requests use the runtime origin.
+It checks the archive and file digests before publication. The loopback web rewrite
+supports local verification. In staging Cloudflare routes API paths directly and
+server-side requests use the runtime origin.
+
+The [completion dispatcher](.github/workflows/dispatch-completed-deploy.yml)
+skips runs until configured. Install a dedicated GitHub App only on
+`funraiseme/funraiseme-infra` with Contents write for repository dispatch.
+Protect private main against direct writes and grant the App no bypass. Keep it
+separate from the read-only source App and keep cloud credentials private.
+Configure the private receiver and its expected App identity first. Restrict this
+repository's `staging-dispatch` environment to the `main` branch alone and set
+`DISPATCH_APP_PRIVATE_KEY` as a secret in that environment. Enable the dispatcher
+by setting the `DISPATCH_APP_CLIENT_ID` repository variable.
+
+Only successful CI pushes at the current main revision can send
+`funraise-candidate-v1`. The dispatcher checks for the attempt's release artifact
+before minting a short-lived token. It sends the source commit, run ID and attempt.
+It never checks out code or downloads the artifact. If a partial rerun lacks the
+artifact, rerun all jobs on the current main push. Run `bun test ./dev/dispatch.test.mts`
+to exercise the workflow offline.
 
 ## Container verification
 

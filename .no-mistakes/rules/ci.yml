@@ -48,6 +48,8 @@
     builtInExemptions: []
     allowed:
       .github/workflows/ci.yml: []
+      .github/workflows/dispatch-completed-deploy.yml: []
+      .github/workflows/dispatch-completed-deploy.yml#dispatch: [DISPATCH_APP_PRIVATE_KEY]
     unlistedWorkflows: deny
 - rule: github-actions-runner-policy
   scope: repository
@@ -151,11 +153,14 @@
       - types: [ready_for_review, converted_to_draft]
     forbidConcurrencyGroupCollisions: true
     concurrencyPolicy:
+      .github/workflows/dispatch-completed-deploy.yml:
+        { pending: coalesce-latest, cancellation: retain-running, scope: [event] }
       .github/workflows/ci.yml:
         { pending: coalesce-latest, cancellation: conditional, scope: [pull-request, sha] }
       .github/workflows/standards.yml:
         { pending: coalesce-latest, cancellation: retain-running, scope: [fixed-resource] }
     jobInventory:
+      .github/workflows/dispatch-completed-deploy.yml: [dispatch]
       .github/workflows/standards.yml: [compare]
       .github/workflows/ci.yml: [verify, containers, links, workflow-policy, gitleaks]
 - rule: github-actions-action-input-policy

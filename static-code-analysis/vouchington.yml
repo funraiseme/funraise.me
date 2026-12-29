@@ -655,7 +655,7 @@ reviews:
         [jg3hdvhBnevPw8quf3LImA0aFqbYZ1bd_dyjCNi78gY, E5aZ7krCeKQUcfrz09s2O3HG-NEndsXaWbYq7J3bdd0]
       markdown-structure-budget:
         [wXDydAZRopG1KCsG4Jjw3sdad9cb5RSxiJx6I8Ov92w, y1jPpVbQ0MaEuujHV8mgMVwkKuNWQo9_xZjcwtdUOug]
-  - reason: The public ARM64 smoke job exports tested images. Private deployment jobs, secrets and infrastructure checks belong to funraiseme-infra.
+  - reason: The public ARM64 smoke job exports tested images. Only the completion dispatcher can use the dispatch App key. Cloud credentials and deployment jobs belong to funraiseme-infra.
     rules:
       bash-empty-array-nounset:
         [s5gqweagVn1jpIRGvfnsB-yoB1GHy2nN0aXwmBMXr1A, Q94uie4YDUPnez2prTqfpDzToy5wR27SkZv433LDt0E]
@@ -676,13 +676,13 @@ reviews:
       github-actions-script-expressions:
         [fBZprdZ4mW1ftyb5_K0E6ytdKLfPD8KrORcIii-Lypg, Wf4DI2aILKxBLEHNqkle37NVsG1tuYBM2S3WBHzX6ws]
       github-actions-secret-allowlist:
-        [br19yf4AbONnDYvvedeBdJi1Af7efzZENxMq4n3s9Xc, EWmnR1gabBKzKqm_sbhRYMYq9hqt-TpLRm55XwL-udM]
+        [_r9bZ6FbLlRzNWjvSJnxglB6hilLbPb56Y3F_jmb8dY, EWmnR1gabBKzKqm_sbhRYMYq9hqt-TpLRm55XwL-udM]
       github-actions-workflow-script-paths:
         [aAaEX8q6FRWBhDfSaehwMg3-t4FOJhfJyZ7toNORyhw, MLjGYAHPbmkDWUlYoFIRHanU_i-WseGVw5I4HNRnPiM]
       shellcheck-runner:
         [6ZSRqpf1nqdiUPrNyXvSFXjBZB-veCYNV3Frts-3n0Q, ZgHLWxmViiJZt_MGWElw6jrIAI7SKL9LumGgWtYEmeM]
       workflow-topology-policy:
-        [ycYG4QbI0duXhcykDULyW9Y1v-Ugt9fthvNKoZcCwSI, ljxyXBXATHpyisN-BcOfJVUKw5YP0Qj4yKxmfVGRDpU]
+        [E4fU61Ux0g_ZXm3w03iWsa72tJQgLhXAc5KQzTWInhU, ljxyXBXATHpyisN-BcOfJVUKw5YP0Qj4yKxmfVGRDpU]
   - reason: The backend uses .mts, browser tests and the edge worker use .ts and Next.js uses the App Router. Keep test helpers and the standalone API outside web routes.
     rules:
       banned-paths:

@@ -1,0 +1,62 @@
+name: Dispatch staging candidate
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+env:
+  BASH_ENV: /dev/null
+
+concurrency:
+  group: dispatch-completed-deploy-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    if: >-
+      vars.DISPATCH_APP_CLIENT_ID != '' &&
+      github.repository == 'funraiseme/funraise.me' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.path == '.github/workflows/ci.yml' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_sha == github.sha
+    environment: staging-dispatch
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    env:
+      SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+    steps:
+      - name: Require an artifact from the successful attempt
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --method GET "repos/funraiseme/funraise.me/actions/runs/$RUN_ID/artifacts" -f name="funraise-staging-$ATTEMPT" |
+            jq -e '.total_count==1 and (.artifacts[0] | .expired==false and .workflow_run.head_sha==env.SOURCE_SHA and (.workflow_run.id|tostring)==env.RUN_ID and .name==("funraise-staging-"+env.ATTEMPT))' >/dev/null
+      - name: Mint an installation token for the private receiver
+        id: dispatch-token
+        timeout-minutes: 2
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.DISPATCH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DISPATCH_APP_PRIVATE_KEY }}
+          owner: funraiseme
+          repositories: funraiseme-infra
+          permission-contents: write
+      - name: Send the immutable source identity
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ steps.dispatch-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          jq -n '{event_type:"funraise-candidate-v1",client_payload:{source_sha:env.SOURCE_SHA,run_id:env.RUN_ID,attempt:env.ATTEMPT}}' |
+            gh api --method POST repos/funraiseme/funraiseme-infra/dispatches --input -
