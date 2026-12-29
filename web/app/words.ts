@@ -37,6 +37,10 @@ export const words = {
     cancelPolicy:
       'You can cancel in My pledges until staff confirm completion. If the action never happens, you won’t be charged.',
     topics: 'Topics',
+    terms: 'Terms of service',
+    myAccount: 'My account',
+    notifications: 'Notifications',
+    administration: 'Administration',
     people: 'People',
     account: 'Account',
     admin: 'Staff',
@@ -117,6 +121,10 @@ export const words = {
     cancelPolicy:
       'Puedes cancelar en Mis compromisos hasta que el equipo confirme la acción. Si nunca se realiza, no se cobrará nada.',
     topics: 'Temas',
+    terms: 'Condiciones de uso',
+    myAccount: 'Mi cuenta',
+    notifications: 'Notificaciones',
+    administration: 'Administración',
     people: 'Personas',
     account: 'Cuenta',
     admin: 'Equipo',

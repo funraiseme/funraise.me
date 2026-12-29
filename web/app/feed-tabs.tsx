@@ -30,7 +30,10 @@ export function Tabs({
   const filters = { following: following ? 'true' : undefined }
   return (
     <>
-      <nav className='tabs'>
+      <nav
+        aria-label={locale === 'es' ? 'Publicaciones' : 'Feeds'}
+        className='tabs'
+      >
         <Link
           prefetch={false}
           href={href(path, locale, filters)}
@@ -84,6 +87,7 @@ export function Tabs({
                 prefetch={false}
                 className={following ? 'quiet compact' : 'button compact'}
                 data-pw='everyone'
+                aria-current={!following ? 'page' : undefined}
                 href={href('/', locale, { view: query.view })}
               >
                 {labels.all}
@@ -92,6 +96,7 @@ export function Tabs({
                 prefetch={false}
                 className={following ? 'button compact' : 'quiet compact'}
                 data-pw='following'
+                aria-current={following ? 'page' : undefined}
                 href={href('/', locale, { view: query.view, following: 'true' })}
               >
                 {labels.following}

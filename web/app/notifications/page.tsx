@@ -1,3 +1,4 @@
+import { pageMetadata } from '../discovery-metadata'
 import { Preferences } from './preferences'
 import { calendar } from '../dates'
 import Link from 'next/link'
@@ -8,6 +9,7 @@ import { href, language, words, type SearchPage } from '../words'
 import { Acknowledge } from './acknowledge'
 
 export const dynamic = 'force-dynamic'
+export const generateMetadata = pageMetadata('notifications')
 
 export default async function Page({ searchParams }: SearchPage) {
   const [query, user] = await Promise.all([searchParams, currentUser()])
@@ -21,7 +23,7 @@ export default async function Page({ searchParams }: SearchPage) {
       className='narrow stack'
       lang={locale}
     >
-      <h1 className='page-title'>{es ? 'Notificaciones' : 'Notifications'}</h1>
+      <h1 className='page-title'>{words[locale].notifications}</h1>
       <Preferences
         key={locale}
         es={es}

@@ -1,7 +1,15 @@
 import type { Metadata } from 'next'
 import { discover } from '../lib/api/server/discovery'
 import { accountState } from '../lib/api/server/account'
-import { href, language, words, type Locale, type Query, type EntityPage } from './words'
+import {
+  href,
+  language,
+  words,
+  type Locale,
+  type Query,
+  type SearchPage,
+  type EntityPage,
+} from './words'
 import { feedTitle, postCopy } from './post-copy'
 
 export function locationFor(path: string, locale: Locale, query: Query = {}) {
@@ -89,4 +97,11 @@ export async function publicPreview(kind: 'post' | 'topic', id: string, locale: 
     preview && kind === 'post',
   )
   return { hit, title, body }
+}
+
+export function pageMetadata(key: keyof typeof words.en) {
+  return async function generateMetadata({ searchParams }: SearchPage) {
+    const locale = language(await searchParams)
+    return { title: `${words[locale][key]} · funraise.me` }
+  }
 }

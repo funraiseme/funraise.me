@@ -43,7 +43,10 @@ export async function Operations({
   return (
     <>
       <Statement es={es} />
-      <nav className='row'>
+      <nav
+        aria-label={es ? 'Estado del cobro' : 'Charge status'}
+        className='row'
+      >
         {Object.keys(states).map(key => (
           <Link
             prefetch={false}

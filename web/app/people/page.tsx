@@ -1,3 +1,4 @@
+import { pageMetadata } from '../discovery-metadata'
 import { currentUser } from '../../lib/api/server/account'
 import { people } from '../../lib/api/server/social'
 import { More, SignIn } from '../feed'
@@ -5,6 +6,7 @@ import { Follow } from '../social-actions'
 import { words, language, type SearchPage } from '../words'
 
 export const dynamic = 'force-dynamic'
+export const generateMetadata = pageMetadata('discover')
 
 export default async function Page({ searchParams }: SearchPage) {
   const [query, user] = await Promise.all([searchParams, currentUser()])

@@ -1,6 +1,8 @@
-import { language, type SearchPage } from '../words'
+import { pageMetadata } from '../discovery-metadata'
+import { language, words, type SearchPage } from '../words'
 
 export const dynamic = 'force-dynamic'
+export const generateMetadata = pageMetadata('terms')
 export default async function Terms({ searchParams }: SearchPage) {
   const locale = language(await searchParams)
   const es = locale === 'es'
@@ -9,7 +11,7 @@ export default async function Terms({ searchParams }: SearchPage) {
       lang={locale}
       className='stack'
     >
-      <h1 className='page-title'>{es ? 'Condiciones de uso' : 'Terms of service'}</h1>
+      <h1 className='page-title'>{words[locale].terms}</h1>
       <section className='panel stack'>
         <h2>{es ? 'Tu compromiso' : 'Your pledge'}</h2>
         <p>

@@ -1,19 +1,11 @@
 'use client'
 
-import {
-  HandHeart,
-  Languages,
-  Search,
-  Landmark,
-  Tags,
-  Users,
-  ShieldCheck,
-  Bell,
-  FlaskConical,
-} from 'lucide-react'
+import { HandHeart, Languages, FlaskConical } from 'lucide-react'
+import { SiteLinks } from './site-links'
+import { Button } from '../components/ui/button'
 import { Badge } from '../components/ui/badge'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { copy } from './copy'
 import { href, words } from './words'
@@ -31,13 +23,36 @@ export function Navigation({ staff, signedIn, preview }: Props) {
   }, [locale])
   const [expanded, setExpanded] = useState<string>()
   const open = expanded === path
+  const toggle = useRef<HTMLButtonElement>(null)
+  function closeMenu() {
+    setExpanded(undefined)
+  }
+  useEffect(() => {
+    if (!open) return undefined
+    function dismiss(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setExpanded(undefined)
+        toggle.current?.focus()
+      }
+    }
+    document.addEventListener('keydown', dismiss)
+    return () => document.removeEventListener('keydown', dismiss)
+  }, [open])
   const text = words[locale]
   const alternate = locale === 'es' ? 'en' : 'es'
   const languagePath = href(path === '/es' ? '/' : path, alternate, Object.fromEntries(params))
   return (
     <header lang={locale}>
+      <a
+        data-pw='skip-content'
+        className='skip-content'
+        href='#main-content'
+      >
+        {locale === 'es' ? 'Saltar al contenido' : 'Skip to content'}
+      </a>
       <Link
         prefetch={false}
+        onNavigate={closeMenu}
         className='brand'
         data-pw='home'
         href={href('/', locale)}
@@ -50,95 +65,29 @@ export function Navigation({ staff, signedIn, preview }: Props) {
         </span>{' '}
         funraise.me
       </Link>
-      <button
+      <Button
+        ref={toggle}
+        variant='outline'
+        label={open ? '×' : '☰'}
         type='button'
         aria-controls='site-links'
         aria-expanded={open}
-        className='menu-toggle quiet'
+        className='menu-toggle'
         data-pw='menu-toggle'
         aria-label={locale === 'es' ? 'Menú' : 'Menu'}
         onClick={() => setExpanded(open ? undefined : path)}
-      >
-        <span aria-hidden='true'>{open ? '×' : '☰'}</span>
-      </button>
-      <nav
-        className='site-nav'
-        id='site-links'
-        data-open={open}
-      >
-        <Link
-          prefetch={false}
-          href={href('/search', locale)}
-          data-pw='search'
-        >
-          <Search
-            size={16}
-            aria-hidden='true'
-          />
-          {locale === 'es' ? 'Buscar' : 'Search'}
-        </Link>
-        <Link
-          prefetch={false}
-          href={href('/topics', locale)}
-          data-pw='topics'
-        >
-          <Tags
-            size={16}
-            aria-hidden='true'
-          />
-          {text.topics}
-        </Link>
-        <Link
-          prefetch={false}
-          href={href('/people', locale)}
-          data-pw='people'
-        >
-          <Users
-            size={16}
-            aria-hidden='true'
-          />
-          {text.people}
-        </Link>
-        <Link
-          prefetch={false}
-          href={href('/accounting', locale)}
-          data-pw='ledger'
-        >
-          <Landmark
-            size={16}
-            aria-hidden='true'
-          />
-          {text.ledger}
-        </Link>
-        {signedIn && (
-          <Link
-            prefetch={false}
-            href={href('/notifications', locale)}
-            data-pw='inbox'
-          >
-            <Bell
-              size={16}
-              aria-hidden='true'
-            />
-            {locale === 'es' ? 'Notificaciones' : 'Notifications'}
-          </Link>
-        )}
-        {staff && (
-          <Link
-            prefetch={false}
-            href={href('/admin', locale)}
-            data-pw='staff'
-          >
-            <ShieldCheck
-              size={16}
-              aria-hidden='true'
-            />
-            {text.admin}
-          </Link>
-        )}
-      </nav>
+      />
+      <SiteLinks
+        locale={locale}
+        open={open}
+        staff={staff}
+        signedIn={signedIn}
+        closeMenu={closeMenu}
+      />
+
       <Link
         prefetch={false}
+        onNavigate={closeMenu}
         href={languagePath}
         data-pw='language'
         lang={alternate}
@@ -153,8 +102,10 @@ export function Navigation({ staff, signedIn, preview }: Props) {
       <div className='row top-actions'>
         <Link
           prefetch={false}
+          onNavigate={closeMenu}
           href={href('/account', locale)}
           data-pw='account'
+          aria-current={path === '/account' ? 'page' : undefined}
           className={signedIn ? 'quiet compact' : 'button compact'}
         >
           {signedIn ? text.account : text.signIn}
@@ -162,9 +113,11 @@ export function Navigation({ staff, signedIn, preview }: Props) {
         {signedIn && (
           <Link
             prefetch={false}
+            onNavigate={closeMenu}
             href={href('/create', locale)}
             className='button compact'
             data-pw='create'
+            aria-current={path === '/create' ? 'page' : undefined}
           >
             + {text.create}
           </Link>

@@ -1,3 +1,5 @@
+import { pageMetadata } from '../discovery-metadata'
+import { words } from '../words'
 import { AnnualReport } from '../../components/annual-report'
 import { Privacy } from './privacy'
 import { MyPledges } from '../../components/my-pledges'
@@ -5,6 +7,7 @@ import { accountState } from '../../lib/api/server/account'
 import { AccountForm } from './form'
 
 export const dynamic = 'force-dynamic'
+export const generateMetadata = pageMetadata('myAccount')
 
 export default async function Account({
   searchParams,
@@ -18,7 +21,7 @@ export default async function Account({
       className='stack'
       lang={es ? 'es' : 'en'}
     >
-      <h1 className='page-title'>{es ? 'Mi cuenta' : 'My account'}</h1>
+      <h1 className='page-title'>{words[es ? 'es' : 'en'].myAccount}</h1>
       <AccountForm
         key={state.user?.cardId ?? state.user?.id ?? 'guest'}
         es={es}

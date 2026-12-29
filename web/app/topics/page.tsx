@@ -1,3 +1,4 @@
+import { pageMetadata } from '../discovery-metadata'
 import Link from 'next/link'
 import { currentUser } from '../../lib/api/server/account'
 import { topics } from '../../lib/api/server/social'
@@ -6,6 +7,7 @@ import { words, language, href, type SearchPage } from '../words'
 import { Suggest } from './suggest'
 
 export const dynamic = 'force-dynamic'
+export const generateMetadata = pageMetadata('topics')
 
 export default async function Page({ searchParams }: SearchPage) {
   const query = await searchParams
@@ -23,7 +25,10 @@ export default async function Page({ searchParams }: SearchPage) {
     >
       <h1 className='page-title'>{text.topics}</h1>
       {user ? <Suggest locale={locale} /> : <SignIn locale={locale} />}
-      <nav className='tabs'>
+      <nav
+        aria-label={locale === 'es' ? 'Tipo de tema' : 'Topic type'}
+        className='tabs'
+      >
         <Link
           prefetch={false}
           href={href('/topics', locale)}

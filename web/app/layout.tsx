@@ -24,7 +24,12 @@ export default async function Layout({ children }: { children: ReactNode }) {
             preview={preview}
           />
         </Suspense>
-        <main>{children}</main>
+        <main
+          id='main-content'
+          tabIndex={-1}
+        >
+          {children}
+        </main>
         <Suspense>
           <Footer />
         </Suspense>

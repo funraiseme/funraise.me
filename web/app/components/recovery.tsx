@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from '../../components/ui/button'
 import Link from 'next/link'
 import { usePathname, useSearchParams, useRouter } from 'next/navigation'
 import { href } from '../words'
@@ -27,19 +28,20 @@ export function Recovery({ reset, firstPage }: { reset?: () => void; firstPage?:
             : 'If you just confirmed a pledge, check your account before submitting it again.'}
       </p>
       <div className='row'>
-        <button
+        <Button
           type='button'
           data-pw='recover-page'
           onClick={firstPage ? () => router.replace(firstPage) : reset}
-        >
-          {firstPage
-            ? es
-              ? 'Volver a la primera página'
-              : 'Back to first page'
-            : es
-              ? 'Volver a intentar'
-              : 'Try again'}
-        </button>
+          label={
+            firstPage
+              ? es
+                ? 'Volver a la primera página'
+                : 'Back to first page'
+              : es
+                ? 'Volver a intentar'
+                : 'Try again'
+          }
+        />
         <Link
           prefetch={false}
           href={href('/account', es ? 'es' : 'en')}

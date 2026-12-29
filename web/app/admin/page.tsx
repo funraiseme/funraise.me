@@ -1,3 +1,5 @@
+import { pageMetadata } from '../discovery-metadata'
+import { words } from '../words'
 import { Overview } from './overview'
 import { Audit } from './audit'
 import { Settings } from './settings'
@@ -12,6 +14,7 @@ import { AdminMore } from './more'
 import { Control } from './control'
 
 export const dynamic = 'force-dynamic'
+export const generateMetadata = pageMetadata('administration')
 
 type Params = { lang?: string; tab?: string; cursor?: string; state?: string }
 async function Panel({
@@ -161,8 +164,11 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Pa
       className='stack'
       lang={es ? 'es' : 'en'}
     >
-      <h1 className='page-title'>{es ? 'Administración' : 'Administration'}</h1>
-      <nav className='row'>
+      <h1 className='page-title'>{words[es ? 'es' : 'en'].administration}</h1>
+      <nav
+        aria-label={words[es ? 'es' : 'en'].administration}
+        className='row'
+      >
         {Object.entries(tabs).map(([key, label]) => (
           <Link
             prefetch={false}

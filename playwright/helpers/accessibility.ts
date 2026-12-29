@@ -4,6 +4,10 @@ import { navigateTo } from './hydration'
 
 export async function scan(page: Page, path: string) {
   await navigateTo(page, path)
+  return scanCurrentPage(page)
+}
+
+export async function scanCurrentPage(page: Page) {
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze()

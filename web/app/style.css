@@ -80,6 +80,21 @@ header {
   padding: 18px 0;
   border-bottom: 1px solid var(--border);
 }
+.skip-content {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 10px;
+  z-index: 1;
+  transform: translateY(calc(-100% - 20px));
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-radius: calc(var(--radius) - 2px);
+  padding: 10px 16px;
+}
+.skip-content:focus {
+  transform: none;
+  color: var(--primary-foreground);
+}
 .brand {
   display: flex;
   align-items: center;
@@ -120,6 +135,10 @@ header {
 .site-nav a[aria-current] {
   color: var(--primary);
 }
+.site-nav a[aria-current] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 footer {
   border-top: 1px solid var(--border);
   padding: 24px 0;
@@ -150,7 +169,7 @@ footer {
   align-items: start;
 }
 .panel {
-  background: white;
+  background: var(--card);
   border: 1px solid var(--border);
   border-radius: calc(var(--radius) + 2px);
   box-shadow: 0 1px 2px #18181b09;
@@ -351,11 +370,11 @@ textarea {
   min-width: 0;
   padding: 11px;
   border: 1px solid var(--input);
-  border-radius: 8px;
+  border-radius: calc(var(--radius) - 2px);
   font: inherit;
   box-shadow: 0 1px 2px #18181b0a;
   color: inherit;
-  background: white;
+  background: var(--card);
   margin-top: 6px;
 }
 textarea {
@@ -371,10 +390,6 @@ button {
   font-family: inherit;
   cursor: pointer;
 }
-button[data-slot] {
-  border: 0;
-}
-button:not([data-slot]),
 .button,
 .quiet {
   display: inline-flex;
@@ -389,7 +404,6 @@ button:not([data-slot]),
   color: var(--primary-foreground);
   box-shadow: 0 1px 2px #18181b0d;
 }
-button:not([data-slot]):hover,
 .button:hover {
   background: #005d46;
   color: white;
@@ -454,7 +468,7 @@ button:disabled {
   border-color: var(--primary);
 }
 .beneficiary:has(:focus-visible) {
-  outline: 3px solid var(--destructive);
+  outline: 3px solid var(--ring);
   outline-offset: 2px;
 }
 .beneficiary:has(:disabled) {
@@ -560,11 +574,15 @@ output:not(:empty) {
 }
 .card-field {
   height: 46px;
-  background: white;
+  background: var(--card);
   border: 1px solid var(--input);
   border-radius: 10px;
   padding: 0 12px;
   margin-bottom: 12px;
+}
+.card-field:focus-within {
+  outline: 3px solid var(--ring);
+  outline-offset: 3px;
 }
 .more + .more {
   margin-left: 24px;

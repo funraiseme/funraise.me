@@ -12,6 +12,20 @@ import { href, language, words, type Locale, type SearchPage } from '../words'
 
 export const dynamic = 'force-dynamic'
 
+export async function generateMetadata({ searchParams }: SearchPage) {
+  const query = await searchParams
+  const locale = language(query)
+  const text = labels[locale]
+  const title = query.id
+    ? text.detail
+    : query.month === undefined
+      ? text.title
+      : locale === 'es'
+        ? 'Informe mensual'
+        : 'Monthly report'
+  return { title: `${title} · funraise.me` }
+}
+
 async function Detail({ id, locale }: { id: string; locale: Locale }) {
   const ledger = await petitionLedger(id)
   const money = formatUSD(locale)
