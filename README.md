@@ -272,6 +272,8 @@ changes the public grant total. There is no automated
 charity disbursement or live gateway. Do not use these totals as evidence of real transfers.
 
 See [build and verification](VERIFICATION.md) for the sandbox setup and test commands.
+The [payment operations profile](docs/PERFORMANCE.md) describes the load tests.
+The [Vouchington policy review](docs/POLICY-REVIEW.md) covers local rule differences.
 
 ## License
 
