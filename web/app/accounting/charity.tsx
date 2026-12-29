@@ -5,18 +5,11 @@ import { More } from '../feed'
 import { formatUSD } from '../money'
 import { href, words, type Locale } from '../words'
 import { postCopy } from '../post-copy'
+import { paymentFields } from './report'
 import { labels } from './labels'
 
 type Report = Awaited<ReturnType<typeof charityLedger>>
-const fields = [
-  'pledgedCents',
-  'settledCents',
-  'feesCents',
-  'refundsCents',
-  'disputesCents',
-  'payoutsCents',
-  'balanceCents',
-] as const
+const fields = ['pledgedCents', ...paymentFields] as const
 
 function download(report: Report) {
   const data = {

@@ -20,7 +20,13 @@ type PostRow = {
   expiresAt: Date | null
   expired: boolean
   pledgedCents: string
-  charities: { id: string; name: string; pledgedCents: string; ownCents: string | null }[]
+  charities: {
+    id: string
+    name: string
+    verified: boolean
+    pledgedCents: string
+    ownCents: string | null
+  }[]
 }
 
 export async function listPosts(
@@ -68,10 +74,11 @@ export async function listPosts(
     FROM selected s
     CROSS JOIN LATERAL (
       SELECT COALESCE(jsonb_agg(jsonb_build_object(
-        'id', v.charity_id, 'name', v.charity_name,
+        'id', v.charity_id, 'name', v.charity_name, 'verified', verified.charity_id IS NOT NULL,
         'pledgedCents', v.pledged_cents::text, 'ownCents', mine.usd_minor_units::text
       ) ORDER BY v.charity_id), '[]'::jsonb) AS charities, COALESCE(SUM(v.pledged_cents), 0)::text AS total
       FROM view_petition_charities v
+      LEFT JOIN verified_charities verified ON verified.charity_id = v.charity_id
       LEFT JOIN card_pledges mine ON mine.owner_user_id = ${viewerId}
         AND mine.petition_id = v.petition_id AND mine.charity_id = v.charity_id
       WHERE v.petition_id = s.id

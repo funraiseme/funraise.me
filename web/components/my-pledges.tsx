@@ -123,17 +123,21 @@ export async function MyPledges({
                   pledge={item}
                 />
               )}
-              {!item.currentCard && (
-                <ChangeCard
-                  key={`${cardId}:${item.revision}`}
-                  es={es}
-                  petitionId={item.petitionId}
-                  charityId={item.charityId}
-                  name={item.charityName}
-                  amount={money(item.pledgedCents)}
-                  cardId={cardId}
-                  revision={item.revision}
-                />
+              {!item.choices.some(choice => choice.id === item.charityId) ? (
+                <p>{words[locale].unverifiedBeneficiary}</p>
+              ) : (
+                !item.currentCard && (
+                  <ChangeCard
+                    key={`${cardId}:${item.revision}`}
+                    es={es}
+                    petitionId={item.petitionId}
+                    charityId={item.charityId}
+                    name={item.charityName}
+                    amount={money(item.pledgedCents)}
+                    cardId={cardId}
+                    revision={item.revision}
+                  />
+                )
               )}
             </>
           )}

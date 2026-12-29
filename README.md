@@ -44,8 +44,9 @@ pledge totals. Only staff approval and a separate collection request can start c
 A supporter who chooses multiple charities counts once in the progress timeline.
 
 Charity profiles link active petitions, eligible reviews and a downloadable public
-report across petitions. The report separates commitments, settlements, deductions,
-grants and the remaining balance. Hidden titles stay private even when transactions
+report across petitions. The report separates commitments, pending collections,
+declines, unresolved charges, settlements, deductions, grants and the remaining
+balance. Only settled funds contribute to that balance. Hidden titles stay private even when transactions
 remain in the totals.
 
 Members can opt into deadline reminders and expiration emails separately. From Account,
@@ -215,6 +216,11 @@ email delivery, uncertain outcomes and refund reconciliation.
 Staff can filter reports by post, inspect prior decisions and confirm dismissal
 of up to 30 open reports together. If any case has already been resolved, the batch
 is rolled back. Hiding content remains an individual decision.
+
+If verification lapses for a beneficiary, the pledge form keeps the charity
+visible and prevents new commitments to it. Staff see the affected charity names.
+Collection requires every listed charity to be verified, even those with no pledges.
+The dashboard excludes blocked petitions from the ready count.
 
 Replacing the default card affects future pledges. In **My pledges**, donors can
 confirm moving one eligible open pledge to that card. Approval, expiration, a changed

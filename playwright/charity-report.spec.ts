@@ -39,6 +39,9 @@ test('charity profiles connect beneficiary petitions with public reports and loc
     petitionCount: expect.any(Number),
     totals: {
       pledgedCents: amount,
+      pendingCents: amount,
+      declinedCents: amount,
+      uncertainCents: amount,
       settledCents: amount,
       payoutsCents: amount,
       feesCents: amount,

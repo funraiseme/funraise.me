@@ -5,7 +5,7 @@ import { collectionFixture } from '../../../services/payments/collection-fixture
 import { attachCard } from '../../../services/payments/cards.mts'
 import { recordDeduction } from '../../../services/payments/import.mts'
 import { pledgeCard } from '../../../services/petitions/pledge.mts'
-import { approveCompletion } from '../../../services/petitions/completion.mts'
+import { approveCompletion, requestCollection } from '../../../services/petitions/completion.mts'
 import { reportContent, resolveReport } from '../../../services/social/moderation.mts'
 import { publishPost } from '../../../services/social/publish.mts'
 import { serve } from '../petitions/listener.mts'
@@ -143,4 +143,44 @@ test('only charity topics have reports, including empty and reviewed beneficiari
   } finally {
     await cleanPost(review.id)
   }
+})
+
+test('only requested commitments are pending before the queue creates charges', async () => {
+  await using server = await serve(true)
+  const card = await attachCard(owner, 'fake-valid-nonce')
+  await pledgeCard(owner, card, petition, charity, 325)
+  await approveCompletion(admin, petition, 'Verified')
+  const before = await (await server.request(route, 200)).json()
+  expect(before.totals.pendingCents).toBe('0')
+  await requestCollection(admin, petition)
+  const report = await (await server.request(route, 200)).json()
+  expect(report.totals).toMatchObject({ pendingCents: '325', balanceCents: '0' })
+  expect(report.petitions[0].pendingCents).toBe('325')
+})
+
+test('declines and uncertain charges remain separate by beneficiary and never increase grant balances', async () => {
+  await using server = await serve(true)
+  const first = await attachCard(owner, 'fake-uncertain-nonce')
+  await pledgeCard(owner, first, petition, charity, 790)
+  const second = await attachCard(owner, 'fake-processor-declined-visa-nonce')
+  await pledgeCard(owner, second, petition, other, 310)
+  await approveCompletion(admin, petition, 'Verified')
+  await dispatch(2)
+  await Promise.all(
+    [
+      [charity, '790', '0'],
+      [other, '0', '310'],
+    ].map(async ([key, uncertainCents, declinedCents]) => {
+      const report = await (await server.request(`/accounting/charities/${key}`, 200)).json()
+      const expected = {
+        pendingCents: '0',
+        uncertainCents,
+        declinedCents,
+        settledCents: '0',
+        balanceCents: '0',
+      }
+      expect(report.totals).toMatchObject(expected)
+      expect(report.petitions[0]).toMatchObject(expected)
+    }),
+  )
 })

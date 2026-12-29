@@ -108,14 +108,13 @@ jobs:
         env:
           BROWSER: ${{ matrix.browser }}
         run: bash ci/browser.sh
-      - run: bun run e2e:browser --project="$BROWSER" --shard=1/2
-        env:
+      - run: bun run e2e --project="$BROWSER" --shard=1/2
+        env: &browserEnv
+          BROWSER_VALKEY_URL: redis://127.0.0.1:${{ job.services.browservalkey.ports['6379'] }}
           BROWSER: ${{ matrix.browser }}
         timeout-minutes: 5
-      - run: bun run e2e:browser --project="$BROWSER" --shard=2/2
-        env:
-          VALKEY_URL: redis://127.0.0.1:${{ job.services.browservalkey.ports['6379'] }}
-          BROWSER: ${{ matrix.browser }}
+      - run: bun run e2e --project="$BROWSER" --shard=2/2
+        env: *browserEnv
         timeout-minutes: 5
       - name: Rehearse PostgreSQL restore with preview data
         timeout-minutes: 2

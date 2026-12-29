@@ -47,7 +47,13 @@ export type Post = Reply & {
   topicName: string
   rating: number | null
   pledgedCents: string
-  charities: { id: string; name: string; pledgedCents: string; ownCents: string | null }[]
+  charities: {
+    id: string
+    name: string
+    verified: boolean
+    pledgedCents: string
+    ownCents: string | null
+  }[]
   expiresAt: string | null
   expired: boolean
   completed: boolean

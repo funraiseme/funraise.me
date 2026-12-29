@@ -75,10 +75,60 @@ test('charity applicants can correct a rejection and admins can withdraw approva
   await expect(page.getByText('Aprobada por la plataforma para nuevas peticiones.')).toBeVisible()
   await expect(page.getByText(/Test Registry Name/)).toHaveCount(0)
   await expect(page.getByText(evidence)).toHaveCount(0)
+  const title = `Open the boardwalk ${crypto.randomUUID()}`
+  const publish = await page.request.post('/api/v1/posts', {
+    data: {
+      title,
+      type: 'petition',
+      body: 'Publish the public access hours.',
+      topicId: '019d1100-0000-7000-8000-000000000008',
+      charityIds: [id, '019d1100-0000-7000-8000-000000000002'],
+    },
+  })
+  expect(publish.status()).toBe(201)
+  const petition = await publish.json()
+  const card = await page.request.post('/api/v1/payments/cards', {
+    data: { nonce: 'fake-valid-nonce' },
+  })
+  expect(card.ok()).toBe(true)
   await navigateTo(admin, '/admin?tab=charity')
   await application.getByRole('button', { name: 'Revoke verification' }).click()
   await expect(application).toHaveCount(0)
+  await navigateTo(admin, '/admin?tab=petitions')
+  const item = admin.getByTestId('staff-petition').filter({ hasText: title })
+  await expect(item).toContainText('Collection blocked until verification is restored')
+  const detail = `/posts/${petition.id}`
+  await navigateTo(page, `${detail}?lang=es`)
+  const beneficiary = page.getByRole('radio', { name })
+  await expect(beneficiary).toBeDisabled()
+  await expect(page.getByText(/Verificación retirada/)).toBeVisible()
+  await expect(page.getByRole('radio', { name: /Evergreen Trails/ })).toBeEnabled()
   await navigateTo(page, path)
   await expect(page.getByTestId('application-open')).toBeVisible()
   await expect(page.getByText(/Coast Club Foundation/)).toHaveCount(0)
+  await submit()
+  await application.getByTestId('charity-decision').selectOption('approve')
+  await application.getByTestId('review-charity').click()
+  const revoke = application.getByRole('button', { name: 'Revoke verification' })
+  await expect(revoke).toBeVisible()
+  await navigateTo(page, detail)
+  await beneficiary.check()
+  await page.getByTestId('pledge-amount').fill('5.12')
+  await page.getByTestId('pledge-confirm').click()
+  await expect(page.getByText(/Your test pledge/)).toContainText('$5.12')
+  const replacement = await page.request.post('/api/v1/payments/cards', {
+    data: { nonce: 'fake-valid-nonce' },
+  })
+  expect(replacement.ok()).toBe(true)
+  await navigateTo(page, '/account')
+  await expect(page.getByTestId('change-pledge-card')).toBeVisible()
+  await revoke.click()
+  await expect(application).toHaveCount(0)
+  await navigateTo(page, '/account')
+  await expect(page.getByText(/Verification withdrawn/)).toBeVisible()
+  await expect(page.getByTestId('change-pledge-card')).toHaveCount(0)
+  await expect(page.getByTestId('cancel-pledge')).toBeVisible()
+  await page.getByTestId('edit-pledge').click()
+  await page.getByTestId('pledge-destination').selectOption({ label: 'Evergreen Trails' })
+  await expect(page.getByTestId('review-pledge-edit')).toBeEnabled()
 })

@@ -31,6 +31,10 @@ async function queueCounts() {
         WHERE NOT EXISTS (SELECT 1 FROM collection_requests WHERE petition_id=c.petition_id)
           AND NOT EXISTS (SELECT 1 FROM hidden_posts WHERE post_id=c.petition_id)
           AND NOT EXISTS (SELECT 1 FROM fulfillment_submissions WHERE petition_id=c.petition_id AND kind='challenge' AND resolution IS NULL)
+          AND NOT EXISTS (
+            SELECT 1 FROM petition_charities pc LEFT JOIN verified_charities vc USING (charity_id)
+            WHERE pc.petition_id=c.petition_id AND vc.charity_id IS NULL
+          )
         LIMIT 101) pending) AS collection
   `)
   return rows[0]

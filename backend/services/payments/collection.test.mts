@@ -1,3 +1,5 @@
+import { adminOverview } from '../admin/overview.mts'
+import { staffPetitions } from '../admin/index.mts'
 import { openPaymentDispatcher } from '../../queues/payments/enqueues.mts'
 import { SESClient } from '@aws-sdk/client-ses'
 import { expect, spyOn, test } from 'bun:test'
@@ -190,4 +192,25 @@ test('a lost queued job is recoverable from the same ready charge after five min
   } finally {
     await queue.close()
   }
+})
+
+test('staff see collection blocked by any unverified beneficiary until verification returns', async () => {
+  const baseline = (await adminOverview()).counts.collection
+  await approveCompletion(admin, petition, 'Verified')
+  expect((await adminOverview()).counts.collection).toBe(baseline + 1)
+  await write(
+    sql`/* withdrawCollectionVerification */ DELETE FROM verified_charities WHERE charity_id=${charity}`,
+  )
+  const current = async () =>
+    (await staffPetitions(null)).petitions.find(item => item.id === petition)
+  expect((await current())?.unverifiedCharities).toEqual(['Water'])
+  expect((await adminOverview()).counts.collection).toBe(baseline)
+  await expect(requestCollection(admin, petition)).rejects.toThrow('Collection denied')
+  await write(
+    sql`/* restoreCollectionVerification */ INSERT INTO verified_charities (charity_id,verified_by_id) VALUES (${charity},${admin})`,
+  )
+  expect((await current())?.unverifiedCharities).toEqual([])
+  expect((await adminOverview()).counts.collection).toBe(baseline + 1)
+  await requestCollection(admin, petition)
+  expect((await adminOverview()).counts.collection).toBe(baseline)
 })

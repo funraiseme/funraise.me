@@ -46,6 +46,10 @@ test('staff approval requires a current grant, collection requires verified bene
   await request(completion, admin, 409, evidence)
   await request(collection, reviewer, 403, {})
   await request(collection, admin, 409, {})
+  const blocked = await request('/petitions', admin, 200)
+  expect(blocked.petitions).toContainEqual(
+    expect.objectContaining({ id: petitionId, queued: false, unverifiedCharities: ['Education'] }),
+  )
   await psql.write(sql`/* verifyAdminCharity */ INSERT INTO verified_charities (charity_id, verified_by_id)
     VALUES (${charityId}, ${admin.id})`)
   await request(collection, admin, 200, {})
@@ -57,6 +61,7 @@ test('staff approval requires a current grant, collection requires verified bene
     ...evidence,
     queued: true,
     challenged: false,
+    unverifiedCharities: [],
     expiresAt: null,
     expired: false,
   })

@@ -4,6 +4,9 @@ import { page, pageSize } from '../social/pagination.mts'
 
 type Totals = {
   pledgedCents: string
+  pendingCents: string
+  declinedCents: string
+  uncertainCents: string
   settledCents: string
   feesCents: string
   refundsCents: string
@@ -39,10 +42,20 @@ export async function charityAccounting(
       FROM payment_charges c JOIN payment_entries e ON e.charge_id = c.id
       WHERE c.charity_id = ${charityId}
       GROUP BY c.petition_id
+    ), attempts AS (
+      SELECT p.petition_id,
+        SUM(p.usd_minor_units) FILTER (WHERE c.state IS NULL OR c.state IN ('ready','submitted')) AS pending,
+        SUM(p.usd_minor_units) FILTER (WHERE c.state = 'declined') AS declined,
+        SUM(p.usd_minor_units) FILTER (WHERE c.state = 'uncertain') AS uncertain
+      FROM card_pledges p JOIN collection_requests r USING (petition_id)
+      LEFT JOIN payment_charges c USING (owner_user_id, petition_id, charity_id)
+      WHERE p.charity_id = ${charityId} GROUP BY p.petition_id
     ), allocation AS (
       SELECT v.petition_id AS id, CASE WHEN h.post_id IS NULL THEN p.title END AS title,
         h.post_id IS NULL AND verified.charity_id IS NOT NULL AND done.petition_id IS NULL
           AND (d.expires_at IS NULL OR d.expires_at > statement_timestamp()) AS active,
+        COALESCE(b.pending,0) AS pending, COALESCE(b.declined,0) AS declined,
+        COALESCE(b.uncertain,0) AS uncertain,
         v.pledged_cents AS pledged, COALESCE(m.settled,0) AS settled,
         COALESCE(m.fees,0) AS fees, COALESCE(m.refunds,0) AS refunds,
         COALESCE(m.disputes,0) AS disputes, COALESCE(m.payouts,0) AS payouts
@@ -51,11 +64,14 @@ export async function charityAccounting(
       LEFT JOIN hidden_posts h ON h.post_id = p.id
       LEFT JOIN petition_completions done ON done.petition_id = p.id
       LEFT JOIN petition_deadlines d ON d.petition_id = p.id
+      LEFT JOIN attempts b ON b.petition_id = p.id
       LEFT JOIN movements m ON m.petition_id = p.id
       WHERE v.charity_id = ${charityId}
         AND (h.post_id IS NULL OR v.pledged_cents > 0 OR m.petition_id IS NOT NULL)
     ), selected AS (
       SELECT a.id, a.title, a.active, a.pledged::text AS "pledgedCents",
+        a.pending::text AS "pendingCents", a.declined::text AS "declinedCents",
+        a.uncertain::text AS "uncertainCents",
         a.settled::text AS "settledCents", a.fees::text AS "feesCents",
         a.refunds::text AS "refundsCents", a.disputes::text AS "disputesCents",
         a.payouts::text AS "payoutsCents",
@@ -73,6 +89,8 @@ export async function charityAccounting(
     )
     SELECT t.name AS "charityName", r.reviews, r.rating,
       COUNT(a.id)::integer AS "petitionCount", (COUNT(a.id) FILTER (WHERE a.active))::integer AS "activeCount",
+      COALESCE(SUM(a.pending),0)::text AS "pendingCents", COALESCE(SUM(a.declined),0)::text AS "declinedCents",
+      COALESCE(SUM(a.uncertain),0)::text AS "uncertainCents",
       COALESCE(SUM(a.pledged),0)::text AS "pledgedCents", COALESCE(SUM(a.settled),0)::text AS "settledCents",
       COALESCE(SUM(a.fees),0)::text AS "feesCents", COALESCE(SUM(a.refunds),0)::text AS "refundsCents",
       COALESCE(SUM(a.disputes),0)::text AS "disputesCents", COALESCE(SUM(a.payouts),0)::text AS "payoutsCents",

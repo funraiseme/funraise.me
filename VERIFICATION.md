@@ -127,7 +127,7 @@ changed paths for the local command inventory.
   check evaluates the installed production graph for the current OS and architecture.
 - Database changes require reviewing the schema catalog and SQL inventories. The
   feed materializes one bounded page before aggregating beneficiaries with a lateral
-  join. The lock inventory covers thirteen lock and wait-policy entries. Review alerts about unresolved
+  join. The lock inventory covers fourteen lock and wait-policy entries. Review alerts about unresolved
   transaction helpers and procedural migration bodies manually.
 - Playwright uses monitored fixtures with separate Chromium, Firefox and WebKit CI jobs. Browser errors, missed routes,
   uncovered selectors and duplicate identifiers fail the run. Retries are disabled.
@@ -186,11 +186,14 @@ Failure tests open an unavailable database, simulate rejected queue writes, and
 disconnect the processor after a durable claim. No live service is stopped.
 
 Run `bunx --no-install playwright install chromium firefox webkit` once.
-Use a freshly migrated preview database per engine and a dedicated Valkey instance
-per shard to keep each run within the shared IP request budget. Run
-`bun run e2e:browser --project=chromium --shard=1/2`, then point `VALKEY_URL` at
-the second instance and run `bun run e2e:browser --project=chromium --shard=2/2`.
-Repeat for Firefox and WebKit using the lowercase project names.
+For each engine, use a freshly migrated preview database and two dedicated Valkey
+instances. Set `DATABASE_URL`, `VALKEY_URL` and `BROWSER_VALKEY_URL` before running
+`bun run e2e` for Chromium, `bun run e2e --project=firefox` or `bun run e2e --project=webkit`.
+Each run uses the first Valkey server for shard 1 and the second for shard 2, including
+sessions and jobs, so each shard has its own IP request budget. A failed shard stops
+the run. CI uses the same command with `--shard=1/2` and `--shard=2/2` in separate
+steps to retain individual timeouts. For focused tests pass Playwright options to
+`bun run e2e:browser --project=chromium` directly.
 The suite runs axe checks on English and Spanish feeds, account and public accounting. Signed-in scans cover account controls, notification preferences, charity review, payments and the Spanish audit log.
 
 The [standards drift workflow](.github/workflows/standards.yml) checks upstream main

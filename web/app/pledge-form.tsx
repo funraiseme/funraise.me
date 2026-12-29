@@ -35,7 +35,9 @@ export function PledgeForm({ id, locale, petition, preview, guest, needsCard }: 
   const money = formatUSD(locale)
   const labels = words[locale]
   const closed = petition.completed || petition.expired || needsCard
-  const available = petition.charities.filter(charity => charity.ownCents === null)
+  const available = petition.charities.filter(
+    charity => charity.verified && charity.ownCents === null,
+  )
   const selected =
     petition.charities.length === 1 ? available[0] : available.find(item => item.id === choice)
   const cents = parseCents(amount)
@@ -82,7 +84,7 @@ export function PledgeForm({ id, locale, petition, preview, guest, needsCard }: 
         disabled={pending || closed}
         key={available.length}
       >
-        <legend>{closed ? labels.charity : text.choose}</legend>
+        <legend>{closed || !available.length ? labels.charity : text.choose}</legend>
         {petition.charities.map(charity => (
           <label
             className='beneficiary'
@@ -93,13 +95,14 @@ export function PledgeForm({ id, locale, petition, preview, guest, needsCard }: 
               data-pw='beneficiary'
               name='charity'
               value={charity.id}
-              disabled={charity.ownCents !== null}
+              disabled={!charity.verified || charity.ownCents !== null}
               required
               checked={charity.id === selected?.id}
               onChange={() => setChoice(charity.id)}
             />
             <b>{charity.name}</b>
             <span>{money(charity.pledgedCents)}</span>
+            {!charity.verified && <small>{labels.unverifiedBeneficiary}</small>}
             {charity.ownCents !== null && (
               <small>
                 {preview ? text.yourPledge : labels.own} · {money(charity.ownCents)}
@@ -164,7 +167,7 @@ export function PledgeForm({ id, locale, petition, preview, guest, needsCard }: 
         )}
       </fieldset>
       {petition.completed && <p className='eyebrow'>{labels.complete}</p>}
-      {!petition.completed && !petition.expired && needsCard && (
+      {!petition.completed && !petition.expired && needsCard && available.length > 0 && (
         <>
           {guest && <p>{text.setup}</p>}
           <Link

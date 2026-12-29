@@ -1,5 +1,7 @@
 export const words = {
   en: {
+    unverifiedBeneficiary:
+      'Verification withdrawn. New pledges and card changes are paused for this charity.',
     deadline: 'Approval deadline in UTC (optional)',
     future: 'Choose a future time in UTC.',
     deadlineHelp:
@@ -84,6 +86,8 @@ export const words = {
     retry: 'Try again',
   },
   es: {
+    unverifiedBeneficiary:
+      'Verificación retirada. Los nuevos compromisos y cambios de tarjeta para esta organización están en pausa.',
     deadline: 'Fecha límite de aprobación en UTC (opcional)',
     future: 'Elige una hora futura en UTC.',
     deadlineHelp:

@@ -155,11 +155,28 @@ test('verified beneficiaries and following feeds stay separate and hide private 
   await pledgeCard(actors[1].id, card, post.id, other, 1200)
   const detail = await call(route, 1)
   expect(detail.post.charities).toContainEqual(
-    expect.objectContaining({ id: other, ownCents: '1200' }),
+    expect.objectContaining({ id: other, verified: true, ownCents: '1200' }),
   )
   const publicDetail = await call(route)
   expect(publicDetail.post.charities).toContainEqual(
     expect.objectContaining({ id: other, ownCents: null }),
+  )
+  await call(`/topics/${other}`, 0, { verified: false })
+  const withdrawn = await call(`/posts?type=petition&topicId=${target}`, 1)
+  expect(withdrawn.posts[0].charities).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: other,
+        verified: false,
+        ownCents: '1200',
+        pledgedCents: '1200',
+      }),
+      expect.objectContaining({ id: charity, verified: true, ownCents: null }),
+    ]),
+  )
+  await approveCharity(other, '34-5678901')
+  expect((await call(route)).post.charities).toContainEqual(
+    expect.objectContaining({ id: other, verified: true, ownCents: null, pledgedCents: '1200' }),
   )
   const activity = await call('/following/pledges', 2)
   expect(activity.pledges).toHaveLength(1)

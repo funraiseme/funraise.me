@@ -18,6 +18,7 @@ type Petition = {
   evidence: string | null
   queued: boolean
   challenged: boolean
+  unverifiedCharities: string[]
 }
 export type Report = {
   postId: string

@@ -9,11 +9,16 @@ export async function staffPetitions(cursor: string | null | undefined) {
     evidence: string | null
     queued: boolean
     challenged: boolean
+    unverifiedCharities: string[]
     expiresAt: Date | null
     expired: boolean
   }>(sql`/* staffPetitions */
     SELECT p.id, p.title, c.evidence, o.petition_id IS NOT NULL AS queued,
       deadline.expires_at AS "expiresAt",
+      ARRAY(SELECT t.name FROM petition_charities pc JOIN topics t ON t.id=pc.charity_id
+        LEFT JOIN verified_charities vc ON vc.charity_id=pc.charity_id
+        WHERE pc.petition_id=p.id AND vc.charity_id IS NULL
+        ORDER BY t.name, pc.charity_id LIMIT 25) AS "unverifiedCharities",
       c.petition_id IS NULL AND COALESCE(deadline.expires_at <= statement_timestamp(), false) AS expired,
       EXISTS (SELECT 1 FROM fulfillment_submissions s
         WHERE s.petition_id = p.id AND s.kind = 'challenge' AND s.resolution IS NULL) AS challenged

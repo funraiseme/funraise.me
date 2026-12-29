@@ -1,4 +1,6 @@
 import { test, expect } from 'bun:test'
+import { labels } from '../web/app/accounting/labels.ts'
+import { grantLabels } from '../web/app/admin/grant-labels.ts'
 import { copy } from '../web/app/copy.ts'
 import { words, href } from '../web/app/words.ts'
 import { formatUSD, parseCents } from '../web/app/money.ts'
@@ -15,6 +17,8 @@ test('English and Spanish interface catalogs are complete and translated', () =>
   ).toEqual(['a', 'b', 'c', 'd'])
   expect(differences(words.en, words.es)).toEqual([])
   expect(differences(copy.en, copy.es)).toEqual([])
+  expect(differences(labels.en, labels.es)).toEqual([])
+  expect(differences(grantLabels.en, grantLabels.es)).toEqual([])
 })
 
 test('Spanish amounts retain cents and links preserve the selected report', () => {

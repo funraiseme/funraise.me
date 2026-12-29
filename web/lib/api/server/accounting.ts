@@ -92,7 +92,9 @@ export const monthLedger = cache(async function monthLedger(month: string) {
   }
 })
 
-type Allocation = Omit<Summary, 'currency'>
+type Allocation = Omit<Payments['charities'][number], 'charityId' | 'charityName'> & {
+  pledgedCents: string
+}
 type CharityReport = {
   charityId: string
   charityName: string
