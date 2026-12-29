@@ -190,17 +190,16 @@ test('private people cannot be reviewed while eligible brands accept reviews and
   await page.getByTestId('image-submit').click()
   await expect(page.getByTestId('post-image')).toBeVisible()
   await expect(page.getByTestId('image-open')).toHaveText('Replace cover image')
-  await expect
-    .poll(() =>
-      page
-        .getByTestId('post-image')
-        .evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0),
-    )
-    .toBe(true)
+  const image = page.getByTestId('post-image')
+  await image.evaluate((element: HTMLImageElement) => element.decode())
   await reloadPage(page)
-  await expect(page.getByTestId('post-image')).toBeVisible()
+  await expect(image).toBeVisible()
+  await image.evaluate((element: HTMLImageElement) => element.decode())
   await expect(page.getByTestId('image-open')).toHaveText('Replace cover image')
-  await page.getByTestId('post-topic').click()
+  const topicLink = page.getByTestId('post-topic')
+  await expect(topicLink).toHaveText(brand)
+  await topicLink.press('Enter')
+  await expect(page.getByRole('heading', { name: brand })).toBeVisible()
   await page.getByTestId('reviews').click()
   await expect(page.getByTestId('post-title')).toHaveText('Useful weekend hours')
   await expect(page.getByTestId('next-page')).toHaveCount(0)
