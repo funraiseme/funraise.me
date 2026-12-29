@@ -1,13 +1,57 @@
 import { expect, test } from 'bun:test'
 import sql from 'sql-template-strings'
 import { write } from '../backend/data-stores/psql/index.mts'
+import { pledgeHistory } from '../backend/services/accounts/pledges.mts'
 import { paymentAccounting } from '../backend/services/payments/accounting.mts'
 import { attachCard } from '../backend/services/payments/cards.mts'
 import { collectionFixture } from '../backend/services/payments/collection-fixture.mts'
+import { recordDeduction } from '../backend/services/payments/import.mts'
 import { approveCompletion } from '../backend/services/petitions/completion.mts'
-import { pledgeCard } from '../backend/services/petitions/pledge.mts'
+import { pledgeCard, PledgeUnavailableError } from '../backend/services/petitions/pledge.mts'
 
-const { admin, petition, charity, other, dispatch, cleanPetition } = collectionFixture()
+const { admin, owner, petition, charity, other, dispatch, cleanPetition, file } =
+  collectionFixture()
+
+test('duplicate submissions and reversed refund batches preserve one receipt per beneficiary', async () => {
+  const card = await attachCard(owner, 'fake-valid-nonce')
+  const attempts = Array.from({ length: 24 }, (_, i) =>
+    pledgeCard(owner, card, petition, i % 2 ? charity : other, i % 2 ? 800 : 500),
+  )
+  const results = await Promise.allSettled(attempts)
+  expect(results.filter(row => row.status === 'fulfilled')).toHaveLength(2)
+  for (const row of results) {
+    if (row.status === 'rejected') expect(row.reason).toBeInstanceOf(PledgeUnavailableError)
+  }
+  await approveCompletion(admin, petition, 'Verified')
+  await dispatch(2)
+  const { pledges } = await pledgeHistory(owner, undefined, 'receipts')
+  expect(pledges).toHaveLength(2)
+  const refunds = pledges.map(row => ({
+    chargeId: row.receiptReference,
+    kind: 'refund',
+    usdCents: row.charityId === charity ? 70 : 25,
+    eventReference: `refund-${row.charityId}`,
+  }))
+  const batches = [file(...refunds), file(...refunds.toReversed())]
+  const imports = await Promise.all(
+    Array.from({ length: 12 }, (_, i) => recordDeduction(admin, batches[i % 2])),
+  )
+  expect(imports.filter(batch => batch.inserted === 2)).toHaveLength(1)
+  expect(imports.filter(batch => batch.duplicates === 2)).toHaveLength(11)
+  const totals = await paymentAccounting(petition)
+  expect(totals?.charities).toMatchObject([
+    { charityId: charity, settledCents: '800', refundsCents: '70', balanceCents: '730' },
+    { charityId: other, settledCents: '500', refundsCents: '25', balanceCents: '475' },
+  ])
+  const history = await pledgeHistory(owner)
+  expect(history.pledges).toHaveLength(2)
+  expect(history.pledges).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ charityId: charity, pledgedCents: '800', refundedCents: '70' }),
+      expect.objectContaining({ charityId: other, pledgedCents: '500', refundedCents: '25' }),
+    ]),
+  )
+})
 
 async function writeWave(donors: string[]) {
   const cards = await Promise.all(

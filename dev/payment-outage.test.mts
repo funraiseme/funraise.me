@@ -1,8 +1,10 @@
 import { expect, spyOn, test } from 'bun:test'
 import { openPaymentDispatcher } from '../backend/queues/payments/enqueues.mts'
 import { processPaymentJob } from '../backend/workers/payments/workers.mts'
+import { pledgeHistory } from '../backend/services/accounts/pledges.mts'
 import { paymentAccounting } from '../backend/services/payments/accounting.mts'
 import { attachCard } from '../backend/services/payments/cards.mts'
+import { recordSettlement } from '../backend/services/payments/charges.mts'
 import { collectionFixture } from '../backend/services/payments/collection-fixture.mts'
 import { approveCompletion, requestCollection } from '../backend/services/petitions/completion.mts'
 import { pledgeCard } from '../backend/services/petitions/pledge.mts'
@@ -59,15 +61,33 @@ test('database connection failure and queue refusal leave the collection recover
   expect((await paymentAccounting(petition))?.charities[0].settledCents).toBe('800')
 })
 
-test('a processor disconnect after claim cannot initiate a second sale', async () => {
+test('concurrent redelivery and reconciliation after a disconnect produce one sale attempt and receipt', async () => {
   await pending()
   const job = await takeJob()
   using offline = spyOn(gateway, 'chargeCard').mockRejectedValue(new Error('Gateway disconnected'))
-  await expect(processPaymentJob(job)).rejects.toThrow()
-  await processPaymentJob(job)
+  const attempts = await Promise.allSettled(
+    Array.from({ length: 16 }, () => processPaymentJob(job)),
+  )
+  expect(attempts.filter(row => row.status === 'rejected')).toHaveLength(1)
   expect(offline).toHaveBeenCalledTimes(1)
   expect((await paymentAccounting(petition))?.charities[0]).toMatchObject({
     uncertainCents: '800',
     settledCents: '0',
   })
+  expect((await pledgeHistory(owner, undefined, 'receipts')).pledges).toHaveLength(0)
+  const id = await findCharge()
+  await Promise.all(
+    Array.from({ length: 16 }, (_, i) =>
+      i % 2 ? processPaymentJob(job) : recordSettlement(id, `preview-${id}`, '800'),
+    ),
+  )
+  expect(offline).toHaveBeenCalledTimes(1)
+  expect((await paymentAccounting(petition))?.charities[0]).toMatchObject({
+    uncertainCents: '0',
+    settledCents: '800',
+    balanceCents: '800',
+  })
+  expect((await pledgeHistory(owner, undefined, 'receipts')).pledges).toMatchObject([
+    { status: 'settled', receiptReference: id, pledgedCents: '800' },
+  ])
 })
