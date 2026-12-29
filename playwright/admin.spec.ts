@@ -15,15 +15,7 @@ async function login(page: Page, email: string) {
   await expect(page.getByTestId('sign-out')).toBeVisible()
 }
 
-test('only authorized staff approve evidence and an admin collects each beneficiary separately', async ({
-  page: donor,
-  staffPage: page,
-}) => {
-  const supporter = `${crypto.randomUUID()}@example.test`
-  await login(donor, supporter)
-  await expect(donor.getByTestId('save-card')).toHaveCount(0)
-  await donor.getByTestId('test-card').click()
-  await expect(donor.getByTestId('card-saved')).toBeVisible()
+async function publishPledges(donor: Page) {
   const title = `Keep parks open ${crypto.randomUUID()}`
   const charityIds = [
     '019d1100-0000-7000-8000-000000000002',
@@ -49,6 +41,32 @@ test('only authorized staff approve evidence and an admin collects each benefici
   }
   await pledgeTo(0)
   await pledgeTo(1)
+  return { id, title, charityIds }
+}
+
+async function waitForSettlement(page: Page, id: string) {
+  await expect
+    .poll(async () => {
+      const response = await page.request.get(`/api/v1/payments/accounting/${id}`)
+      const { accounting }: { accounting: { charities: { settledCents: string }[] } } =
+        await response.json()
+      return accounting.charities
+        .map(row => row.settledCents)
+        .toSorted((a, b) => a.localeCompare(b))
+    })
+    .toStrictEqual(['1000', '1001'])
+}
+
+test('only authorized staff approve evidence and an admin collects each beneficiary separately', async ({
+  page: donor,
+  staffPage: page,
+}) => {
+  const supporter = `${crypto.randomUUID()}@example.test`
+  await login(donor, supporter)
+  await expect(donor.getByTestId('save-card')).toHaveCount(0)
+  await donor.getByTestId('test-card').click()
+  await expect(donor.getByTestId('card-saved')).toBeVisible()
+  const { id, title, charityIds } = await publishPledges(donor)
   const report = await donor.request.post('/api/v1/reports', {
     data: { postId: id, reason: 'Please remove private information' },
   })
@@ -74,23 +92,13 @@ test('only authorized staff approve evidence and an admin collects each benefici
   await petition.getByTestId('confirm-collection').check()
   await petition.getByTestId('apply-change').click()
   await expect(petition).toContainText('Collection requested')
-  await expect
-    .poll(async () => {
-      const response = await page.request.get(`/api/v1/payments/accounting/${id}`)
-      const { accounting }: { accounting: { charities: { settledCents: string }[] } } =
-        await response.json()
-      return accounting.charities
-        .map(row => row.settledCents)
-        .toSorted((a, b) => a.localeCompare(b))
-    })
-    .toStrictEqual(['1000', '1001'])
+  await waitForSettlement(page, id)
   await page.getByTestId('admin-tab').filter({ hasText: 'Audit log' }).click()
   const decisions = page.getByTestId('audit-decision').filter({ hasText: id })
   await expect(decisions).toHaveCount(2)
   await expect(decisions.first()).toContainText('Collection requested')
   await expect(decisions.last()).toContainText('Completion approved')
   await expect(decisions.last()).not.toContainText('The park website')
-  await seedPaymentHolds(id, charityIds[1])
   await page.getByTestId('admin-tab').filter({ hasText: 'Payments' }).click()
   await page.getByTestId('statement-toggle').click()
   await page.getByTestId('statement-petition').fill(id)
@@ -98,6 +106,76 @@ test('only authorized staff approve evidence and an admin collects each benefici
   await page.getByTestId('statement-compare').click()
   await expect(page.getByTestId('statement-result')).toContainText('Discrepancies · 2')
   await expect(page.getByTestId('statement-result')).toContainText('Missing from statement')
+  await page.getByTestId('statement-entries').fill('')
+  const movements = Array.from({ length: 600 }, (_, i) => ({
+    eventReference: `adjustment:fee-${String(i).padStart(4, '0')}`,
+    charityId: charityIds[0],
+    kind: 'fee',
+    usdCents: 1,
+  }))
+  await page.getByTestId('statement-file').setInputFiles({
+    name: 'fees.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(movements)),
+  })
+  await page.getByTestId('statement-compare').click()
+  const result = page.getByTestId('statement-result')
+  await expect(result).toContainText('Discrepancies · 602')
+  await expect(result).toContainText('adjustment:fee-0249')
+  await page.getByTestId('statement-next').click()
+  await expect(result).toContainText('adjustment:fee-0250')
+  await expect(result).not.toContainText('adjustment:fee-0249')
+  await page.getByTestId('statement-next').click()
+  await expect(result).toContainText('adjustment:fee-0599')
+  await expect(result).toContainText('Missing from statement')
+  await expect(page.getByTestId('statement-next')).toHaveCount(0)
+  await page.getByTestId('admin-tab').filter({ hasText: 'Reports' }).click()
+  const reported = page.getByRole('article').filter({ hasText: title })
+  await reported.getByTestId('apply-change').filter({ hasText: 'Hide content' }).click()
+  await expect(reported).toHaveCount(0)
+  const listing: { petitions: unknown[]; accounting: { settledCents: string } } = await (
+    await page.request.get('/api/v1/accounting')
+  ).json()
+  expect(listing.petitions).toContainEqual({ id, title: null, pledgedCents: '2001' })
+  expect(BigInt(listing.accounting.settledCents)).toBeGreaterThanOrEqual(2001n)
+  await page.getByTestId('admin-tab').filter({ hasText: 'Accounts' }).click()
+  await expect(page.getByTestId('user-role').first()).toBeVisible()
+  await expect(page.getByTestId('admin-more')).toHaveCount(0)
+  await page.getByTestId('admin-tab').filter({ hasText: 'Permissions' }).click()
+  await expect(page.getByRole('heading', { name: 'Approve completed petitions' })).toBeVisible()
+  await page.getByTestId('account').click()
+  await expect(page.getByTestId('payment-receipt')).toHaveCount(0)
+  await page.getByTestId('sign-out').click()
+  await expect(page.getByTestId('login-name')).toBeVisible()
+  await reloadPage(donor)
+  await expect(donor.getByTestId('payment-receipt')).toHaveCount(2)
+  await donor.getByTestId('payment-receipt').first().click()
+  await expect(
+    donor.getByText('Sandbox payment. This is not a tax receipt.').filter({ visible: true }),
+  ).toHaveCount(1)
+})
+
+test('another administrator must release each payment hold and review the grant', async ({
+  page,
+  staffPage: reviewer,
+}) => {
+  await signIn(page, 'admin@example.test')
+  await signIn(reviewer, 'reviewer@example.test')
+  const card = await reviewer.request.post('/api/v1/payments/cards', {
+    data: { nonce: 'fake-valid-nonce' },
+  })
+  expect(card.ok()).toBe(true)
+  const { id, charityIds } = await publishPledges(reviewer)
+  const path = `/api/v1/admin/petitions/${id}`
+  const approved = await page.request.post(`${path}/completion`, {
+    data: { evidence: 'Park hours published' },
+  })
+  expect(approved.ok()).toBe(true)
+  const collection = await page.request.post(`${path}/collection`, { data: {} })
+  expect(collection.ok()).toBe(true)
+  await waitForSettlement(page, id)
+  await seedPaymentHolds(id, charityIds[1])
+  await navigateTo(page, '/admin?tab=payments')
   async function selectFilter(label: string) {
     const tab = page.getByTestId('payment-filter').filter({ hasText: label })
     await tab.click()
@@ -129,7 +207,7 @@ test('only authorized staff approve evidence and an admin collects each benefici
   await draft.getByTestId('release-cancel').click()
   const refund = await requestRelease('Refund hold', 'refund-reviewed')
   await expect(refund.getByTestId('verified-refunds')).toContainText('$0.00')
-  const totals = await donor.request.get(`/api/v1/payments/accounting/${id}`)
+  const totals = await page.request.get(`/api/v1/payments/accounting/${id}`)
   expect(totals.ok()).toBe(true)
   expect(await totals.text()).not.toMatch(/case-reviewed|refund-reviewed/u)
   await selectFilter('Settled')
@@ -147,26 +225,12 @@ test('only authorized staff approve evidence and an admin collects each benefici
   await expect(grant.getByTestId('grant-id')).toBeVisible()
   await expect(grant.getByTestId('grant-approve')).toHaveCount(0)
   const grantId = await grant.getByTestId('grant-id').innerText()
-  await page.getByTestId('admin-tab').filter({ hasText: 'Reports' }).click()
-  const reported = page.getByRole('article').filter({ hasText: title })
-  await reported.getByTestId('apply-change').filter({ hasText: 'Hide content' }).click()
-  await expect(reported).toHaveCount(0)
-  const listing: { petitions: unknown[]; accounting: { settledCents: string } } = await (
-    await page.request.get('/api/v1/accounting')
-  ).json()
-  expect(listing.petitions).toContainEqual({ id, title: null, pledgedCents: '2001' })
-  expect(BigInt(listing.accounting.settledCents)).toBeGreaterThanOrEqual(2001n)
-  await page.getByTestId('account').click()
-  await expect(page.getByTestId('payment-receipt')).toHaveCount(0)
-  await page.getByTestId('sign-out').click()
-  await expect(page.getByTestId('login-name')).toBeVisible()
-  await signIn(page, 'reviewer@example.test')
-  await navigateTo(page, '/admin?tab=payments&state=settled&lang=es')
-  const held = page
+  await navigateTo(reviewer, '/admin?tab=payments&state=settled&lang=es')
+  const held = reviewer
     .getByRole('article')
     .filter({ hasText: 'Repair Together' })
     .filter({
-      has: page.locator(`a[href="/accounting?id=${id}&lang=es"]`),
+      has: reviewer.locator(`a[href="/accounting?id=${id}&lang=es"]`),
     })
   const pendingRefund = held.getByRole('region', { name: 'Retención por reembolso' })
   await expect(pendingRefund.getByTestId('release-reference')).toHaveText('refund-reviewed')
@@ -179,54 +243,9 @@ test('only authorized staff approve evidence and an admin collects each benefici
   await pendingDispute.getByTestId('release-approve').click()
   await expect(held.getByTestId('grant-amount')).toBeVisible()
   await expect(pendingDispute).toHaveCount(0)
-  const reviewed = page.getByRole('article').filter({ hasText: grantId })
+  const reviewed = reviewer.getByRole('article').filter({ hasText: grantId })
   await reviewed.getByTestId('grant-approve').click()
   await expect(reviewed.getByTestId('grant-approved')).toBeVisible()
   await reviewed.getByTestId('grant-cancel').click()
   await expect(reviewed).toHaveCount(0)
-  await reloadPage(donor)
-  await expect(donor.getByTestId('payment-receipt')).toHaveCount(2)
-  await donor.getByTestId('payment-receipt').first().click()
-  await expect(
-    donor.getByText('Sandbox payment. This is not a tax receipt.').filter({ visible: true }),
-  ).toHaveCount(1)
-})
-
-test('an administrator can inspect access and page through uploaded statement discrepancies', async ({
-  page,
-}) => {
-  await signIn(page, 'admin@example.test')
-  const response = await page.request.get('/api/v1/petitions/repair')
-  expect(response.ok()).toBe(true)
-  const { petition } = await response.json()
-  await navigateTo(page, '/admin')
-  await page.getByTestId('admin-tab').filter({ hasText: 'Accounts' }).click()
-  await expect(page.getByTestId('user-role').first()).toBeVisible()
-  await expect(page.getByTestId('admin-more')).toHaveCount(0)
-  await page.getByTestId('admin-tab').filter({ hasText: 'Permissions' }).click()
-  await expect(page.getByRole('heading', { name: 'Approve completed petitions' })).toBeVisible()
-  await page.getByTestId('admin-tab').filter({ hasText: 'Payments' }).click()
-  await page.getByTestId('statement-toggle').click()
-  await page.getByTestId('statement-petition').fill(petition.id)
-  const movements = Array.from({ length: 600 }, (_, i) => ({
-    eventReference: `adjustment:fee-${String(i).padStart(4, '0')}`,
-    charityId: petition.charities[0].charityId,
-    kind: 'fee',
-    usdCents: 1,
-  }))
-  await page.getByTestId('statement-file').setInputFiles({
-    name: 'fees.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(movements)),
-  })
-  await page.getByTestId('statement-compare').click()
-  const result = page.getByTestId('statement-result')
-  await expect(result).toContainText('Discrepancies · 600')
-  await expect(result).toContainText('adjustment:fee-0249')
-  await page.getByTestId('statement-next').click()
-  await expect(result).toContainText('adjustment:fee-0250')
-  await expect(result).not.toContainText('adjustment:fee-0249')
-  await page.getByTestId('statement-next').click()
-  await expect(result).toContainText('adjustment:fee-0599')
-  await expect(page.getByTestId('statement-next')).toHaveCount(0)
 })
