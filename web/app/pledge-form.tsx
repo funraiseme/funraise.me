@@ -1,7 +1,7 @@
 'use client'
 
 import { canPledge } from './pledge-eligibility'
-import { Beneficiaries } from './components/beneficiaries'
+import { PledgeChoices } from './components/beneficiaries'
 import { Button } from '../components/ui/button'
 import { ApiError } from '@vouchington/api-client'
 import Link from 'next/link'
@@ -36,8 +36,10 @@ export function PledgeForm({ id, locale, petition, preview, guest, needsCard }: 
   const text = copy[locale]
   const money = formatUSD(locale)
   const labels = words[locale]
-  const closed = petition.completed || petition.expired || needsCard
+  const open = !petition.completed && !petition.expired
+  const closed = !open || needsCard
   const available = petition.charities.filter(canPledge)
+  const canChoose = !closed && available.length > 0
   const selected =
     petition.charities.length === 1 ? available[0] : available.find(item => item.id === choice)
   const cents = parseCents(amount)
@@ -84,15 +86,15 @@ export function PledgeForm({ id, locale, petition, preview, guest, needsCard }: 
         disabled={pending || closed}
         key={available.length}
       >
-        <legend>{closed || !available.length ? labels.charity : text.choose}</legend>
-        <Beneficiaries
+        <legend>{canChoose ? text.choose : labels.charity}</legend>
+        <PledgeChoices
           charities={petition.charities}
           locale={locale}
           preview={preview}
           selectedId={selected?.id}
           setChoice={setChoice}
         />
-        {!closed && available.length > 0 && (
+        {canChoose && (
           <>
             <label className='amount'>
               {text.amount}
@@ -149,7 +151,7 @@ export function PledgeForm({ id, locale, petition, preview, guest, needsCard }: 
         )}
       </fieldset>
       {petition.completed && <p className='eyebrow'>{labels.complete}</p>}
-      {!petition.completed && !petition.expired && needsCard && available.length > 0 && (
+      {open && needsCard && available.length > 0 && (
         <>
           {guest && <p>{text.setup}</p>}
           <Link

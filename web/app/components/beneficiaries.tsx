@@ -12,7 +12,7 @@ type Props = {
   selectedId?: string
   setChoice: (id: string) => void
 }
-export function Beneficiaries({ charities, preview, locale, selectedId, setChoice }: Props) {
+export function PledgeChoices({ charities, preview, locale, selectedId, setChoice }: Props) {
   const labels = words[locale]
   const text = copy[locale]
   const money = formatUSD(locale)
