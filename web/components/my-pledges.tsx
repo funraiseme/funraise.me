@@ -69,6 +69,7 @@ export async function MyPledges({
           <p>
             {item.title ? (
               <Link
+                prefetch={false}
                 data-pw='my-petition'
                 href={href(`/posts/${item.petitionId}`, locale)}
               >
@@ -90,6 +91,7 @@ export async function MyPledges({
             <time dateTime={item.pledgedAt}>{date.format(new Date(item.pledgedAt))}</time>
             {!item.expired && <span>{states[locale][item.status]}</span>}
             <Link
+              prefetch={false}
               data-pw='my-accounting'
               href={href('/accounting', locale, { id: item.petitionId })}
             >
@@ -179,6 +181,7 @@ export async function MyPledges({
       ))}
       {hasNextPage && nextCursor && (
         <Link
+          prefetch={false}
           className='button quiet'
           data-pw='more-pledges'
           href={href('/account', locale, { cursor: nextCursor, history })}

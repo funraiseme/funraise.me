@@ -120,6 +120,15 @@ test('charity applicants can correct a rejection and admins can withdraw approva
     data: { nonce: 'fake-valid-nonce' },
   })
   expect(replacement.ok()).toBe(true)
+  const unsolicited = new Set<string>()
+  page.on('request', request => {
+    const { pathname, searchParams } = new URL(request.url())
+    if (
+      pathname === detail ||
+      (pathname === '/accounting' && searchParams.get('id') === petition.id)
+    )
+      unsolicited.add(pathname)
+  })
   await navigateTo(page, '/account')
   await expect(page.getByTestId('change-pledge-card')).toBeVisible()
   await revoke.click()
@@ -131,4 +140,5 @@ test('charity applicants can correct a rejection and admins can withdraw approva
   await page.getByTestId('edit-pledge').click()
   await page.getByTestId('pledge-destination').selectOption({ label: 'Evergreen Trails' })
   await expect(page.getByTestId('review-pledge-edit')).toBeEnabled()
+  expect([...unsolicited]).toStrictEqual([])
 })
