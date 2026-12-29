@@ -34,7 +34,9 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: devices['Desktop Chrome'] },
     { name: 'firefox', use: devices['Desktop Firefox'] },
-    { name: 'webkit', use: devices['Desktop Safari'] },
+    // Hosted WebKit exhausted the admin journey's budget at different actions
+    // with three concurrent workers. Keep the same deadline and no retries.
+    { name: 'webkit', workers: 1, use: devices['Desktop Safari'] },
   ],
   retries: 0,
 })
