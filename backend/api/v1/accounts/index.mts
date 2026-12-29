@@ -25,7 +25,15 @@ export function registerAccounts(app: Application, preview: boolean) {
       uuid(ctx, parts[1])
       uuid(ctx, parts[2])
     }
-    return ctx.json(await pledgeHistory(user.id, value))
+    const history = ctx.query.history
+    if (
+      history !== undefined &&
+      history !== 'receipts' &&
+      history !== 'problems' &&
+      history !== 'previous'
+    )
+      return ctx.throw(422, 'Invalid history filter')
+    return ctx.json(await pledgeHistory(user.id, value, history))
   })
   app.route('/api/v1/auth/challenges').post(async ctx => {
     ctx.set('Cache-Control', 'private, no-store')

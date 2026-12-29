@@ -1,6 +1,6 @@
 'use client'
 
-import { TextButton } from '../components/text-button'
+import { Button } from '../components/ui/button'
 import { ApiError } from '@vouchington/api-client'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -151,7 +151,7 @@ export function PledgeForm({ id, locale, petition, preview, guest, needsCard }: 
               )}
             </div>
             <small>{text.recipient}</small>
-            <TextButton
+            <Button
               data-pw='pledge-confirm'
               aria-describedby={reviewId}
               type='submit'

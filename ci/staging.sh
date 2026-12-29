@@ -1,5 +1,97 @@
 #!/usr/bin/env bash
 set -euo pipefail
+check_rollback_images() {
+  local role repository digest
+  for role in api web worker; do
+    repository=$(jq -er --arg role "$role" '.images[$role].repository' release.json)
+    digest=$(jq -er --arg role "$role" '.images[$role].digest' release.json)
+    aws ecr batch-get-image --registry-id "$account" --repository-name "$repository" \
+      --image-ids "imageDigest=$digest" | jq -e --arg digest "$digest" \
+      '.failures==[] and [.images[].imageId.imageDigest]==[$digest]' >/dev/null ||
+      fail "rollback $role digest unavailable"
+  done
+}
+
+check_running_images() {
+  local live revisions role image revision service
+  live=$(aws ecs describe-services --cluster funraise-staging --services \
+    funraise-staging-api funraise-staging-web funraise-staging-worker) || fail "ECS lookup"
+  revisions=$(jq -ce '[.services[] | {key:.serviceName,value:.taskDefinition}] | from_entries' <<< "$live") ||
+    fail "missing service revisions"
+  verify_services "$revisions" <<< "$live"
+  for role in api web worker; do
+    service="funraise-staging-$role"
+    revision=$(jq -er --arg name "$service" '.[$name]|strings|select(length>0)' <<< "$revisions") ||
+      fail "missing $role revision"
+    image=$(jq -er --arg role "$role" '.images[$role] | .repository+"@"+.digest' release.json)
+    image="$account.dkr.ecr.$AWS_REGION.amazonaws.com/$image"
+    aws ecs describe-task-definition --task-definition "$revision" |
+      jq -e --arg revision "$revision" --arg role "$role" --arg image "$image" '
+        .taskDefinition | .taskDefinitionArn==$revision and .status=="ACTIVE" and
+        (.containerDefinitions|length)==1 and (.containerDefinitions[0] |
+        .name==$role and .image==$image and
+        [.environment[]|select(.name=="FUNRAISE_PREVIEW").value]==["0"])' >/dev/null ||
+      fail "unexpected $role image or preview configuration"
+  done
+}
+
+probe() {
+  local code
+  code=$(curl --max-time 8 -sS --proto '=https' --max-filesize 4194304 \
+    -H 'Cache-Control: no-cache' -D headers.txt -o response -w '%{http_code}' "$public$1") ||
+    fail "public request $1"
+  [[ $code == "$2" ]] || fail "unexpected response status for $1"
+  tr -d '\r' < headers.txt | grep -Eiq "^x-funraise-release: *$MANIFEST$" || fail "edge revision mismatch"
+  if [[ $1 == /api/* ]]; then
+    grep -Eiq '^cache-control:.*no-store' headers.txt || fail "missing no-store"
+  fi
+}
+
+accept_release() (
+  local scratch public
+  check_running_images
+  public=$(jq -er .web_origin <<< "$CONFIG")
+  scratch=$(mktemp -d)
+  trap 'rm -rf "$scratch"' EXIT
+  # Keep user-facing responses and headers off the runner console and artifacts.
+  cd "$scratch" || fail "acceptance workspace"
+  probe / 200
+  grep -Fq '<main' response || fail "English page"
+  probe /es 200
+  grep -Fq 'lang="es"' response || fail "Spanish page"
+  probe /api/v1/me 200
+  jq -se 'length==1 and (.[0] | .preview==false and has("user") and .user==null)' response >/dev/null ||
+    fail "unexpected anonymous session"
+  probe /api/v1/accounting 200
+  jq -se 'length==1 and (.[0] | (.petitions|type=="array") and (.accounting |
+    .currency=="USD" and ([.settledCents,.feesCents,.refundsCents,.disputesCents,.payoutsCents,.balanceCents] |
+      all(.[]; type=="string" and test("^-?[0-9]+$")))))' response >/dev/null || fail "accounting contract"
+  probe /api/v1/admin/audit 401
+  echo "Staging acceptance passed"
+)
+
+inspect_release() (
+  set +x
+  local scratch account bucket
+  [[ $MANIFEST =~ ^[a-f0-9]{64}$ ]] || fail "invalid manifest"
+  validate_config
+  [[ $AWS_REGION == "$(jq -r .region <<< "$CONFIG")" ]] || fail "wrong AWS region"
+  scratch=$(mktemp -d)
+  trap 'rm -rf "$scratch"' EXIT
+  cd "$scratch" || fail "manifest workspace"
+  aws s3api head-object --bucket "$bucket" --key "staging/verified/$MANIFEST" >/dev/null ||
+    fail "missing verification marker"
+  aws s3api get-object --bucket "$bucket" --key "staging/releases/$MANIFEST.json" release.json >/dev/null ||
+    fail "missing release"
+  OPERATION=rollback ROLLBACK=$MANIFEST GITHUB_SHA=unused verify_release
+  if [[ $1 == rollback-check ]]; then
+    check_rollback_images
+    echo "Verified rollback manifest and application images"
+  else
+    accept_release
+  fi
+)
+
 fail() { echo "Staging refused: $*" >&2; exit 1; }
 
 validate() {
@@ -100,7 +192,7 @@ publish() {
   done
   bun build cloudflare-worker/index.ts --target browser --outfile edge.js
   jq --rawfile edge edge.js --arg api "$api" --arg sha "$GITHUB_SHA" \
-    '{images:.,$edge,$api,$sha}' images.json > release.json
+    '{images:.,$edge,$api,$sha,acceptance:1}' images.json > release.json
   local hash
   hash=$(sha256sum release.json | cut -d' ' -f1)
   aws s3api put-object --bucket "$bucket" --key "staging/releases/$hash.json" \
@@ -113,7 +205,7 @@ verify_release() {
   [[ $MANIFEST =~ ^[a-f0-9]{64}$ ]] || fail "invalid manifest"
   [[ $(sha256sum release.json | cut -d' ' -f1) == "$MANIFEST" ]] || fail "manifest checksum"
   jq -e --argjson cfg "$CONFIG" --arg sha "$GITHUB_SHA" --arg op "$OPERATION" '
-    .api==$cfg.api_origin and (.edge|length>0) and
+    .acceptance==1 and .api==$cfg.api_origin and (.edge|type=="string" and length>0) and
     (if $op=="rollback" then true else .sha==$sha end) and
     (.images | map_values(.repository))==$cfg.repositories and
     all(.images[]; .digest | test("^sha256:[a-f0-9]{64}$"))
@@ -194,6 +286,7 @@ promote() {
   fi
   aws s3api get-object --bucket "$bucket" --key "staging/releases/$MANIFEST.json" release.json >/dev/null
   verify_release
+  if [[ $OPERATION == rollback ]]; then check_rollback_images; fi
   jq 'del(.repositories,.bucket,.cloudflare,.web_upstream,.enable_services,.images)' \
     <<< "$CONFIG" > infra/staging.auto.tfvars.json
   printf '%s\n' 'terraform {' '  backend "s3" {}' '}' > infra/backend.tf
@@ -228,21 +321,18 @@ promote() {
 edge() {
   verify_release
   jq -rj .edge release.json > edge.js
-  jq '{main_module:"edge.js",compatibility_date:"2026-12-01",bindings:[
+  jq --arg manifest "$MANIFEST" '{main_module:"edge.js",compatibility_date:"2026-12-01",bindings:[
+      {type:"plain_text",name:"STAGING_RELEASE",text:$manifest},
       {type:"plain_text",name:"WEB_ORIGIN",text:.web_upstream},
       {type:"plain_text",name:"API_ORIGIN",text:.api_origin}]}' <<< "$CONFIG" > metadata.json
-  local cf public
+  local cf
   cf=$(jq -r .cloudflare <<< "$CONFIG")
-  public=$(jq -r .web_origin <<< "$CONFIG")
   # integrity-check: skip reason=worker-upload-json-response
   curl "https://api.cloudflare.com/client/v4/accounts/$cf/workers/scripts/funraise-edge-staging" \
     --max-time 45 -fsS -X PUT -H "Authorization: Bearer ${CF_TOKEN:?}" \
     -F 'metadata=@metadata.json;type=application/json' -F 'edge.js=@edge.js;type=application/javascript+module' |
     jq -e '.success==true'
-  [[ $(curl --max-time 20 -fsS -o /dev/null -w '%{http_code}' "$public/") == 200 ]] || fail "web smoke"
-  curl --max-time 20 -fsS -D headers.txt "$public/api/v1/me" |
-    jq -e '.preview==false and has("user") and .user==null'
-  grep -Eiq '^cache-control:.*no-store' headers.txt || fail "missing no-store"
+  accept_release
   aws s3api put-object --bucket "$bucket" --key "staging/verified/$MANIFEST"
   echo "Verified staging manifest $MANIFEST" >> "$GITHUB_STEP_SUMMARY"
 }
@@ -250,6 +340,10 @@ edge() {
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
   if [[ ${1:-} == preflight ]]; then
     preflight
+    exit 0
+  fi
+  if [[ ${1:-} == acceptance || ${1:-} == rollback-check ]]; then
+    inspect_release "$1"
     exit 0
   fi
   validate

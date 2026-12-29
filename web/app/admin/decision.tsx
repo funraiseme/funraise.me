@@ -1,6 +1,6 @@
 'use client'
 
-import { TextButton } from '../../components/text-button'
+import { Button } from '../../components/ui/button'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { reviewCharity } from '../../lib/api/client/social'
@@ -83,7 +83,7 @@ export function Decision({
           />
         </label>
       )}
-      <TextButton
+      <Button
         className='compact'
         busy={pending}
         data-pw='review-charity'

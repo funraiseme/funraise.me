@@ -65,11 +65,21 @@ test('only a confirmed open pledge moves to the selected default, preserving amo
   const after = (await pledgeHistory(owner)).pledges
   expect(after).toContainEqual({ ...target, currentCard: true, cardChangedAt: expect.any(Date) })
   expect(after).toContainEqual(second)
+  expect((await pledgeHistory(owner, undefined, 'previous')).pledges).toEqual([second])
   expect(await paymentAccounting(petition)).toEqual(before)
   await approveCompletion(admin, petition, 'Confirmed')
   await api.request(path, 409, cookie, { ...body, charityId: other, revision: second.revision })
   await dispatch(2)
-  const collected = (await pledgeHistory(owner)).pledges
+  const [all, problems, receipts, previous] = await Promise.all([
+    pledgeHistory(owner),
+    pledgeHistory(owner, undefined, 'problems'),
+    pledgeHistory(owner, undefined, 'receipts'),
+    pledgeHistory(owner, undefined, 'previous'),
+  ])
+  expect(problems.pledges.map(item => item.charityId)).toEqual([other])
+  expect(receipts.pledges.map(item => item.charityId)).toEqual([charity])
+  expect(previous.pledges).toEqual([])
+  const collected = all.pledges
   expect(collected).toContainEqual(
     expect.objectContaining({ charityId: charity, pledgedCents: '1220', status: 'settled' }),
   )

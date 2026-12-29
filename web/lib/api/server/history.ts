@@ -34,9 +34,9 @@ type History = {
   hasNextPage: boolean
 }
 
-export const pledgeHistory = cache(async function pledgeHistory(cursor?: string) {
+export const pledgeHistory = cache(async function pledgeHistory(cursor?: string, history?: string) {
   try {
-    return await serverApi.get<History>('/api/v1/me/pledges', { searchParams: { cursor } })
+    return await serverApi.get<History>('/api/v1/me/pledges', { searchParams: { cursor, history } })
   } catch (err) {
     if (err instanceof ApiError && err.status === 422) notFound()
     throw err

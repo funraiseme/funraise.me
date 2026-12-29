@@ -135,7 +135,8 @@ done
 operations_change aws_cloudwatch_log_metric_filter unknown '["create"]' worker_events | reject guard_plan services
 plan aws_sesv2_configuration_set transactional '["update"]' | reject guard_plan services
 
-revisions='{"api":"api:2","web":"web:2","worker":"worker:2"}'
+revisions='{"funraise-staging-api":"api:2","funraise-staging-web":"web:2","funraise-staging-worker":"worker:2"}'
+fixture_dir=$PWD
 services=$(jq -n --argjson e "$revisions" '{failures:[],services:[$e|to_entries[]|
   {serviceName:.key,taskDefinition:.value,runningCount:1,desiredCount:1,deployments:[{rolloutState:"COMPLETED"}]}]}')
 verify_services "$revisions" <<< "$services"
@@ -147,8 +148,15 @@ aws() {
     "ecr get-login-password") echo synthetic ;;
     "s3api put-object")
       if [[ $* == *staging/verified/* ]]; then touch verified; else cp release.json saved.json; fi ;;
-    "s3api head-object") [[ -f verified ]] || exit 1 ;;
-    "s3api get-object") cp saved.json release.json ;;
+    "s3api head-object") [[ -f $fixture_dir/verified ]] || exit 1 ;;
+    "s3api get-object") cp "$fixture_dir/saved.json" release.json ;;
+    "ecr batch-get-image")
+      jq -n --arg digest "${!#}" --arg missing "${missing_image:-}"         '{failures:[],images: (if $missing=="" then [{imageId:{imageDigest:($digest|split("=")[1])}}] else [] end)}' ;;
+    "ecs describe-task-definition")
+      local revision=${!#}
+      jq -n --arg rev "$revision" --arg role "${revision%:*}" --arg changed "${wrong_image:-}"         '{taskDefinition:{taskDefinitionArn:$rev,status:"ACTIVE",containerDefinitions:[{name:$role,
+          image:("123456789012.dkr.ecr.us-west-2.amazonaws.com/"+$role+"@sha256:"+("a"*64)+$changed),
+          environment:[{name:"FUNRAISE_PREVIEW",value:"0"}]}]}}' ;;
     "ecs run-task") echo migration >> events; echo '{"tasks":[{"taskArn":"task"}],"failures":[]}' ;;
     "ecs wait") echo waited >> events ;;
     "ecs describe-tasks") jq -n --argjson code "${EXIT_CODE:-0}" \
@@ -185,13 +193,19 @@ tofu() {
   esac
 }
 curl() {
-  case "$*" in
-    *funraise-edge-staging*) echo '{"success":true}' ;;
-    *public.example.test/api/v1/me) echo "Cache-Control: private, no-store" > headers.txt
-      echo '{"preview":false,"user":null}' ;;
-    *public.example.test/) echo 200 ;;
+  local url=${!#}
+  if [[ $* == *funraise-edge-staging* ]]; then echo '{"success":true}'; return; fi
+  echo "X-Funraise-Release: ${edge_version:-$MANIFEST}" > headers.txt
+  echo "Cache-Control: ${cache_mode:-private, no-store}" >> headers.txt
+  case "$url" in
+    *public.example.test/api/v1/me) echo "{\"preview\":${preview_mode:-false},\"user\":null}" > response ;;
+    *public.example.test/api/v1/accounting) echo "{\"petitions\":[],\"accounting\":{\"currency\":\"${currency:-USD}\",\"settledCents\":\"20\",\"feesCents\":\"0\",\"refundsCents\":\"0\",\"disputesCents\":\"0\",\"payoutsCents\":\"0\",\"balanceCents\":\"20\"}}" > response ;;
+    *public.example.test/api/v1/admin/audit) echo "${admin_status:-401}";return ;;
+    *public.example.test/es) echo '<main lang="es">' > response ;;
+    *public.example.test/) echo '<main>' > response ;;
     *) return 1 ;;
   esac
+  echo 200
 }
 publish
 MANIFEST=$(cut -d= -f2 output)
@@ -218,6 +232,16 @@ for mode in bootstrap deploy rollback; do
     [[ $(sed -n '2,5p' events | cut -d' ' -f1) == $'applied\nmigration\nwaited\ntrue' ]]
   fi
 done
+inspect_release acceptance
+inspect_release rollback-check
+missing_image=yes reject inspect_release rollback-check
+wrong_image=stale reject inspect_release acceptance
+cache_mode=public reject inspect_release acceptance
+preview_mode=true reject inspect_release acceptance
+admin_status=200 reject inspect_release acceptance
+currency=EUR reject inspect_release acceptance
+edge_version=other reject inspect_release acceptance
+missing_image=yes reject promote
 OPERATION=deploy
 ROLLBACK=''
 : > events

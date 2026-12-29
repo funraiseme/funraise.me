@@ -1,3 +1,5 @@
+import { applyRateLimitResult } from '@vouchington/rate-limit'
+import { limitSocial } from '../../guard.mts'
 import type { Application } from '@jongleberry/api-server'
 import { requireUser } from '../../auth.mts'
 import { openReports, reportContent, resolveReport } from '../../../services/social/moderation.mts'
@@ -12,6 +14,7 @@ export function registerReportRoutes(app: Application) {
     })
     .post(async ctx => {
       const user = await requireUser(ctx)
+      applyRateLimitResult(ctx, await limitSocial('report', user.id))
       const body = await json(ctx)
       const replyId = body.replyId == null ? null : uuid(ctx, body.replyId)
       const report = await reportContent(
@@ -21,7 +24,7 @@ export function registerReportRoutes(app: Application) {
         text(ctx, body.reason, 500),
       )
       if (!report) return ctx.throw(404, 'Reported content not found')
-      ctx.setStatus(201)
+      if (!('duplicate' in report)) ctx.setStatus(201)
       return ctx.json(report)
     })
   app.route('/api/v1/reports/:id').post(async ctx => {

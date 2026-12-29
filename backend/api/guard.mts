@@ -1,3 +1,4 @@
+import { traced } from '../services/tracing.mts'
 import type { RequestListener } from 'node:http'
 import { createRouteRateLimiter } from '@vouchington/rate-limit'
 import { RateLimiter } from 'valkyries/rate-limiter'
@@ -14,6 +15,9 @@ const thresholds = new Map([
   ['mail', 5],
   ['auth', 31],
   ['statement', 61],
+  ['publish', 13],
+  ['reply', 31],
+  ['report', 11],
 ])
 const check = createRouteRateLimiter({
   getBackend: () => limiter,
@@ -29,12 +33,18 @@ export function limitEmail(email: string) {
   return check('mail', { email }, undefined)
 }
 
+// Independent per-account budgets keep a burst of replies from blocking reports.
+export function limitSocial(action: 'publish' | 'reply' | 'report', userId: string) {
+  return check(action, { userId }, undefined, { cost: 1 })
+}
+
 export function limitStatement(userId: string) {
   // Consume atomically so refused uploads don't extend the retry delay.
   return check('statement', { userId }, undefined, { cost: 1 })
 }
 
 export function guard(handler: RequestListener, preview: boolean): RequestListener {
+  const serve = traced(handler)
   const allowed = preview
     ? ['http://127.0.0.1:3100', 'http://localhost:3100']
     : [process.env.WEB_ORIGIN]
@@ -61,6 +71,6 @@ export function guard(handler: RequestListener, preview: boolean): RequestListen
       res.writeHead(429, { 'Retry-After': result.retryAfterSeconds }).end()
       return
     }
-    return handler(req, res)
+    return serve(req, res)
   }
 }

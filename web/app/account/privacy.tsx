@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { TextButton } from '../../components/text-button'
+import { Button } from '../../components/ui/button'
 import { Deletion } from './delete-account'
 import { clearInbox, exportRecords } from '../../lib/api/client/privacy'
 
@@ -39,7 +39,7 @@ function Export({ es }: { es: boolean }) {
         </a>
       )}
       {part?.after !== null && (
-        <TextButton
+        <Button
           data-pw='personal-export'
           type='button'
           busy={busy}
@@ -78,7 +78,7 @@ function Inbox({ es }: { es: boolean }) {
           ? 'Se eliminarán todas las notificaciones de tu bandeja de entrada de forma permanente.'
           : 'This permanently clears all existing inbox notifications.'}
       </p>
-      <TextButton
+      <Button
         type='button'
         busy={busy}
         data-pw='clear-inbox'

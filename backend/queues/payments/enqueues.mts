@@ -48,8 +48,9 @@ export function openPaymentDispatcher() {
   })
   async function dispatchCollections() {
     await prepareCharges()
-    const { rows } = await write<{ id: string }>(sql`/* readyCharges */
-    SELECT c.id FROM payment_charges AS c
+    const { rows } = await write<{ id: string; trace_parent: string | null }>(sql`/* readyCharges */
+    SELECT c.id, r.trace_parent FROM payment_charges AS c
+    LEFT JOIN collection_traces r USING (petition_id)
     JOIN view_collectible_charges eligible ON eligible.charge_id = c.id
     JOIN card_pledges AS p USING (owner_user_id, petition_id, charity_id)
     JOIN payment_methods AS m USING (owner_user_id, card_id)
@@ -59,7 +60,7 @@ export function openPaymentDispatcher() {
   `)
     if (rows.length) {
       const ids = rows.map(row => row.id)
-      await enqueueBatch(ids)
+      await enqueueBatch(rows)
       await write(sql`/* rememberEnqueue */
       UPDATE payment_charges SET enqueued_at = now() WHERE id = ANY(${ids}::uuid[])
     `)

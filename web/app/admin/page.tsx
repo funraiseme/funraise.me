@@ -1,3 +1,4 @@
+import { Overview } from './overview'
 import { Audit } from './audit'
 import { Settings } from './settings'
 import { Deadline } from '../components/deadline'
@@ -29,6 +30,13 @@ async function Panel({
   state?: string
 }) {
   const admin = role === 'admin'
+  if (admin && tab === 'overview')
+    return (
+      <Overview
+        es={es}
+        cursor={cursor}
+      />
+    )
   if (admin && tab === 'audit')
     return (
       <Audit
@@ -139,6 +147,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Pa
     petitions: es ? 'Peticiones' : 'Petitions',
     reports: es ? 'Denuncias' : 'Reports',
     ...(user.role === 'admin' && {
+      overview: es ? 'Resumen' : 'Overview',
       audit: es ? 'Auditoría' : 'Audit log',
       payments: es ? 'Pagos' : 'Payments',
       accounts: es ? 'Cuentas' : 'Accounts',

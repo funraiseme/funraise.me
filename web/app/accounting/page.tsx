@@ -1,3 +1,4 @@
+import { AnnualReport } from '../../components/annual-report'
 import { labels } from './labels'
 import { MonthlyReport, MonthPicker, GlobalDownload } from './monthly'
 import { paymentFields, reportUrl } from './report'
@@ -73,6 +74,11 @@ async function Detail({ id, locale }: { id: string; locale: Locale }) {
         ))}
       </div>
       <p className='muted'>{text.explanation}</p>
+      <AnnualReport
+        key={id}
+        es={locale === 'es'}
+        petitionId={id}
+      />
     </div>
   )
 }

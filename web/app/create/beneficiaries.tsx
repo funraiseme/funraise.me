@@ -1,4 +1,4 @@
-import { TextButton } from '../../components/text-button'
+import { Button } from '../../components/ui/button'
 import { words, type Locale } from '../words'
 import type { useChoices } from './use-choices'
 
@@ -29,7 +29,7 @@ export function Beneficiaries({
         </label>
       ))}
       {verified.options.nextCursor && (
-        <TextButton
+        <Button
           type='button'
           className='quiet'
           busy={verified.loading}

@@ -10,3 +10,5 @@
 {"key":"0aed5eafa4732224286d2ace5022a9a8#1","file":"backend/services/petitions/lock.mts","category":"nowait"}
 {"key":"fb0a63ed3041e17a8a5a40333f1b1464#1","file":"backend/services/accounts/closure.mts","category":"for-share"}
 {"key":"9ca122e9f94b47bee21ad744ffccae0c#1","file":"backend/services/accounts/closure.mts","category":"for-no-key-update"}
+{"key":"32295a79eea78bec09763a91fdd52059#1","file":"backend/services/social/moderation.mts","category":"for-no-key-update"}
+{"key":"71de6fb6ac1ed2369266652d8baf6aa1#1","file":"backend/services/social/publish.mts","category":"for-no-key-update"}

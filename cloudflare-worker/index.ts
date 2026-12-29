@@ -1,6 +1,7 @@
 interface Origins {
   API_ORIGIN: string
   WEB_ORIGIN: string
+  STAGING_RELEASE?: string
 }
 
 export default {
@@ -33,6 +34,10 @@ export async function forward(
   upstream.headers.delete('forwarded')
   const response = await send(new Request(upstream, { redirect: 'manual' }))
   const result = new Response(response.body, response)
+  // An upstream or caller cannot impersonate the deployed edge revision.
+  result.headers.delete('X-Funraise-Release')
+  if (env.STAGING_RELEASE && /^[a-f0-9]{64}$/u.test(env.STAGING_RELEASE))
+    result.headers.set('X-Funraise-Release', env.STAGING_RELEASE)
   result.headers.set('X-Content-Type-Options', 'nosniff')
   result.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
   if (api) result.headers.set('Cache-Control', 'private, no-store')

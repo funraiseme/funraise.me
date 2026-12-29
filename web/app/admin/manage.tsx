@@ -1,3 +1,4 @@
+import { calendar } from '../dates'
 import { CharityQueue } from './charities'
 import { AdminMore } from './more'
 import { accounts, reports } from '../../lib/api/server/admin'
@@ -16,6 +17,16 @@ export async function Manage({ tab, es, cursor }: { tab: string; es: boolean; cu
             key={report.id}
           >
             <h2>{report.title}</h2>
+            <small>
+              {report.replyId
+                ? es
+                  ? 'Respuesta denunciada'
+                  : 'Reported reply'
+                : es
+                  ? 'Publicación denunciada'
+                  : 'Reported post'}{' '}
+              · {calendar[es ? 'es' : 'en'].day.format(new Date(report.createdAt))}
+            </small>
             <p>{report.body}</p>
             <blockquote>
               {report.reporterName} · {report.reason}

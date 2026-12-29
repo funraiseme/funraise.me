@@ -1,3 +1,4 @@
+import { HistoryFilters, PaymentHelp } from './payment-help'
 import { ChangeCard } from './change-card'
 import { calendar } from '../app/dates'
 import Link from 'next/link'
@@ -31,14 +32,16 @@ const states = {
 export async function MyPledges({
   es,
   cursor,
+  history,
   cardId,
 }: {
   es: boolean
   cursor?: string
+  history?: string
   cardId: string | null
 }) {
   const locale = es ? 'es' : 'en'
-  const { pledges, nextCursor, hasNextPage } = await pledgeHistory(cursor)
+  const { pledges, nextCursor, hasNextPage } = await pledgeHistory(cursor, history)
   const money = formatUSD(locale)
   const date = calendar[locale].day
   return (
@@ -48,6 +51,10 @@ export async function MyPledges({
     >
       <h2>{es ? 'Mis compromisos' : 'My pledges'}</h2>
       <p className='muted'>{words[locale].cancelPolicy}</p>
+      <HistoryFilters
+        es={es}
+        history={history}
+      />
       {pledges.length === 0 && !hasNextPage && <p className='muted'>{words[locale].empty}</p>}
       {pledges.map(item => (
         <article
@@ -88,6 +95,10 @@ export async function MyPledges({
               {words[locale].ledger} →
             </Link>
           </div>
+          <PaymentHelp
+            es={es}
+            status={item.status}
+          />
           {item.cardChangedAt && (
             <output>
               {es ? 'Tarjeta actualizada' : 'Card updated'} ·{' '}
@@ -143,7 +154,7 @@ export async function MyPledges({
               </small>
             </details>
           )}
-          {item.status === 'pledged' && (
+          {item.status === 'pledged' && !item.expired && (
             <CancelPledge
               es={es}
               petitionId={item.petitionId}
@@ -158,7 +169,7 @@ export async function MyPledges({
         <Link
           className='button quiet'
           data-pw='more-pledges'
-          href={href('/account', locale, { cursor: nextCursor })}
+          href={href('/account', locale, { cursor: nextCursor, history })}
         >
           {words[locale].next} →
         </Link>

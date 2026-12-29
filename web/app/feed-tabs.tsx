@@ -1,3 +1,4 @@
+import { Megaphone, MessagesSquare } from 'lucide-react'
 import Link from 'next/link'
 import type { PostType, Topic } from '../lib/api/server/social'
 import { copy } from './copy'
@@ -36,6 +37,10 @@ export function Tabs({
           data-pw='petitions'
           aria-current={!activity && type === 'petition' ? 'page' : undefined}
         >
+          <Megaphone
+            size={16}
+            aria-hidden='true'
+          />{' '}
           {text.petitions}
         </Link>
         <Link
@@ -44,6 +49,10 @@ export function Tabs({
           data-pw='discussions'
           aria-current={type === 'discussion' ? 'page' : undefined}
         >
+          <MessagesSquare
+            aria-hidden='true'
+            size={16}
+          />{' '}
           {text.discussions}
         </Link>
         {topic?.reviewable && (

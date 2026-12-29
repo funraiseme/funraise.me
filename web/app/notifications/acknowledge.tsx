@@ -1,6 +1,6 @@
 'use client'
 
-import { TextButton } from '../../components/text-button'
+import { Button } from '../../components/ui/button'
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { clientApi } from '../../lib/api/client/instance'
@@ -22,7 +22,7 @@ export function Acknowledge({ id, es }: { id: string; es: boolean }) {
   }
   return (
     <div className='row'>
-      <TextButton
+      <Button
         className='quiet compact'
         busy={pending}
         type='button'

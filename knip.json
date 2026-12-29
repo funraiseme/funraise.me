@@ -1,4 +1,5 @@
 {
+  "postcss": { "config": ["web/postcss.config.json"] },
   "entry": [
     "backend/entrypoints/*/index.mts",
     "cloudflare-worker/index.ts",
@@ -9,6 +10,7 @@
     "cloudflare-worker/**/*.test.ts"
   ],
   "project": [
+    "web/app/**/*.css",
     "{web/app,web/components,web/lib,cloudflare-worker,backend,playwright,dev}/**/*.{ts,tsx,mts}"
   ],
   "ignoreBinaries": ["lychee"]

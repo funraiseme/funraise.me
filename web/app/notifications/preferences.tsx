@@ -2,7 +2,7 @@
 
 import { useState, useTransition, type SubmitEvent } from 'react'
 import { useRouter } from 'next/navigation'
-import { TextButton } from '../../components/text-button'
+import { Button } from '../../components/ui/button'
 import { clientApi } from '../../lib/api/client/instance'
 
 type Props = { es: boolean; reminders: boolean; expirations: boolean }
@@ -68,7 +68,7 @@ export function Preferences({ es, reminders, expirations }: Props) {
             ? 'Un correo de cada tipo por petición. Los recibos y confirmaciones se envían por separado.'
             : 'One email of each kind per petition. Receipts and confirmations are sent separately.'}
         </small>
-        <TextButton
+        <Button
           data-pw='save-preferences'
           label={es ? 'Guardar preferencias' : 'Save preferences'}
           busy={pending}

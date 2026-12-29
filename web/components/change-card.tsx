@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { changePledgeCard } from '../lib/api/client/pledges'
-import { TextButton } from './text-button'
+import { Button } from './ui/button'
 
 type Props = {
   es: boolean
@@ -41,7 +41,7 @@ export function ChangeCard({ es, name, amount, petitionId, charityId, cardId, re
           ? `¿Usar la tarjeta predeterminada para el compromiso de ${amount} para ${name}? Los demás compromisos no cambiarán.`
           : `Use the default card for your ${amount} pledge to ${name}? Your other pledges will stay unchanged.`}
       </p>
-      <TextButton
+      <Button
         className='compact'
         type='button'
         data-pw='confirm-pledge-card'

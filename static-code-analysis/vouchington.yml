@@ -1,4 +1,4 @@
-revision: 673524a85e87741785f6ec21aab9d2f9609fa741
+revision: 23e610ec223a8c07ac8707bfb645a5b90055fc4e
 advisory:
   [
     postgres-grouping-not-aggregation,
@@ -53,8 +53,6 @@ differences:
         require-test-per-subdir,
         required-local-docs,
       ]
-  - reason: The web project uses relative imports without TypeScript path aliases.
-    rules: [tsconfig-alias-folder-mapping]
   - reason: No AWS emulator or Playwright workflow cache steps.
       Direct build steps have timeouts.
     rules: [github-actions-cache-key-policy, github-actions-cache-setup-policy]
@@ -127,7 +125,6 @@ otherRules:
   - test-no-live-repository-scan
   - test-no-retries
   - test-no-unmocked-dynamic-imports
-  - tsconfig-alias-folder-mapping
   - tsconfig-file-coverage
   - tsconfig-gate-coverage
   - unconstructed-error-class
@@ -142,6 +139,14 @@ otherRules:
   - zsh-readonly-parameter
 # Settings from the pinned reference used for offline comparison.
 exact:
+  tsconfig-alias-folder-mapping:
+    scope: repository
+    options:
+      tsconfig: web/tsconfig.json
+      baseDir: web
+      mappings:
+        - prefix: '@'
+          root: ''
   github-actions-action-timeout-pair:
     scope: repository
     options:

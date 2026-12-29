@@ -1,6 +1,7 @@
 'use client'
 
-import { TextButton } from '../components/text-button'
+import { ApiError } from '@vouchington/api-client'
+import { Button } from '../components/ui/button'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition, type SubmitEvent } from 'react'
 import { addReply, report, setFollow } from '../lib/api/client/social'
@@ -10,24 +11,34 @@ type Target = { locale: Locale; postId: string; replyId?: string }
 
 function useMutation() {
   const [pending, startTransition] = useTransition()
-  const [status, setStatus] = useState<'failed' | 'saved' | null>(null)
+  const [status, setStatus] = useState<'failed' | 'limited' | 'duplicate' | 'saved' | null>(null)
   const router = useRouter()
   function submit(action: () => Promise<unknown>) {
     if (pending) return
     setStatus(null)
     startTransition(async () => {
       try {
-        await action()
+        const result = await action()
         startTransition(() => {
-          setStatus('saved')
+          setStatus(result === 'duplicate' ? 'duplicate' : 'saved')
           router.refresh()
         })
-      } catch {
-        setStatus('failed')
+      } catch (err) {
+        setStatus(err instanceof ApiError && err.status === 429 ? 'limited' : 'failed')
       }
     })
   }
   return { submit, pending, status }
+}
+
+function RateLimit({ locale }: { locale: Locale }) {
+  return (
+    <small role='alert'>
+      {locale === 'es'
+        ? 'Espera un minuto antes de volver a intentarlo.'
+        : 'Please wait a minute before trying again.'}
+    </small>
+  )
 }
 
 export function Follow({
@@ -43,7 +54,7 @@ export function Follow({
   const text = words[locale]
   return (
     <>
-      <TextButton
+      <Button
         type='button'
         className='quiet compact'
         data-pw='follow'
@@ -51,6 +62,7 @@ export function Follow({
         onClick={() => submit(() => setFollow(id, !following))}
         label={following ? text.unfollow : text.follow}
       />
+      {status === 'limited' && <RateLimit locale={locale} />}
       {status === 'failed' && <small role='alert'>{text.failed}</small>}
     </>
   )
@@ -63,8 +75,17 @@ export function Report({ locale, postId, replyId }: Target) {
     event.preventDefault()
     const reason = new FormData(event.currentTarget).get('reason')
     if (typeof reason === 'string' && reason.trim())
-      submit(() => report(postId, reason.trim(), replyId))
+      submit(async () => {
+        const result = await report(postId, reason.trim(), replyId)
+        return result.duplicate ? 'duplicate' : 'saved'
+      })
   }
+  if (status === 'duplicate')
+    return (
+      <output>
+        {locale === 'es' ? 'Tu denuncia ya está pendiente.' : 'Your report is already pending.'}
+      </output>
+    )
   if (status === 'saved') return <output>{text.sent}</output>
   return (
     <details className='report'>
@@ -82,12 +103,13 @@ export function Report({ locale, postId, replyId }: Target) {
             maxLength={500}
           />
         </label>
-        <TextButton
+        <Button
           data-pw='send-report'
           busy={pending}
           type='submit'
           label={text.send}
         />
+        {status === 'limited' && <RateLimit locale={locale} />}
         {status === 'failed' && <p role='alert'>{text.failed}</p>}
       </form>
     </details>
@@ -122,12 +144,13 @@ export function ReplyForm({ locale, postId }: Target) {
           disabled={pending}
         />
       </label>
-      <TextButton
+      <Button
         data-pw='reply-submit'
         type='submit'
         busy={pending}
         label={text.reply}
       />
+      {status === 'limited' && <RateLimit locale={locale} />}
       {status === 'failed' && <p role='alert'>{text.failed}</p>}
       {status === 'saved' && <output>{text.sentReply}</output>}
     </form>

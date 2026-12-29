@@ -1,6 +1,6 @@
 'use client'
 
-import { TextButton } from '../../components/text-button'
+import { Button } from '../../components/ui/button'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { clientApi } from '../../lib/api/client/instance'
@@ -90,7 +90,7 @@ export function FulfillmentForm({ es, id, challenge, review }: Props) {
           required
         />
       </label>
-      <TextButton
+      <Button
         className='compact'
         data-pw='fulfillment-submit'
         busy={busy}

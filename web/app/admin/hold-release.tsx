@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useState, useTransition, type SubmitEvent } from 'react'
-import { TextButton } from '../../components/text-button'
+import { Button } from '../../components/ui/button'
 import { clientApi } from '../../lib/api/client/instance'
 import type { Charge } from '../../lib/api/server/admin'
 import { formatUSD } from '../money'
@@ -123,7 +123,7 @@ export function HoldRelease({ es, chargeId, review, own }: Props) {
           )}
           <div className='row'>
             {clear && !own && (
-              <TextButton
+              <Button
                 data-pw='release-approve'
                 type='button'
                 className='compact'
@@ -132,7 +132,7 @@ export function HoldRelease({ es, chargeId, review, own }: Props) {
                 onClick={() => save({ requestId: request.id, action: 'approve' })}
               />
             )}
-            <TextButton
+            <Button
               data-pw='release-cancel'
               type='button'
               className='compact quiet'
@@ -165,7 +165,7 @@ export function HoldRelease({ es, chargeId, review, own }: Props) {
                 ? 'Usa solo el ID del expediente. No incluyas datos personales ni de pago.'
                 : 'Enter only the case record ID. Omit personal and payment details.'}
             </small>
-            <TextButton
+            <Button
               data-pw='release-request'
               className='compact'
               label={es ? 'Solicitar el levantamiento de la retención' : 'Request hold release'}

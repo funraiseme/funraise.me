@@ -115,6 +115,12 @@ test('a zero-dollar pledge leaves the single charity available', async ({ page }
 test('the pledge guide fits a narrow screen in both languages', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 760 })
   await navigateTo(page, '/')
+  const menu = page.getByTestId('menu-toggle')
+  await expect(menu).toHaveAttribute('aria-expanded', 'false')
+  await menu.click()
+  await expect(page.getByTestId('ledger')).toBeVisible()
+  await menu.click()
+  await expect(page.getByTestId('ledger')).toBeHidden()
   const guide = page.getByTestId('pledge-guide')
   await guide.click()
   await expect(page.getByText('Track the outcome')).toBeVisible()

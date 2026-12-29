@@ -44,3 +44,15 @@ test.each([
   expect(result.status).toBe(503)
   expect(result.headers.get('cache-control')).toBe('no-store')
 })
+
+const sendStale = () =>
+  Promise.resolve(new Response(null, { headers: { 'X-Funraise-Release': 'wrong' } }))
+
+test('only the staging binding identifies the current edge release', async () => {
+  const request = new Request('https://site.example/accounting')
+  const stale = await forward(request, env, sendStale)
+  expect(stale.headers.has('X-Funraise-Release')).toBe(false)
+  const release = 'a'.repeat(64)
+  const checked = await forward(request, { ...env, STAGING_RELEASE: release }, sendStale)
+  expect(checked.headers.get('X-Funraise-Release')).toBe(release)
+})

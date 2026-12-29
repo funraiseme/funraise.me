@@ -1,3 +1,4 @@
+import { Card, CardContent } from '../components/ui/card'
 import { postCopy } from './post-copy'
 import Link from 'next/link'
 import { PostImage } from './components/post-image'
@@ -17,7 +18,7 @@ export function PostCard({ post, viewer, locale, detail = false }: Props) {
   const { user, preview } = viewer
   const { title, body, scene } = postCopy(post, locale, preview)
   return (
-    <article
+    <Card
       className='post'
       aria-label={title}
     >
@@ -30,7 +31,7 @@ export function PostCard({ post, viewer, locale, detail = false }: Props) {
         />
       )}
       {!post.hasImage && scene && <Landscape coast={scene === 'coast'} />}
-      <div className='content'>
+      <CardContent className='content'>
         <div className='row byline'>
           <Link
             prefetch={false}
@@ -107,7 +108,7 @@ export function PostCard({ post, viewer, locale, detail = false }: Props) {
             postId={post.id}
           />
         )}
-      </div>
-    </article>
+      </CardContent>
+    </Card>
   )
 }

@@ -1,3 +1,4 @@
+import { collectionTrace } from '../tracing.mts'
 import sql from 'sql-template-strings'
 import { lockPetition } from './lock.mts'
 import { beginTransaction, write } from '../../data-stores/psql/index.mts'
@@ -68,6 +69,11 @@ export async function requestCollection(adminId: string, petitionId: string) {
         )
       ON CONFLICT (petition_id) DO NOTHING
       RETURNING petition_id
+    ), traced AS (
+      INSERT INTO collection_traces (petition_id, trace_parent)
+      SELECT petition_id, context.parent FROM changed
+      CROSS JOIN (SELECT ${collectionTrace()}::text AS parent) AS context
+      WHERE context.parent IS NOT NULL
     )
     INSERT INTO admin_decision_events (decision, operator_key, record_key)
     SELECT 'request_collection', ${adminId}::uuid, petition_id FROM changed

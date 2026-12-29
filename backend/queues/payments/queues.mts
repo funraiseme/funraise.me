@@ -1,3 +1,4 @@
+import { startSpan } from '../../services/tracing.mts'
 import { Queue, Worker, type Job, type JobOptions } from 'glide-mq'
 import { paymentQueueOptions, type PAYMENT_QUEUE } from './config.mts'
 import type { ChargeJob } from './types.mts'
@@ -31,13 +32,23 @@ export function createChargeBatch(
   name: 'collectPledge',
   options: JobOptions,
 ) {
-  return async (ids: string[]) => {
-    await queue.addBulk(
-      ids.map(chargeId => ({
-        name,
-        data: { chargeId },
-        opts: { ...options, jobId: `charge-${chargeId}` },
-      })),
-    )
+  return async (rows: { id: string; trace_parent: string | null }[]) => {
+    const batch = rows.map(row => ({
+      chargeId: row.id,
+      span: startSpan('dispatch', row.trace_parent),
+    }))
+    let accepted = false
+    try {
+      await queue.addBulk(
+        batch.map(({ chargeId, span }) => ({
+          name,
+          data: { chargeId, traceparent: span.context },
+          opts: { ...options, jobId: `charge-${chargeId}` },
+        })),
+      )
+      accepted = true
+    } finally {
+      for (const { span } of batch) span.finish(accepted ? 'completed' : 'failed')
+    }
   }
 }

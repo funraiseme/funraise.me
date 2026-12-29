@@ -1,0 +1,37 @@
+id: localize-visible-text
+language: Tsx
+severity: error
+message: Render visible sentences through the English and Spanish catalogs or a locale branch.
+files: ['web/**/*.tsx']
+rule:
+  any:
+    - kind: jsx_text
+      regex: '[[:alpha:]]+\s+[[:alpha:]]{2,}'
+      not:
+        regex: '^Braintree Sandbox · $'
+    - kind: jsx_attribute
+      regex: '^(aria-label|placeholder|title|alt)\s*=\s*["''][[:alpha:]]{2,}'
+      not:
+        regex: '^placeholder=["'']https://'
+examples:
+  - file: web/app/demo/page.tsx
+    code: '<h1>Choose a beneficiary</h1>'
+    isValid: false
+  - file: web/components/example.tsx
+    code: '<input aria-label="Amount" />'
+    isValid: false
+  - file: web/app/demo/page.tsx
+    code: '<h1>{words[locale].title}</h1>'
+    isValid: true
+  - file: web/app/demo/page.tsx
+    code: '<input aria-label={es ? "Cantidad" : "Amount"} />'
+    isValid: true
+  - file: web/app/demo/page.tsx
+    code: '<b>funraise.me</b>'
+    isValid: true
+  - file: web/components/example.tsx
+    code: '<input placeholder="https://example.org" />'
+    isValid: true
+  - file: web/components/example.tsx
+    code: '<p>Braintree Sandbox · {label}</p>'
+    isValid: true

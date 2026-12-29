@@ -1,0 +1,8 @@
+- rule: tsconfig-alias-folder-mapping
+  scope: repository
+  options:
+    tsconfig: web/tsconfig.json
+    baseDir: web
+    mappings:
+      - prefix: '@'
+        root: ''

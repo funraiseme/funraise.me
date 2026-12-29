@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { TextButton } from '../../components/text-button'
+import { Button } from '../../components/ui/button'
 import { discover, type Kind } from '../../lib/api/server/discovery'
 import { accountState } from '../../lib/api/server/account'
 import { More } from '../feed'
@@ -87,7 +87,7 @@ export default async function Search({ searchParams }: SearchPage) {
               ))}
             </select>
           </label>
-          <TextButton
+          <Button
             label={es ? 'Buscar' : 'Search'}
             data-pw='run-search'
           />

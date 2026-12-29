@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from 'react'
 import { accountState } from '../lib/api/server/account'
-import { Footer, Navigation } from './navigation'
+import { Footer } from './footer'
+import { Navigation } from './navigation'
 import './style.css'
 
 export const dynamic = 'force-dynamic'

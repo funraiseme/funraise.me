@@ -1,3 +1,4 @@
+import { adminOverview } from '../../../services/admin/overview.mts'
 import { registerEligibility } from './eligibility.mts'
 import { decisions } from '../../../services/admin/audit.mts'
 import { registerStatementRoute } from './statement.mts'
@@ -7,7 +8,14 @@ import { requestGrant, decideGrant } from '../../../services/payments/grants.mts
 import { paymentOperations } from '../../../services/admin/payments.mts'
 import { petitionError } from '../../petition-error.mts'
 import type { Application } from '@jongleberry/api-server'
-import { cursor, json, requireStaff, text, uuid } from '../../response-helpers.mts'
+import {
+  cursor,
+  json,
+  requireStatementAdmin,
+  requireStaff,
+  text,
+  uuid,
+} from '../../response-helpers.mts'
 import {
   completionSettings,
   setRole,
@@ -22,6 +30,11 @@ import {
 } from '../../../services/petitions/completion.mts'
 
 export function registerAdminRoutes(app: Application) {
+  app.route('/api/v1/admin/overview').get(async ctx => {
+    await requireStatementAdmin(ctx)
+    ctx.set('Cache-Control', 'private, no-store')
+    return ctx.json(await adminOverview(cursor(ctx)))
+  })
   registerStatementRoute(app)
   registerEligibility(app)
   app.route('/api/v1/admin/audit').get(async ctx => {

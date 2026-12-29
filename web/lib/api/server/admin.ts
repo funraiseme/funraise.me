@@ -19,7 +19,15 @@ type Petition = {
   queued: boolean
   challenged: boolean
 }
-type Report = { id: string; title: string; body: string; reason: string; reporterName: string }
+type Report = {
+  replyId: string | null
+  createdAt: string
+  id: string
+  title: string
+  body: string
+  reason: string
+  reporterName: string
+}
 type Account = { id: string; name: string; role: string; suspended: boolean }
 
 export function petitions(cursor?: string) {
@@ -112,4 +120,16 @@ export function verifiedCharities(cursor?: string, due = false) {
   return serverApi.get<Page & { items: Eligibility[] }>('/api/v1/admin/eligibility', {
     searchParams: { cursor, due: String(due) },
   })
+}
+
+type ReviewCounts = Record<
+  'fulfillment' | 'reports' | 'charities' | 'collection' | 'grants' | 'reviews' | 'removals',
+  number
+>
+type StatementStatus = { petitionId: string; checkedAt: string; stale: boolean; mismatch: boolean }
+export function overview(cursor?: string) {
+  return serverApi.get<Page & { counts: ReviewCounts; statements: StatementStatus[] }>(
+    '/api/v1/admin/overview',
+    { searchParams: { cursor } },
+  )
 }

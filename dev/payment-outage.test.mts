@@ -51,7 +51,10 @@ test('database connection failure and queue refusal leave the collection recover
   }
   const original = await findCharge()
   const job = await takeJob()
-  expect(job.data).toEqual({ chargeId: original })
+  expect(job.data).toEqual({
+    chargeId: original,
+    traceparent: expect.stringMatching(/^00-[a-f0-9]{32}-[a-f0-9]{16}-01$/u),
+  })
   await processPaymentJob(job)
   expect((await paymentAccounting(petition))?.charities[0].settledCents).toBe('800')
 })

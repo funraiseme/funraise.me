@@ -1,7 +1,7 @@
 'use client'
 
 import { AccountCard } from './account-card'
-import { TextButton } from '../../components/text-button'
+import { Button } from '../../components/ui/button'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { type Challenge, requestCode, signIn, signOut } from '../../lib/api/client/account'
@@ -26,7 +26,10 @@ export function AccountForm({ es, name, preview, saved }: Props) {
   }
 
   return (
-    <section className='panel stack'>
+    <section
+      id='payment-method'
+      className='panel stack'
+    >
       {name ? (
         <>
           <h2>{name}</h2>
@@ -37,7 +40,7 @@ export function AccountForm({ es, name, preview, saved }: Props) {
             pending={pending}
             submit={submit}
           />
-          <TextButton
+          <Button
             className='quiet'
             type='button'
             data-pw='sign-out'
@@ -84,7 +87,7 @@ export function AccountForm({ es, name, preview, saved }: Props) {
                   required
                 />
               </label>
-              <TextButton
+              <Button
                 className='quiet'
                 type='button'
                 data-pw='start-over'
@@ -122,7 +125,7 @@ export function AccountForm({ es, name, preview, saved }: Props) {
               </label>
             </>
           )}
-          <TextButton
+          <Button
             type='submit'
             data-pw='login-submit'
             busy={pending}

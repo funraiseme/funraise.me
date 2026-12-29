@@ -190,7 +190,8 @@ Both jobs use the environment. Review the candidate hash before approving promot
   the smoke runner. The workflow updates code and bindings only. The browser uses
   `web_origin`, the Worker forwards pages to `web_upstream` and forwards API requests
   to `api_origin`. These three HTTPS origins must differ. Allow anonymous GET requests
-  from the runner to `/` and `/api/v1/me` for smoke testing.
+  from the runner to `/`, `/es`, `/api/v1/me`, `/api/v1/accounting` and
+  `/api/v1/admin/audit`. The application must deny anonymous audit access with HTTP 401.
 
 Choose an operation and type its name followed by a space and `staging`.
 
@@ -202,8 +203,9 @@ Choose an operation and type its name followed by a space and `staging`.
    alarms, the operations dashboard and the named worker and payment log filters. Review unrelated infrastructure drift separately. A failed migration
    stops promotion. Inspect its task ARN and CloudWatch log stream before retrying.
 3. Check the summary for a verified manifest hash. ECS must report all three
-   expected revisions at steady state. The edge must return the site and an
-   anonymous, non-cacheable API response with preview disabled.
+   revisions at steady state with the expected digests and preview disabled. Acceptance
+   checks each response for the Worker release ID, checks English and Spanish pages,
+   and verifies anonymous session, USD accounting and admin denial with API caching disabled.
 4. If promotion or smoke testing fails, inspect the live revisions before retrying.
    A partial rollout can leave the edge and services on different releases.
    For a compatible rollback, select `rollback` and enter a previously verified
@@ -213,3 +215,22 @@ Choose an operation and type its name followed by a space and `staging`.
 
 Run `bash ci/staging.test.sh` for offline release simulations. Run `bun run check` to
 verify the workflow order and Bun version alongside the other repository checks.
+
+## Read-only release checks
+
+Export `CONFIG` with the staging environment's `STAGING_CONFIG` JSON and set
+`AWS_REGION` to its region. Use staging credentials with `s3:GetObject` for the
+release and verification marker, `ecs:DescribeServices`, `ecs:DescribeTaskDefinition`
+and `ecr:BatchGetImage`. Run from a machine allowed through the edge.
+
+```sh
+MANIFEST="$current_hash" bash ci/staging.sh acceptance
+MANIFEST="$previous_hash" bash ci/staging.sh rollback-check
+```
+
+Both commands verify the stored marker, manifest checksum, API origin and repository
+mapping. Only manifests with the acceptance contract version 1 qualify. Acceptance
+checks the live deployment. Rollback verification checks that ECR still has the three
+application images before any promotion. Review schema compatibility separately.
+After an approved rollback, repeat acceptance with the restored manifest hash and
+verify worker activity using the operations dashboard. Neither check changes a deployment.

@@ -59,6 +59,13 @@ test('only authorized staff approve evidence and an admin collects each benefici
   await login(page, 'admin@example.test')
   await page.getByTestId('staff').click()
   await expect(page).toHaveURL('/admin')
+  await page.getByTestId('admin-tab').filter({ hasText: 'Overview' }).click()
+  await expect(page.getByRole('heading', { name: 'Statement reconciliation' })).toBeVisible()
+  await expect(page.getByTestId('work-queue').filter({ hasText: 'Open reports' })).toContainText(
+    /[1-9]/,
+  )
+  await page.getByTestId('work-queue').filter({ hasText: 'Awaiting collection' }).click()
+  await expect(page).toHaveURL('/admin?tab=petitions')
   const petition = page.getByTestId('staff-petition').filter({ hasText: title })
   await petition.getByTestId('evidence').fill('The park website now lists extended hours.')
   await petition.getByTestId('apply-change').click()

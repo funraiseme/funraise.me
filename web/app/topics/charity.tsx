@@ -1,6 +1,6 @@
 'use client'
 
-import { TextButton } from '../../components/text-button'
+import { Button } from '../../components/ui/button'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition, type SubmitEvent } from 'react'
 import { applyForReview } from '../../lib/api/client/social'
@@ -160,7 +160,7 @@ function ApplicationForm({
             ? 'Incluye una referencia pública. No envíes datos bancarios ni personales.'
             : 'Include a public reference. Keep bank and personal details out of the evidence.'}
         </small>
-        <TextButton
+        <Button
           busy={pending}
           data-pw='application-submit'
           label={es ? 'Enviar solicitud' : 'Submit application'}

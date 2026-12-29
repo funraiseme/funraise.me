@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useTransition, type SubmitEvent } from 'react'
-import { TextButton } from '../../components/text-button'
+import { Button } from '../../components/ui/button'
 import { clientApi } from '../../lib/api/client/instance'
 import { formatUSD } from '../money'
 
@@ -122,7 +122,7 @@ export function Statement({ es }: { es: boolean }) {
             }
           </code>
         </small>
-        <TextButton
+        <Button
           data-pw='statement-compare'
           className='compact'
           label={es ? 'Comparar' : 'Compare'}
@@ -163,7 +163,7 @@ export function Statement({ es }: { es: boolean }) {
           </section>
         )}
         {result?.nextCursor && (
-          <TextButton
+          <Button
             data-pw='statement-next'
             name='next'
             busy={busy}

@@ -56,7 +56,7 @@ verify_catalog() (
   local scratch
   scratch=$(mktemp -d "${TMPDIR:-/var/tmp}/restore-catalog.XXXXXX")
   trap 'rm -rf "$scratch"' EXIT
-  bunx --no-install no-mistakes postgres catalog --connection-env DATABASE_URL --schema public \
+  bunx --no-install no-mistakes --lock-timeout 180 postgres catalog --connection-env DATABASE_URL --schema public \
     --current-database funraise --coverage complete --output "$scratch/catalog.json"
   cmp backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json "$scratch/catalog.json"
 )

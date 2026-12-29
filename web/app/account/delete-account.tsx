@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { TextButton } from '../../components/text-button'
+import { Button } from '../../components/ui/button'
 import type { Challenge } from '../../lib/api/client/account'
 import { deleteAccount, deletionCode } from '../../lib/api/client/privacy'
 
@@ -65,7 +65,7 @@ export function Deletion({ es }: { es: boolean }) {
               autoComplete='one-time-code'
             />
           </label>
-          <TextButton
+          <Button
             data-pw='confirm-deletion'
             type='submit'
             busy={busy}
@@ -73,7 +73,7 @@ export function Deletion({ es }: { es: boolean }) {
           />
         </form>
       ) : (
-        <TextButton
+        <Button
           data-pw='request-deletion'
           type='button'
           busy={busy}

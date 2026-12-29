@@ -1,9 +1,30 @@
 # Collection jobs
 
-GlideMQ delivers a charge ID. PostgreSQL determines the amount, beneficiary and vaulted
+GlideMQ delivers a charge ID and trace context. PostgreSQL determines the amount, beneficiary and vaulted
 payment method. The queue name includes the database namespace and payment provider.
 The provider lane limits concurrency to four jobs and starts to ten per second.
 A ready charge must still pass the eligibility checks when claimed.
+
+## Following a collection
+
+The browser starts a trace per API call. Server-rendered requests share a trace per
+render and log each outgoing span. The API returns `X-Trace-Id` and persists its
+version 00 `traceparent` with collection approval. Each dispatch and worker attempt
+creates a child span. Legacy jobs and malformed or missing contexts start new traces.
+Trace IDs can come from callers and never control access, deduplication or accounting.
+
+Select the web, API and worker log groups under `/funraise/staging/` in CloudWatch
+Logs Insights and replace the example ID with the 32 lowercase hex digits from the response.
+
+```text
+fields @timestamp, service, spanId, parentId, status, elapsedMs
+| filter event = "trace" and traceId = "0123456789abcdef0123456789abcdef"
+| sort @timestamp asc
+```
+
+The web event marks dispatch. API spans report HTTP status or disconnect, and job
+spans report execution outcomes. Check the ledger for settlement. Trace events omit
+URLs, user identifiers, payment data and request or job bodies.
 
 ## Recovery
 

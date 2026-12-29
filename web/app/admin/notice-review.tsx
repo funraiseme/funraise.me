@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useState, useTransition, type SubmitEvent } from 'react'
-import { TextButton } from '../../components/text-button'
+import { Button } from '../../components/ui/button'
 import { clientApi } from '../../lib/api/client/instance'
 
 type Props = { chargeId: string; attempt: number; claimedAt: string; retry: boolean; es: boolean }
@@ -79,7 +79,7 @@ export function NoticeReview({ chargeId, attempt, claimedAt, retry, es }: Props)
           required
         />
       </label>
-      <TextButton
+      <Button
         data-pw='notice-confirm'
         className='compact'
         label={es ? 'Registrar resultado' : 'Record outcome'}

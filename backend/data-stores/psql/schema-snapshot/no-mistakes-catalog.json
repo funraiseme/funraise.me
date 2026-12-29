@@ -1546,6 +1546,103 @@
       "varcharOperators": {},
       "visibleVarcharComparison": false
     },
+    "collection_traces": {
+      "checkConstraints": {
+        "ck_collection_traces__trace_parent": {
+          "definition": "CHECK ((trace_parent ~ '^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$'::text))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "petition_id": {
+          "collation": null,
+          "comment": "Petition identifying the associated collection request.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "trace_parent": {
+          "collation": null,
+          "comment": "API span for diagnostics only, never an authorization or idempotency key.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        }
+      },
+      "comment": "Optional dispatcher context retained with each collection request. Legacy requests have no trace.",
+      "foreignKeys": {
+        "fk_collection_traces__petition_id": {
+          "columns": [
+            "petition_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (petition_id) REFERENCES collection_requests(petition_id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "petition_id"
+          ],
+          "referencedTable": "collection_requests",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "pk_collection_traces": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_collection_traces ON public.collection_traces USING btree (petition_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "petition_id",
+              "descending": false,
+              "expression": "petition_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "petition_id"
+        ],
+        "definition": "PRIMARY KEY (petition_id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
     "completion_permissions": {
       "checkConstraints": {
         "ck_completion_permissions__admin_enabled": {

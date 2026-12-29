@@ -1,7 +1,19 @@
 'use client'
 
+import {
+  HandHeart,
+  Languages,
+  Search,
+  Landmark,
+  Tags,
+  Users,
+  ShieldCheck,
+  Bell,
+  FlaskConical,
+} from 'lucide-react'
+import { Badge } from '../components/ui/badge'
 import Link from 'next/link'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { copy } from './copy'
 import { href, words } from './words'
@@ -17,6 +29,8 @@ export function Navigation({ staff, signedIn, preview }: Props) {
     document.documentElement.setAttribute('data-hydrated', 'true')
     return () => document.documentElement.removeAttribute('data-hydrated')
   }, [locale])
+  const [expanded, setExpanded] = useState<string>()
+  const open = expanded === path
   const text = words[locale]
   const alternate = locale === 'es' ? 'en' : 'es'
   const languagePath = href(path === '/es' ? '/' : path, alternate, Object.fromEntries(params))
@@ -28,14 +42,39 @@ export function Navigation({ staff, signedIn, preview }: Props) {
         data-pw='home'
         href={href('/', locale)}
       >
-        <span aria-hidden='true'>✳</span> funraise.me
+        <span>
+          <HandHeart
+            aria-hidden='true'
+            size={22}
+          />
+        </span>{' '}
+        funraise.me
       </Link>
-      <nav className='site-nav'>
+      <button
+        type='button'
+        aria-controls='site-links'
+        aria-expanded={open}
+        className='menu-toggle quiet'
+        data-pw='menu-toggle'
+        aria-label={locale === 'es' ? 'Menú' : 'Menu'}
+        onClick={() => setExpanded(open ? undefined : path)}
+      >
+        <span aria-hidden='true'>{open ? '×' : '☰'}</span>
+      </button>
+      <nav
+        className='site-nav'
+        id='site-links'
+        data-open={open}
+      >
         <Link
           prefetch={false}
           href={href('/search', locale)}
           data-pw='search'
         >
+          <Search
+            size={16}
+            aria-hidden='true'
+          />
           {locale === 'es' ? 'Buscar' : 'Search'}
         </Link>
         <Link
@@ -43,6 +82,10 @@ export function Navigation({ staff, signedIn, preview }: Props) {
           href={href('/topics', locale)}
           data-pw='topics'
         >
+          <Tags
+            size={16}
+            aria-hidden='true'
+          />
           {text.topics}
         </Link>
         <Link
@@ -50,6 +93,10 @@ export function Navigation({ staff, signedIn, preview }: Props) {
           href={href('/people', locale)}
           data-pw='people'
         >
+          <Users
+            size={16}
+            aria-hidden='true'
+          />
           {text.people}
         </Link>
         <Link
@@ -57,6 +104,10 @@ export function Navigation({ staff, signedIn, preview }: Props) {
           href={href('/accounting', locale)}
           data-pw='ledger'
         >
+          <Landmark
+            size={16}
+            aria-hidden='true'
+          />
           {text.ledger}
         </Link>
         {signedIn && (
@@ -65,6 +116,10 @@ export function Navigation({ staff, signedIn, preview }: Props) {
             href={href('/notifications', locale)}
             data-pw='inbox'
           >
+            <Bell
+              size={16}
+              aria-hidden='true'
+            />
             {locale === 'es' ? 'Notificaciones' : 'Notifications'}
           </Link>
         )}
@@ -74,23 +129,33 @@ export function Navigation({ staff, signedIn, preview }: Props) {
             href={href('/admin', locale)}
             data-pw='staff'
           >
+            <ShieldCheck
+              size={16}
+              aria-hidden='true'
+            />
             {text.admin}
           </Link>
         )}
-        <Link
-          prefetch={false}
-          href={languagePath}
-          data-pw='language'
-          lang={alternate}
-        >
-          {copy[locale].language}
-        </Link>
       </nav>
+      <Link
+        prefetch={false}
+        href={languagePath}
+        data-pw='language'
+        lang={alternate}
+        className='language'
+      >
+        <Languages
+          size={16}
+          aria-hidden='true'
+        />
+        {copy[locale].language}
+      </Link>
       <div className='row top-actions'>
         <Link
           prefetch={false}
           href={href('/account', locale)}
           data-pw='account'
+          className={signedIn ? 'quiet compact' : 'button compact'}
         >
           {signedIn ? text.account : text.signIn}
         </Link>
@@ -105,27 +170,15 @@ export function Navigation({ staff, signedIn, preview }: Props) {
           </Link>
         )}
       </div>
-      {preview && <span className='preview'>{copy[locale].preview}</span>}
+      {preview && (
+        <Badge className='preview'>
+          <FlaskConical
+            size={13}
+            aria-hidden='true'
+          />
+          {copy[locale].preview}
+        </Badge>
+      )}
     </header>
-  )
-}
-
-export function Footer() {
-  const path = usePathname()
-  const params = useSearchParams()
-  const locale = path === '/es' || params.get('lang') === 'es' ? 'es' : 'en'
-  return (
-    <footer
-      className='panel'
-      lang={locale}
-    >
-      <Link
-        prefetch={false}
-        data-pw='terms-link'
-        href={href('/terms', locale)}
-      >
-        {locale === 'es' ? 'Términos de servicio' : 'Terms of service'}
-      </Link>
-    </footer>
   )
 }

@@ -1,7 +1,7 @@
 'use client'
 
 import { CardFields } from './card-fields'
-import { TextButton } from '../../components/text-button'
+import { Button } from '../../components/ui/button'
 import { useEffect, useState } from 'react'
 import { openCardFields, saveCard } from '../../lib/api/client/account'
 
@@ -32,7 +32,7 @@ export function AccountCard({ es, saved, preview, pending, submit }: Props) {
               ? 'Una nueva tarjeta se usará para futuros compromisos. Para cambiar un compromiso existente, confírmalo en Mis compromisos.'
               : 'A new default card applies to future pledges. To switch an existing pledge, confirm it separately under My pledges.'}
           </small>
-          <TextButton
+          <Button
             className='quiet compact'
             type='button'
             data-pw='replace-card'
@@ -61,7 +61,7 @@ export function AccountCard({ es, saved, preview, pending, submit }: Props) {
               : 'Use a test card. Funraise simulates the charge only after staff verify the action.'}
           </p>
           {preview ? (
-            <TextButton
+            <Button
               type='button'
               data-pw='test-card'
               busy={pending}
@@ -83,7 +83,7 @@ export function AccountCard({ es, saved, preview, pending, submit }: Props) {
                 es={es}
                 hidden={!fields}
               />
-              <TextButton
+              <Button
                 type='button'
                 data-pw='save-card'
                 busy={pending}

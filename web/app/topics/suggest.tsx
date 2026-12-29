@@ -1,6 +1,6 @@
 'use client'
 
-import { TextButton } from '../../components/text-button'
+import { Button } from '../../components/ui/button'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition, type SubmitEvent } from 'react'
 import { createTopic } from '../../lib/api/client/social'
@@ -63,7 +63,7 @@ export function Suggest({ locale }: { locale: Locale }) {
             maxLength={120}
           />
         </label>
-        <TextButton
+        <Button
           type='submit'
           data-pw='topic-submit'
           busy={pending}

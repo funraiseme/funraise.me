@@ -1,5 +1,5 @@
 import sql from 'sql-template-strings'
-import { beginTransaction, write } from '../../data-stores/psql/index.mts'
+import { beginTransaction, write, type TransactionQuery } from '../../data-stores/psql/index.mts'
 import { createPetition } from '../petitions/create.mts'
 
 export type NewPost = { title: string; body: string; topicId: string } & (
@@ -7,6 +7,33 @@ export type NewPost = { title: string; body: string; topicId: string } & (
   | { type: 'review'; rating: number }
   | { type: 'discussion' }
 )
+
+async function existingPetition(
+  tx: TransactionQuery,
+  post: Extract<NewPost, { type: 'petition' }>,
+) {
+  // lock-reason: prevents: simultaneous identical petitions on one topic; writer: publishPost.
+  // A fresh snapshot after the lock sees the previous publisher's committed details.
+  await tx(sql`/* holdPetitionTopic */
+    SELECT id FROM topics WHERE id=${post.topicId} FOR NO KEY UPDATE
+  `)
+  const { rows } = await tx<{ id: string }>(sql`/* matchingOpenPetition */
+    SELECT p.id FROM post_details d JOIN posts p ON p.id=d.post_id
+    LEFT JOIN petition_deadlines deadline ON deadline.petition_id=p.id
+    WHERE d.topic_id=${post.topicId} AND p.type='petition'
+      AND lower(regexp_replace(p.title,'[[:space:]]+',' ','g'))=lower(regexp_replace(${post.title},'[[:space:]]+',' ','g'))
+      AND lower(regexp_replace(d.body,'[[:space:]]+',' ','g'))=lower(regexp_replace(${post.body},'[[:space:]]+',' ','g'))
+      AND deadline.expires_at IS NOT DISTINCT FROM ${post.expiresAt}::timestamptz
+      AND (deadline.expires_at IS NULL OR deadline.expires_at > statement_timestamp())
+      AND NOT EXISTS (SELECT 1 FROM petition_completions WHERE petition_id=p.id)
+      AND NOT EXISTS (SELECT 1 FROM hidden_posts WHERE post_id=p.id)
+      AND NOT EXISTS (SELECT 1 FROM user_suspensions WHERE user_id=p.author_user_id)
+      AND ARRAY(SELECT charity_id FROM petition_charities WHERE petition_id=p.id ORDER BY charity_id LIMIT 26)
+          = ${post.charityIds.toSorted()}::uuid[]
+    ORDER BY p.id DESC LIMIT 1
+  `)
+  return rows[0]
+}
 
 export async function publishPost(authorId: string, post: NewPost) {
   await using tx = await beginTransaction()
@@ -18,6 +45,8 @@ export async function publishPost(authorId: string, post: NewPost) {
       SELECT charity_id FROM verified_charities WHERE charity_id = ANY(${post.charityIds}::uuid[])
     `)
     if (eligible.rowCount !== post.charityIds.length) return null
+    const existing = await existingPetition(tx, post)
+    if (existing) return { id: existing.id, duplicate: true }
     await createPetition(tx, { id, authorId, title: post.title, charityIds: post.charityIds })
     if (post.expiresAt) {
       const deadline = await tx(sql`/* setPetitionDeadline */

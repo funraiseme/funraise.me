@@ -1,6 +1,6 @@
 'use client'
 
-import { TextButton } from './text-button'
+import { Button } from './ui/button'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { revokePledge } from '../lib/api/client/pledges'
@@ -34,7 +34,7 @@ export function CancelPledge({ es, petitionId, charityId, name, amount }: Props)
               : `Cancel your ${amount} pledge to ${name}?`}
           </p>
           <div className='row'>
-            <TextButton
+            <Button
               className='compact'
               type='button'
               data-pw='confirm-cancel'
@@ -42,7 +42,7 @@ export function CancelPledge({ es, petitionId, charityId, name, amount }: Props)
               onClick={cancel}
               label={es ? 'Confirmar cancelación' : 'Confirm cancellation'}
             />
-            <TextButton
+            <Button
               className='quiet compact'
               type='button'
               data-pw='keep-pledge'
@@ -63,7 +63,7 @@ export function CancelPledge({ es, petitionId, charityId, name, amount }: Props)
           )}
         </>
       ) : (
-        <TextButton
+        <Button
           className='quiet compact'
           type='button'
           data-pw='cancel-pledge'

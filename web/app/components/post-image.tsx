@@ -1,6 +1,6 @@
 'use client'
 
-import { TextButton } from '../../components/text-button'
+import { Button } from '../../components/ui/button'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { useState, type SubmitEvent } from 'react'
@@ -90,7 +90,7 @@ export function PostImage({ postId, canEdit, hasImage, locale }: Props) {
                 disabled={percent !== null}
               />
             </label>
-            <TextButton
+            <Button
               data-pw='image-submit'
               type='submit'
               disabled={percent !== null}

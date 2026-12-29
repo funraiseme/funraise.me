@@ -1,5 +1,5 @@
 import sql from 'sql-template-strings'
-import { write } from '../../data-stores/psql/index.mts'
+import { beginTransaction, write } from '../../data-stores/psql/index.mts'
 import { page, pageSize } from './pagination.mts'
 
 export async function reportContent(
@@ -8,7 +8,20 @@ export async function reportContent(
   replyId: string | null,
   reason: string,
 ) {
-  const { rows } = await write<{ id: string }>(sql`/* reportContent */
+  await using tx = await beginTransaction()
+  // lock-reason: prevents: concurrent duplicate open reports by one reporter; writer: reportContent.
+  await tx(sql`/* holdReporter */
+    SELECT id FROM users WHERE id=${actorId} FOR NO KEY UPDATE
+  `)
+  const duplicate = await tx<{ id: string }>(sql`/* previousReport */
+    SELECT id FROM content_reports WHERE reporter_user_id=${actorId} AND post_id=${postId}
+      AND reply_id IS NOT DISTINCT FROM ${replyId}::uuid AND resolution IS NULL
+      AND NOT EXISTS (SELECT 1 FROM hidden_posts WHERE post_id=${postId})
+      AND NOT EXISTS (SELECT 1 FROM hidden_replies WHERE reply_id=${replyId})
+    ORDER BY id DESC LIMIT 1
+  `)
+  if (duplicate.rows[0]) return { id: duplicate.rows[0].id, duplicate: true }
+  const { rows } = await tx<{ id: string }>(sql`/* reportContent */
     INSERT INTO content_reports (post_id, reply_id, reporter_user_id, reason)
     SELECT d.post_id, ${replyId}, ${actorId}, ${reason} FROM post_details d
     WHERE d.post_id = ${postId}
@@ -19,6 +32,7 @@ export async function reportContent(
       ))
     RETURNING id
   `)
+  await tx.commit()
   return rows[0] ?? null
 }
 

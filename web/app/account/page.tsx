@@ -1,3 +1,4 @@
+import { AnnualReport } from '../../components/annual-report'
 import { Privacy } from './privacy'
 import { MyPledges } from '../../components/my-pledges'
 import { accountState } from '../../lib/api/server/account'
@@ -8,7 +9,7 @@ export const dynamic = 'force-dynamic'
 export default async function Account({
   searchParams,
 }: {
-  searchParams: Promise<{ lang?: string; cursor?: string }>
+  searchParams: Promise<{ lang?: string; cursor?: string; history?: string }>
 }) {
   const [state, params] = await Promise.all([accountState(), searchParams])
   const es = params.lang === 'es'
@@ -29,7 +30,14 @@ export default async function Account({
         <MyPledges
           es={es}
           cursor={params.cursor}
+          history={params.history}
           cardId={state.user.cardId}
+        />
+      )}
+      {state.user && (
+        <AnnualReport
+          key={state.user.id}
+          es={es}
         />
       )}
       {state.user && (

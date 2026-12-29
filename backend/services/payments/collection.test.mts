@@ -164,7 +164,10 @@ test('a lost queued job is recoverable from the same ready charge after five min
     const key = `charge-${id}`
     const original = await queue.getJob(key)
     if (!original) throw new Error('Missing collection job')
-    expect(original.data).toEqual({ chargeId: id })
+    expect(original.data).toEqual({
+      chargeId: id,
+      traceparent: expect.stringMatching(/^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/u),
+    })
     await original.remove()
     expect(await dispatchCollections()).toBe(0)
     await write(sql`/* expireCollectionHandoff */
@@ -174,7 +177,11 @@ test('a lost queued job is recoverable from the same ready charge after five min
     expect(await dispatchCollections()).toBe(1)
     const recovered = await queue.getJob(key)
     if (!recovered) throw new Error('Missing recovered collection job')
-    expect(recovered.data).toEqual(original.data)
+    expect(recovered.data).toEqual({
+      chargeId: original.data.chargeId,
+      traceparent: expect.stringMatching(/^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/u),
+    })
+    expect(recovered.data.traceparent).not.toBe(original.data.traceparent)
     await recovered.remove()
     await collectPledge(id)
     await collectPledge(id)

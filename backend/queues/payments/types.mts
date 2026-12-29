@@ -1,4 +1,4 @@
-export type ChargeJob = { chargeId: string }
+export type ChargeJob = { chargeId: string; traceparent?: unknown }
 
 export function isChargeJob(value: unknown): value is ChargeJob {
   return Boolean(

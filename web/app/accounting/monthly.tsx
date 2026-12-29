@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { type allPledges, monthLedger } from '../../lib/api/server/accounting'
-import { TextButton } from '../../components/text-button'
+import { Button } from '../../components/ui/button'
 import { formatUSD } from '../money'
 import { href, type Locale } from '../words'
 import { labels } from './labels'
@@ -86,7 +86,7 @@ export function MonthPicker({
           defaultValue={month ?? current}
         />
       </label>
-      <TextButton
+      <Button
         data-pw='view-month'
         label={locale === 'es' ? 'Ver informe mensual' : 'View monthly report'}
       />

@@ -1,3 +1,4 @@
+import { donorStatement, grantReconciliation, reportYear } from './annual.mts'
 import { expect, test } from 'bun:test'
 import sql from 'sql-template-strings'
 import { createPetition } from '../petitions/create.mts'
@@ -88,6 +89,73 @@ test('monthly totals preserve canceled pledges, separate later deductions and ex
   } finally {
     await write(
       sql`/* cleanHistoricalPledges */ DELETE FROM revoked_pledges WHERE petition_id = ${second}`,
+    )
+    await cleanPetition(second)
+  }
+})
+
+test('annual reports separate donor payments from grant movements across the UTC year boundary', async () => {
+  const second = Bun.randomUUIDv7()
+  const prior = reportYear('2000')
+  const period = reportYear('2001')
+  if (!prior || !period) throw new Error('Expected historical years')
+  try {
+    await seedHistory(second)
+    await seedSettlement()
+    const later = await write(sql`/* yearBoundaryAdjustments */
+      INSERT INTO payment_entries (charge_id,kind,usd_minor_units,event_reference,recorded_at)
+      SELECT c.id,m.kind,m.amount,m.reference,m.recorded FROM payment_charges c CROSS JOIN
+        (VALUES
+          ('refund'::ledger_kinds,75,'adjustment:annual-refund','2001-01-01T00:00:00Z'::timestamptz),
+          ('payout',310,'adjustment:annual-grant','2001-12-31T23:59:59.999999Z'),
+          ('dispute',28,'adjustment:annual-dispute','2002-01-01T00:00:00Z')
+        ) AS m(kind,amount,reference,recorded)
+      WHERE c.petition_id=${petition}
+    `)
+    expect(later.rowCount).toBe(3)
+    const [sale, refund, outsider, grants] = await Promise.all([
+      donorStatement(owner, prior),
+      donorStatement(owner, period),
+      donorStatement(admin, period),
+      grantReconciliation(petition, period),
+    ])
+    expect(sale.months).toEqual([{ month: '2000-02', settledCents: '500', refundsCents: '0' }])
+    expect(refund).toEqual({
+      ...period.metadata,
+      scope: 'myPayments',
+      months: [{ month: '2001-01', settledCents: '0', refundsCents: '75' }],
+      totals: { settledCents: '0', refundsCents: '75', netCents: '-75' },
+    })
+    expect(outsider.months).toEqual([])
+    const empty = {
+      openingCents: '0',
+      settledCents: '0',
+      feesCents: '0',
+      refundsCents: '0',
+      disputesCents: '0',
+      payoutsCents: '0',
+      closingCents: '0',
+    }
+    expect(grants).toEqual({
+      ...period.metadata,
+      scope: 'grants',
+      petitionId: petition,
+      charities: [
+        {
+          ...empty,
+          charityId: charity,
+          charityName: 'Water',
+          openingCents: '477',
+          refundsCents: '75',
+          payoutsCents: '310',
+          closingCents: '92',
+        },
+        { ...empty, charityId: other, charityName: 'Shelter' },
+      ],
+    })
+  } finally {
+    await write(
+      sql`/* clearAnnualWithdrawals */ DELETE FROM revoked_pledges WHERE petition_id=${second}`,
     )
     await cleanPetition(second)
   }

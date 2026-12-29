@@ -1,3 +1,5 @@
+import { applyRateLimitResult } from '@vouchington/rate-limit'
+import { limitSocial } from '../../guard.mts'
 import { registerDiscovery } from './discovery.mts'
 import { preferences, setPreferences } from '../../../services/notifications/preferences.mts'
 import { inbox, markRead } from '../../../services/notifications/index.mts'
@@ -62,9 +64,10 @@ export function registerSocialRoutes(app: Application) {
     .post(async ctx => {
       const user = await requireUser(ctx)
       const input = parsePost(ctx, await json(ctx))
+      applyRateLimitResult(ctx, await limitSocial('publish', user.id))
       const result = await publishPost(user.id, input)
       if (!result) return ctx.throw(422, 'Post unavailable')
-      ctx.setStatus(201)
+      if (!('duplicate' in result)) ctx.setStatus(201)
       return ctx.json(result)
     })
   app.route('/api/v1/posts/:id').get(async ctx => {
@@ -75,6 +78,7 @@ export function registerSocialRoutes(app: Application) {
   })
   app.route('/api/v1/posts/:id/replies').post(async ctx => {
     const user = await requireUser(ctx)
+    applyRateLimitResult(ctx, await limitSocial('reply', user.id))
     const postId = uuid(ctx, ctx.params.id)
     const body = await json(ctx)
     const result = await replyToPost(user.id, postId, text(ctx, body.body, 2000))

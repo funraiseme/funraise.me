@@ -7,6 +7,11 @@ petition shares the same fulfillment condition.
 
 The English and Spanish preview uses sample data. It does not collect real pledges or process payments.
 
+When someone submits an existing open petition, we link to it. The topic, title,
+fulfillment criteria, deadline and set of charities must match. Case and repeated
+whitespace in text are ignored. Changing the charity selection creates a separate petition.
+Repeated open reports by one person about the same post or reply share one review.
+
 ## Following and reviews
 
 Discussions and petitions are separate post feeds. People can also see pledges by accounts
@@ -82,6 +87,11 @@ processor. Sandbox support alone does not establish eligibility.
   prohibits aggregation. Ask Braintree to classify this grant model explicitly.
 
 ## Engineering
+
+Web uses the shadcn New York style with zinc surfaces and emerald actions.
+Keep shared buttons, badges and cards in `web/components/ui`, theme variables
+in `web/app/style.css` and aliases in `web/components.json`. Use the local
+Geist font and check keyboard focus and the collapsed menu in both languages.
 
 The application is web-only. Next.js serves the site, `@jongleberry/api-server`
 hosts the API, and GlideMQ runs background jobs. The deployment target is AWS Fargate.
@@ -182,6 +192,15 @@ email delivery, uncertain outcomes and refund reconciliation.
 Replacing the default card affects future pledges. In **My pledges**, donors can
 confirm moving one eligible open pledge to that card. Approval, expiration, a changed
 default or a canceled and recreated pledge invalidates a stale selection.
+
+Donors can download a private annual JSON statement of settlements and refunds.
+The public grant report shows movements and opening and closing balances per
+beneficiary for one petition. Both use UTC calendar years. Preview data is synthetic,
+current years are incomplete and these files are unsuitable for tax reporting.
+
+The administrator overview links to outstanding evidence, moderation, charity,
+collection, grant and payment review queues. It lists statement discrepancies
+and flags statements older than 24 hours. Only registered statements appear.
 
 Administrators can page through an append-only decision log covering moderation,
 permissions and financial actions recorded since migration 0300. It stores operator and

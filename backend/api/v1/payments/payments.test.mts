@@ -52,6 +52,20 @@ test('card routes require a session, store only supported nonces and keep creden
     const account = await readAccount(supporter.account.id)
     expect(account?.cardId).toBeTruthy()
     expect(await saved.json()).toEqual({ cardId: account?.cardId })
+    const payments = `${base}/annual?year=2001`
+    const grants = `${base}/grants/${supporter.account.id}`
+    expect((await fetch(payments)).status).toBe(401)
+    const statement = await fetch(payments, { headers: { cookie } })
+    expect(statement.headers.get('cache-control')).toBe('private, no-store')
+    expect(await statement.json()).toMatchObject({
+      scope: 'myPayments',
+      testLedger: true,
+      taxReceipt: false,
+      months: [],
+    })
+    expect((await fetch(`${base}/annual?year=9999`, { headers: { cookie } })).status).toBe(422)
+    expect((await fetch(`${grants}?year=invalid`)).status).toBe(422)
+    expect((await fetch(`${grants}?year=2001`)).status).toBe(404)
     expect((await fetch(`${base}/accounting/missing`)).status).toBe(404)
     expect((await fetch(`${base}/accounting/${supporter.account.id}`)).status).toBe(404)
   } finally {

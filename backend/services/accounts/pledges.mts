@@ -20,7 +20,11 @@ type PledgeRow = {
   status: 'pledged' | 'approved' | 'ready' | 'submitted' | 'uncertain' | 'declined' | 'settled'
 }
 
-export async function pledgeHistory(ownerId: string, cursor?: string) {
+export async function pledgeHistory(
+  ownerId: string,
+  cursor?: string,
+  history?: 'previous' | 'problems' | 'receipts',
+) {
   const [at, petitionId, charityId] = cursor?.split('|') ?? []
   // The first read after a successful pledge must include the new row.
   const { rows } = await write<PledgeRow>(sql`/* memberPledgeHistory */
@@ -48,6 +52,13 @@ export async function pledgeHistory(ownerId: string, cursor?: string) {
     LEFT JOIN payment_charges c ON c.owner_user_id = p.owner_user_id AND c.petition_id = p.petition_id AND c.charity_id = p.charity_id
     LEFT JOIN payment_entries e ON e.charge_id = c.id AND e.kind = 'settlement' AND c.state = 'settled'
     WHERE p.owner_user_id = ${ownerId}
+      AND CASE ${history ?? 'all'}::text
+        WHEN 'receipts' THEN e.id IS NOT NULL
+        WHEN 'problems' THEN c.state IN ('declined','uncertain')
+        WHEN 'previous' THEN a.card_id<>p.card_id AND done.petition_id IS NULL AND h.post_id IS NULL
+          AND (deadline.expires_at IS NULL OR deadline.expires_at>statement_timestamp())
+          AND EXISTS (SELECT 1 FROM verified_charities v WHERE v.charity_id=p.charity_id)
+        ELSE true END
       AND (${at ?? null}::bigint IS NULL OR (p.pledged_at, p.petition_id, p.charity_id) <
         (TIMESTAMPTZ 'epoch' + ${at ?? null}::bigint * INTERVAL '1 microsecond',
          ${petitionId ?? null}::uuid, ${charityId ?? null}::uuid))

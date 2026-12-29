@@ -38,6 +38,8 @@ access, token validity, resource ownership, deployment health and business appro
       roles, isolated Valkey and sandbox-only SSM parameters. Test alert delivery.
 - [ ] Run the preflight. Verify the SES sender and restrict delivery to test addresses.
       Identify the owner of rollback and retain a compatible verified manifest for upgrades.
+      Run the [read-only release checks](README.md#read-only-release-checks) before
+      rollback and repeat acceptance after restoring the previous release.
 
 ## Release rehearsal
 

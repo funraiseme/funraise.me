@@ -1,7 +1,10 @@
 'use client'
 
+import { postInput } from './post-input'
+import { PublishFeedback } from './publish-feedback'
+import { ApiError } from '@vouchington/api-client'
 import { Beneficiaries } from './beneficiaries'
-import { TextButton } from '../../components/text-button'
+import { Button } from '../../components/ui/button'
 import { DeadlineInput } from '../components/deadline'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition, type SubmitEvent } from 'react'
@@ -24,7 +27,8 @@ export function Composer({ locale, initialType, subjects, charities, selected }:
   const [type, setType] = useState<PostType>(initialType)
   const [subject, setSubject] = useState(selected?.id ?? '')
   const [pending, startTransition] = useTransition()
-  const [failed, setFailed] = useState(false)
+  const [error, setError] = useState('')
+  const [match, setMatch] = useState('')
   const targets = useChoices(subjects, false)
   const verified = useChoices(charities, true)
   const options = selected
@@ -35,48 +39,27 @@ export function Composer({ locale, initialType, subjects, charities, selected }:
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending || blocked || !topic) return
-    const form = new FormData(event.currentTarget)
-    const title = form.get('title')
-    const body = form.get('body')
-    const deadline = form.get('expiresAt')
-    const expiresAt =
-      typeof deadline === 'string' && deadline ? new Date(`${deadline}Z`) : undefined
-    if (expiresAt && !(expiresAt.getTime() > Date.now())) {
-      setFailed(true)
+    setMatch('')
+    const input = postInput(new FormData(event.currentTarget), type, topic.id)
+    if (!input) {
+      setError('failed')
       return
     }
-    const ids = form.getAll('charity').filter(value => typeof value === 'string')
-    if (
-      typeof title !== 'string' ||
-      !title.trim() ||
-      typeof body !== 'string' ||
-      !body.trim() ||
-      (type === 'petition' && (ids.length < 1 || ids.length > 25))
-    ) {
-      setFailed(true)
-      return
-    }
-    setFailed(false)
+    setError('')
     startTransition(async () => {
       try {
-        const { id } = await publishPost({
-          title: title.trim(),
-          body: body.trim(),
-          type,
-          topicId: topic.id,
-          expiresAt: expiresAt?.toISOString(),
-          charityIds: type === 'petition' ? ids : undefined,
-          rating: type === 'review' ? Number(form.get('rating')) : undefined,
-        })
-        startTransition(() => router.push(href(`/posts/${id}`, locale)))
-      } catch {
-        setFailed(true)
+        const { id, duplicate } = await publishPost(input)
+        if (duplicate) setMatch(id)
+        else startTransition(() => router.push(href(`/posts/${id}`, locale)))
+      } catch (err) {
+        setError(err instanceof ApiError && err.status === 429 ? 'limited' : 'failed')
       }
     })
   }
   return (
     <form
       onSubmit={submit}
+      onChange={() => setMatch('')}
       className='panel'
     >
       <fieldset
@@ -120,7 +103,7 @@ export function Composer({ locale, initialType, subjects, charities, selected }:
           </select>
         </label>
         {targets.options.nextCursor && (
-          <TextButton
+          <Button
             className='quiet'
             data-pw='more-targets'
             busy={targets.loading}
@@ -177,12 +160,17 @@ export function Composer({ locale, initialType, subjects, charities, selected }:
             locale={locale}
           />
         )}
-        <TextButton
+        <Button
           type='submit'
           disabled={blocked}
           label={text.publish}
         />
-        {(failed || targets.failed || verified.failed) && <p role='alert'>{text.failed}</p>}
+        <PublishFeedback
+          match={match}
+          locale={locale}
+          limited={error === 'limited'}
+          failed={error === 'failed' || targets.failed || verified.failed}
+        />
       </fieldset>
     </form>
   )

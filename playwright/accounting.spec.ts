@@ -75,6 +75,20 @@ test('the public ledger itemizes payments for each charity without donor identit
   const downloadLink = page.getByTestId('download-accounting')
   await expect(downloadLink).toHaveAccessibleName('Download report (JSON)')
   const petitionId = new URL(page.url()).searchParams.get('id')
+  await page.getByTestId('annual-open').click()
+  await page.getByTestId('annual-year').fill('2001')
+  await page.getByTestId('annual-create').click()
+  const grantReady = page.waitForEvent('download')
+  await page.getByTestId('annual-download').click()
+  const grantFile = await grantReady
+  expect(grantFile.suggestedFilename()).toBe(`funraise-grants-${petitionId}-2001.json`)
+  expect(await json(await grantFile.createReadStream())).toMatchObject({
+    year: '2001',
+    scope: 'grants',
+    testLedger: true,
+    taxReceipt: false,
+    petitionId,
+  })
   const ready = page.waitForEvent('download')
   await downloadLink.click()
   const download = await ready

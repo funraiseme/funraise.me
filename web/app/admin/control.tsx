@@ -1,6 +1,6 @@
 'use client'
 
-import { TextButton } from '../../components/text-button'
+import { Button } from '../../components/ui/button'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { clientApi } from '../../lib/api/client/instance'
@@ -81,7 +81,7 @@ export function Control({ endpoint, label, es, input, data }: Props) {
           <option value='staff'>{es ? 'Personal' : 'Staff'}</option>
         </select>
       )}
-      <TextButton
+      <Button
         className='compact'
         busy={busy}
         data-pw='apply-change'

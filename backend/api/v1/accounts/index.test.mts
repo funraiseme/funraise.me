@@ -89,6 +89,8 @@ test('preview allows test addresses, consumes a code once and clears both cookie
     expect((await (await fetch(me, { headers })).json()).user.id).toBe(user.id)
     expect((await fetch(`${me}/pledges?cursor=invalid`, { headers })).status).toBe(422)
     expect((await fetch(`${me}/pledges?cursor=a&cursor=b`, { headers })).status).toBe(422)
+    expect((await fetch(`${me}/pledges?history=unknown`, { headers })).status).toBe(422)
+    expect((await fetch(`${me}/pledges?history=problems`, { headers })).status).toBe(200)
     const cursor = ['1700000000000000', Bun.randomUUIDv7(), Bun.randomUUIDv7()].join('|')
     const page = await fetch(`${me}/pledges?cursor=${encodeURIComponent(cursor)}`, { headers })
     expect(await page.json()).toEqual({ pledges: [], nextCursor: null, hasNextPage: false })
