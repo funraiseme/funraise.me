@@ -33,7 +33,8 @@ export default defineConfig({
   testIgnore: [],
   projects: [
     { name: 'chromium', use: devices['Desktop Chrome'] },
-    { name: 'firefox', use: devices['Desktop Firefox'] },
+    // Three simultaneous Firefox route sweeps exhausted the 30s test budget in CI.
+    { name: 'firefox', workers: 2, use: devices['Desktop Firefox'] },
     // Hosted WebKit exhausted the admin journey's budget at different actions
     // with three concurrent workers. Keep the same deadline and no retries.
     { name: 'webkit', workers: 2, use: devices['Desktop Safari'] },
