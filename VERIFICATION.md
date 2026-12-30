@@ -266,7 +266,9 @@ Account, deadline and payment tests cover localized email copy.
 See the [payment operations profile](docs/PERFORMANCE.md) and
 [policy review](docs/POLICY-REVIEW.md) for measurements and scope decisions.
 
-Run `bun run test:campaign` on its own fresh preview database. It applies migrations, seeds
+Run `bun run test:campaign` on its own fresh preview database named
+`voucha-tmp-fr-campaign-<suffix>`. Drop the disposable database after the test.
+It keeps the complete synthetic ledger for inspection. It applies migrations, seeds
 99,998 settlements, refreshes planner statistics after the bulk insert and races
 two deliveries for each of the remaining two pledges. The test compares the
 complete ordered 100,000-row report with the ledger and checks receipts and both

@@ -1,18 +1,47 @@
 import { expect, test } from 'bun:test'
 import sql from 'sql-template-strings'
-import { write } from '../backend/data-stores/psql/index.mts'
+import { beginTransaction, write } from '../backend/data-stores/psql/index.mts'
 import { pledgeHistory } from '../backend/services/accounts/pledges.mts'
 import { paymentAccounting } from '../backend/services/payments/accounting.mts'
 import { attachCard } from '../backend/services/payments/cards.mts'
 import { collectPledge } from '../backend/services/payments/charges.mts'
-import { collectionFixture } from '../backend/services/payments/collection-fixture.mts'
+import { createPetition } from '../backend/services/petitions/create.mts'
+import { paymentProvider } from '../backend/services/payments/gateway.mts'
 import { attestStatement, statementChecks } from '../backend/services/payments/statement-sweep.mts'
 import { statementFingerprint } from '../backend/services/payments/statement-stream.mts'
 import { approveCompletion, requestCollection } from '../backend/services/petitions/completion.mts'
 import { pledgeCard } from '../backend/services/petitions/pledge.mts'
-import { withLoadDonors } from './load-donors.mts'
 
-const { admin, owner, petition, charity, other, cleanPetition } = collectionFixture()
+const admin = Bun.randomUUIDv7()
+const owner = Bun.randomUUIDv7()
+const petition = Bun.randomUUIDv7()
+const charity = '019d0300-0000-7000-8000-000000000003'
+const other = '019d0300-0000-7000-8000-000000000004'
+
+async function prepareCampaign() {
+  if (
+    paymentProvider() !== 'preview' ||
+    !new URL(process.env.DATABASE_URL ?? '').pathname.startsWith('/voucha-tmp-fr-campaign-')
+  )
+    throw new Error('Use a fresh voucha-tmp-fr-campaign-* database')
+  await using tx = await beginTransaction()
+  const empty = await tx(sql`/* checkCampaignIsolation */ SELECT id FROM users LIMIT 1`)
+  expect(empty.rows).toEqual([])
+  const { rows } = await tx<{ id: string }>(sql`/* prepareCampaign */
+    WITH actors AS (INSERT INTO users(id,role) VALUES(${admin},'admin'),(${owner},'member')),
+    beneficiaries AS (INSERT INTO topics(id,type,name) VALUES(${charity},'charity','Water'),(${other},'charity','Shelter') RETURNING id),
+    verified AS (INSERT INTO verified_charities(charity_id,verified_by_id) SELECT id,${admin} FROM beneficiaries)
+    INSERT INTO users(id,role) SELECT uuidv7(),'member' FROM generate_series(1,49999) RETURNING id
+  `)
+  await createPetition(tx, {
+    id: petition,
+    authorId: owner,
+    title: 'Large preview campaign',
+    charityIds: [charity, other],
+  })
+  await tx.commit()
+  return rows.map(row => row.id)
+}
 
 async function seedCampaign(donors: string[]) {
   const cards = await write(sql`/* seedCampaignPledges */
@@ -75,21 +104,17 @@ async function* externalReport(donors: string[], claims: { id: string; charity_i
 }
 
 test('100000 pledges reconcile across both charities after concurrent delivery', async () => {
-  await withLoadDonors(49999, async donors => {
-    try {
-      const claims = await seedCampaign(donors)
-      const report = await statementFingerprint(externalReport(donors, claims), 100000)
-      await attestStatement(admin, petition, new Date(), report)
-      expect((await statementChecks(null)).rows).toContainEqual(
-        expect.objectContaining({ post_id: petition, mismatch: false }),
-      )
-      expect((await paymentAccounting(petition))?.charities.map(c => c.balanceCents)).toEqual([
-        '5000000',
-        '10000000',
-      ])
-      expect((await pledgeHistory(owner, undefined, 'receipts')).pledges).toHaveLength(2)
-    } finally {
-      await cleanPetition(petition)
-    }
-  })
+  const donors = await prepareCampaign()
+  expect(donors).toHaveLength(49999)
+  const claims = await seedCampaign(donors)
+  const report = await statementFingerprint(externalReport(donors, claims), 100000)
+  await attestStatement(admin, petition, new Date(), report)
+  expect((await statementChecks(null)).rows).toContainEqual(
+    expect.objectContaining({ post_id: petition, mismatch: false }),
+  )
+  expect((await paymentAccounting(petition))?.charities.map(c => c.balanceCents)).toEqual([
+    '5000000',
+    '10000000',
+  ])
+  expect((await pledgeHistory(owner, undefined, 'receipts')).pledges).toHaveLength(2)
 })

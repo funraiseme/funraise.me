@@ -23,7 +23,7 @@
     "unused": "knip --treat-config-hints-as-errors",
     "coverage": "bun test ./backend ./cloudflare-worker --coverage --coverage-reporter=text --coverage-reporter=lcov && bun dev/check-coverage.mts",
     "check:import": "bun run build:import && bun run test:import",
-    "test:campaign": "bun run db:migrate && bun test --timeout 90000 ./dev/campaign-scale.test.mts",
+    "test:campaign": "bun run db:migrate && FUNRAISE_PREVIEW=1 bun test --timeout 90000 ./dev/campaign-scale.test.mts",
     "test:resilience": "bun test --timeout 30000 ./dev/collection-scale.test.mts ./dev/payment-load.test.mts ./dev/payment-outage.test.mts ./dev/read-load.test.mts",
     "test:import": "bun test ./dev/import-payments.test.mts",
     "e2e": "bun dev/browser-shards.mts",
