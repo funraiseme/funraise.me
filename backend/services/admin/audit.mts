@@ -33,7 +33,14 @@ export async function recordAuthorization(
   subject: string,
 ) {
   await tx(sql`/* recordAuthorization */
-    INSERT INTO admin_decision_events (decision, operator_key, record_key)
-    VALUES (${decision}, ${actor}::uuid, ${subject}::uuid)
+    WITH recorded AS (
+      INSERT INTO admin_decision_events (decision, operator_key, record_key)
+      VALUES (${decision}, ${actor}::uuid, ${subject}::uuid)
+      RETURNING id, decision, operator_key
+    )
+    INSERT INTO financial_authorizations (event_id, role_version)
+    SELECT r.id, COALESCE(v.role_version, 0)
+    FROM recorded r LEFT JOIN user_role_versions v ON v.user_id = r.operator_key
+    WHERE r.decision IN ('request_grant','approve_grant','request_dispute_release','request_refund_release')
   `)
 }

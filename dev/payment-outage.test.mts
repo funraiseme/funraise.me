@@ -1,3 +1,5 @@
+import sql from 'sql-template-strings'
+import { write } from '../backend/data-stores/psql/index.mts'
 import { expect, spyOn, test } from 'bun:test'
 import { openPaymentDispatcher } from '../backend/queues/payments/enqueues.mts'
 import { processPaymentJob } from '../backend/workers/payments/workers.mts'
@@ -110,4 +112,27 @@ test('an interrupted worker leaves a durable claim that a replacement worker can
   await processPaymentJob(job)
   expect(sale).not.toHaveBeenCalled()
   expect((await pledgeHistory(owner, undefined, 'receipts')).pledges).toHaveLength(1)
+})
+
+test('lost Valkey delivery is rebuilt from PostgreSQL after the redelivery interval', async () => {
+  await pending()
+  const lost = await takeJob()
+  const { queue, dispatchCollections } = openPaymentDispatcher()
+  try {
+    expect(await queue.getJob(`charge-${lost.data.chargeId}`)).toBeFalsy()
+    expect(await dispatchCollections()).toBe(0)
+    await write(
+      sql`/* ageLostJob */ UPDATE payment_charges SET enqueued_at=now()-interval '6 minutes' WHERE id=${lost.data.chargeId}`,
+    )
+    const recovered = await takeJob()
+    expect(recovered.data.chargeId).toBe(lost.data.chargeId)
+    using sale = spyOn(gateway, 'chargeCard')
+    await Promise.all([processPaymentJob(lost), processPaymentJob(recovered)])
+    expect(sale).toHaveBeenCalledTimes(1)
+    expect(await dispatchCollections()).toBe(0)
+    expect((await pledgeHistory(owner, undefined, 'receipts')).pledges).toHaveLength(1)
+    expect((await paymentAccounting(petition))?.charities[0].balanceCents).toBe('800')
+  } finally {
+    await queue.close()
+  }
 })

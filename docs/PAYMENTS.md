@@ -168,3 +168,16 @@ to recover a message.
   Refresh the queue if another worker or administrator has already acted.
 
 See [statement comparison, grants and adjustment imports](RECONCILIATION.md) for ledger checks.
+
+## Upgrade reconciliation and staff authorization
+
+Drain older API and worker tasks before migrating through 0480, 0481 and 0490.
+Stop scheduled imports and replace the operator binaries before resuming.
+Older workers compare only the first 10,001 ledger movements. Older importers
+can overwrite a comparison target without preserving the independent cutoff
+or checking the original financial authorization. Keep every running task and
+rollback image on a release that understands all three migrations. Check the
+[role transition instructions](../VERIFICATION.md#role-changes-and-outstanding-decisions)
+and renew the [independent statement](RECONCILIATION.md#monitor-a-verified-combined-statement)
+using the verified source cutoff. Existing statements retain their original
+registration times until renewed.

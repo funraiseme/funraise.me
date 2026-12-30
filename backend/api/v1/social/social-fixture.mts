@@ -1,23 +1,13 @@
+import { signIn } from '../session-fixture.mts'
 import { createApp } from '@jongleberry/api-server'
 import { afterAll, beforeAll, expect } from 'bun:test'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import sql from 'sql-template-strings'
 import { psql } from '../../../data-stores/psql/index.mts'
-import {
-  revokeSession,
-  startChallenge,
-  verifyChallenge,
-} from '../../../services/accounts/index.mts'
+import { revokeSession } from '../../../services/accounts/index.mts'
 import { registerMediaRoutes } from '../media/index.mts'
 import { registerSocialRoutes } from './index.mts'
-
-async function join(name: string) {
-  const challenge = await startChallenge(`${Bun.randomUUIDv7()}@example.test`, name, 'en')
-  const result = await verifyChallenge(challenge.challengeId, challenge.code)
-  if (!result) throw new Error('Unable to create test user')
-  return { id: result.account.id, session: result.session }
-}
 
 export function socialFixture() {
   if (!new URL(process.env.DATABASE_URL ?? '').pathname.startsWith('/voucha-tmp-')) {
@@ -28,7 +18,7 @@ export function socialFixture() {
   registerSocialRoutes(app)
   registerMediaRoutes(app, true)
   const server = createServer(app.callback())
-  const actors: { id: string; session: string }[] = []
+  const actors: Awaited<ReturnType<typeof signIn>>[] = []
   const topicIds: string[] = []
   let base = ''
 
@@ -38,10 +28,11 @@ export function socialFixture() {
     const address = server.address()
     if (!address || typeof address === 'string') throw new Error('No listener')
     base = `http://127.0.0.1:${address.port}/api/v1`
-    actors.push(...(await Promise.all([join('Admin'), join('Author'), join('Reader')])))
+    actors.push(...(await Promise.all([signIn('Admin'), signIn('Author'), signIn('Reader')])))
     await psql.write(
       sql`/* grantTestRole */ UPDATE users SET role = 'admin' WHERE id = ${actors[0].id}`,
     )
+    actors[0] = await signIn('Admin', actors[0].email)
   })
 
   afterAll(async () => {

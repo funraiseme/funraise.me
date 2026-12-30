@@ -1,3 +1,10 @@
+import { signIn } from '../session-fixture.mts'
+import {
+  startChallenge,
+  verifyChallenge,
+  listSessions,
+  revokeSession,
+} from '../../../services/accounts/index.mts'
 import { expect, test } from 'bun:test'
 import sql from 'sql-template-strings'
 import { psql } from '../../../data-stores/psql/index.mts'
@@ -17,7 +24,7 @@ test('grant summaries and beneficiary filters are restricted to administrators',
   expect(Array.isArray(report.items)).toBe(true)
 })
 
-test('admin role and suspension changes take effect on the next request using the current session', async () => {
+test('staff promotion requires a fresh challenge and earlier sessions cannot regain authority', async () => {
   const { admin, member, reviewer } = actors()
   const account = `/accounts/${member.id}`
   await request('/accounts', null, 401)
@@ -26,16 +33,25 @@ test('admin role and suspension changes take effect on the next request using th
   await request(account, admin, 422, { role: 'admin' })
   await request(`/accounts/${admin.id}`, admin, 409, { role: 'member' })
   await request(`/accounts/${admin.id}`, admin, 409, { suspended: true })
+  const pending = await startChallenge(member.email, 'Member', 'en')
   await request(account, admin, 200, { role: 'staff' })
-  await request('/petitions', member, 200)
-  await request('/accounts', member, 403)
-  await request(account, admin, 200, { suspended: true })
   await request('/petitions', member, 401)
+  expect(await verifyChallenge(pending.challengeId, pending.code)).toBeNull()
+  const staff = await signIn('Member', member.email)
+  expect((await listSessions(staff.id, staff.session)).sessions).toHaveLength(1)
+  await request('/petitions', staff, 200)
+  await request('/accounts', staff, 403)
+  await request(account, admin, 200, { suspended: true })
+  await request('/petitions', staff, 401)
   const { users } = await request('/accounts', admin, 200)
   expect(users).toContainEqual({ id: member.id, name: 'Member', role: 'staff', suspended: true })
   await request(account, admin, 200, { suspended: false })
-  await request('/petitions', member, 200)
+  await request('/petitions', staff, 200)
   await request(account, admin, 200, { role: 'member' })
+  await request('/petitions', staff, 401)
+  await request('/petitions', member, 401)
+  await revokeSession(staff.session)
+  Object.assign(member, await signIn('Member', member.email))
   await request('/petitions', member, 403)
 })
 

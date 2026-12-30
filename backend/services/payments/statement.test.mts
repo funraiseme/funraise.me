@@ -181,3 +181,41 @@ test('only an authorized normalized statement can renew a stale comparison targe
   await reconcileStatements(null)
   expect(signal.mock.calls).toEqual([['Verified statement unavailable']])
 })
+
+test('source cutoffs survive replay and concurrent workers preserve discrepancy history', async () => {
+  const cutoff = new Date(Date.now() - 26 * 3600000)
+  const bad = file({
+    charityId: charity,
+    kind: 'fee',
+    usdCents: 1,
+    eventReference: 'adjustment:missing',
+  })
+  await registerStatement(admin, petition, bad, cutoff)
+  await registerStatement(admin, petition, bad, cutoff)
+  await expect(registerStatement(admin, petition, file(), cutoff)).rejects.toThrow()
+  await expect(registerStatement(admin, petition, file(), new Date(0))).rejects.toThrow()
+  await expect(
+    registerStatement(admin, petition, file(), new Date(Date.now() + 3600000)),
+  ).rejects.toThrow()
+  expect((await statementChecks(null)).rows).toContainEqual({
+    post_id: petition,
+    checkedAt: cutoff,
+    stale: true,
+    mismatch: true,
+  })
+  using signal = spyOn(console, 'error').mockImplementation(() => {})
+  await Promise.all([reconcileStatements(null), reconcileStatements(null)])
+  expect(signal).toHaveBeenCalledWith('Verified statement discrepancy')
+  await registerStatement(admin, petition, file())
+  await reconcileStatements(null)
+  const { rows } = await write<{ result: string }>(sql`/* checkStatementHistory */
+    SELECT CASE WHEN has_mismatch THEN 'mismatch' WHEN NOT has_mismatch THEN 'matched' ELSE 'registered' END AS result FROM statement_events WHERE record_key=${petition} ORDER BY id DESC LIMIT 5
+  `)
+  expect(rows.toReversed().map(row => row.result)).toEqual([
+    'registered',
+    'registered',
+    'mismatch',
+    'registered',
+    'matched',
+  ])
+})

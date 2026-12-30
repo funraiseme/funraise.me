@@ -1,4 +1,4 @@
 {
   "materialized": ["backend/services/social/feed.mts:39#1"],
-  "lateral": ["backend/services/admin/payments.mts:53#1", "backend/services/social/feed.mts:39#1"]
+  "lateral": ["backend/services/admin/payments.mts:60#1", "backend/services/social/feed.mts:39#1"]
 }

@@ -28,11 +28,10 @@ export async function grantAllocations(cursor?: string) {
       ORDER BY t.id DESC LIMIT ${pageSize + 1}
     ), pending AS (
       SELECT b.id,COUNT(*)::integer AS outstanding,
-        SUM(g.usd_minor_units) FILTER (WHERE g.approved_at IS NULL) AS proposed,
-        SUM(g.usd_minor_units) FILTER (WHERE g.approved_at IS NOT NULL) AS approved
+        SUM(g.usd_minor_units) FILTER (WHERE g.approved_at IS NULL AND NOT g.stale) AS proposed,
+        SUM(g.usd_minor_units) FILTER (WHERE g.approved_at IS NOT NULL AND NOT g.stale) AS approved
       FROM beneficiaries b JOIN payment_charges c ON c.charity_id=b.id
-      JOIN grant_requests g ON g.charge_id=c.id
-      WHERE g.cancelled_at IS NULL AND g.entry_id IS NULL
+      JOIN view_pending_grants g ON g.charge_id=c.id
       GROUP BY b.id
     ), transfers AS (
       SELECT b.id,SUM(e.usd_minor_units) AS paid,

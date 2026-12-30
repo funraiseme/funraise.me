@@ -185,11 +185,17 @@ test('only a second administrator can release a verified hold once and the ledge
   expect(await approve()).toBe(false)
   expect(await heldSince(id)).not.toBeNull()
   await write(sql`/* restoreDisputeProposer */ UPDATE users SET role='admin' WHERE id=${admin}`)
-  expect((await Promise.all([approve(), approve()])).filter(Boolean)).toHaveLength(1)
+  expect(await approve()).toBe(false)
+  expect((await reviewFor(id)).request?.stale).toBe(true)
+  expect(await decideRelease(reviewer, id, review, request, 'cancel')).toBe(true)
+  const replacement = await requestRelease(admin, id, review, 'case-7')
+  if (!replacement) throw new Error('Expected fresh proposal')
+  const accept = () => decideRelease(reviewer, id, review, replacement, 'approve')
+  expect((await Promise.all([accept(), accept()])).filter(Boolean)).toHaveLength(1)
   expect(await heldSince(id)).toBeNull()
   const record = await write(sql`/* releasedDisputeAudit */
     SELECT verification_reference FROM dispute_releases
-    WHERE id = ${request} AND charge_id = ${id} AND requested_by_user_id = ${admin}
+    WHERE id = ${replacement} AND charge_id = ${id} AND requested_by_user_id = ${admin}
       AND approved_by_user_id = ${reviewer} AND approved_at IS NOT NULL AND cancelled_at IS NULL
   `)
   expect(record.rows).toEqual([{ verification_reference: 'case-7' }])
@@ -199,7 +205,7 @@ test('only a second administrator can release a verified hold once and the ledge
   await reconcileRefunds(null)
   expect(find).toHaveBeenCalledTimes(4)
   expect((await reviewFor(id)).id).not.toBe(review)
-  expect(await approve()).toBe(false)
+  expect(await accept()).toBe(false)
 })
 
 test('a delayed empty response and a later clear observation cannot revive a stale proposal', async () => {

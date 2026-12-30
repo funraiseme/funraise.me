@@ -18,12 +18,18 @@ type Charge = {
     verificationReference: string
     requestedBy: string
     approved: boolean
+    stale: boolean
   } | null
   disputeHeld: boolean
   disputeReview: {
     id: string
     clear: boolean
-    request: { id: string; requestedBy: string; verificationReference: string } | null
+    request: {
+      id: string
+      requestedBy: string
+      verificationReference: string
+      stale: boolean
+    } | null
   } | null
   refundReview: string | null
   refundRequest: {
@@ -31,6 +37,7 @@ type Charge = {
     requestedBy: string
     verificationReference: string
     refundCents: string
+    stale: boolean
   } | null
   refundedCents: string
   requestedAt: Date
@@ -58,18 +65,22 @@ export async function paymentOperations(state?: string, cursor?: string, charity
       v.charity_id IS NOT NULL AND (g.id IS NULL OR g.charity_verified_at = v.verified_at) AS verified,
       CASE WHEN g.id IS NOT NULL THEN jsonb_build_object(
         'id', g.id, 'cents', g.usd_minor_units::text, 'verificationReference', g.verification_reference,
-        'requestedBy', g.requested_by_user_id, 'approved', g.approved_at IS NOT NULL) END AS grant,
+        'requestedBy', g.requested_by_user_id, 'stale', g.stale,'approved', g.approved_at IS NOT NULL AND NOT g.stale) END AS grant,
       d.charge_id IS NOT NULL AS "disputeHeld",
       CASE WHEN obs.id IS NOT NULL THEN jsonb_build_object(
         'id', obs.id, 'clear', obs.cleared_at IS NOT NULL AND
           (dr.id IS NULL OR dr.cleared_at IS NOT DISTINCT FROM obs.cleared_at),
         'request', CASE WHEN dr.id IS NOT NULL THEN jsonb_build_object(
           'id', dr.id, 'requestedBy', dr.requested_by_user_id,
+          'stale', NOT EXISTS (SELECT 1 FROM view_current_authorizations a WHERE a.record_key = dr.id
+          AND a.decision = 'request_dispute_release' AND a.operator_key = dr.requested_by_user_id),
           'verificationReference', dr.verification_reference) END) END AS "disputeReview",
       review.reason AS "refundReview",
       CASE WHEN rr.id IS NOT NULL THEN jsonb_build_object(
         'id', rr.id, 'requestedBy', rr.requested_by_user_id,
-        'verificationReference', rr.verification_reference,
+        'stale', NOT EXISTS (SELECT 1 FROM view_current_authorizations a WHERE a.record_key = rr.id
+          AND a.decision = 'request_refund_release' AND a.operator_key = rr.requested_by_user_id),
+          'verificationReference', rr.verification_reference,
         'refundCents', rr.refund_minor_units::text) END AS "refundRequest",
       (SELECT COALESCE(SUM(e.usd_minor_units), 0)::text FROM payment_entries e
         WHERE e.charge_id = c.id AND e.kind = 'refund') AS "refundedCents",
@@ -91,7 +102,7 @@ export async function paymentOperations(state?: string, cursor?: string, charity
     JOIN topics t ON t.id = c.charity_id
     JOIN collection_requests o ON o.petition_id = c.petition_id
     LEFT JOIN verified_charities v ON v.charity_id = c.charity_id
-    LEFT JOIN grant_requests g ON g.charge_id = c.id AND g.entry_id IS NULL AND g.cancelled_at IS NULL
+    LEFT JOIN view_pending_grants g ON g.charge_id = c.id
     LEFT JOIN payment_dispute_reviews d ON d.charge_id = c.id
     LEFT JOIN dispute_observations obs ON obs.charge_id = d.charge_id
     LEFT JOIN dispute_releases dr ON dr.charge_id = d.charge_id AND dr.cancelled_at IS NULL AND dr.approved_at IS NULL

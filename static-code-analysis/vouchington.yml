@@ -752,7 +752,7 @@ reviews:
       test-no-live-repository-scan:
         [n2qv_IJRy_bUK9uWq5mtp8pk5CrL3x4ZHvoJ7jvA0OE, z4xdtX2aotkJGfguwgm6KOoRfTeCuLT97pBx67LilWw]
       test-no-retries:
-        [Gpi-T-kkrC3yApx9eYVpcgV73E2cIRl1K0KWxWXcl74, 6zQHnrZCLYvHCFrZMdLsMk1neWPv2MwEk-kb530jKhU]
+        [Nt_iXQ2c0DWFUd5ssrtKlKn9ngjhG48N9lz1TQEdaNk, 6zQHnrZCLYvHCFrZMdLsMk1neWPv2MwEk-kb530jKhU]
       unconstructed-error-class:
         [vz5fPFpyxekPSCcwbY6okw6k-Ffd8fIHT6d8K9xzfMo, v2DmNusKf9NDxY7wg4gBfrh8E2Pjsb1S4DBM66Vo9Pk]
   - reason: Compare typed account, pledge, fulfillment, payment and social values directly against the PostgreSQL enums and web clients. No native fixture manifest is consumed.
@@ -840,7 +840,7 @@ reviews:
       postgres-redundant-index:
         [s5tSbNKLAfH2Iy29bXK58xC62oP3v6TkM8O33wOBvV8, s5tSbNKLAfH2Iy29bXK58xC62oP3v6TkM8O33wOBvV8]
       postgres-relational-storage:
-        [GJzQ7YmB2Et8GwgcqI_2HuYwRNvd53Ph0Du_c8jCI60, jN_qwHNrKJ8RboQw6JKM3f4pPRZb5W_Hl08KB4vIpNA]
+        [2KRYVBILJ9oSN3NhoZ0kT-0Muyc_YICU7Wg7A6gYA9o, jN_qwHNrKJ8RboQw6JKM3f4pPRZb5W_Hl08KB4vIpNA]
       postgres-require-fk-on-delete:
         [f-kPTjSv9hnj2_DjkeuwQwdinm6s49P4Q9urHOBzcDs, XseQKxgOxpKErFW6JSq1LI_7E6Hi63TIsm_-9hDAShM]
       postgres-required-comments:

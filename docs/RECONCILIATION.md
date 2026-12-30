@@ -174,13 +174,38 @@ Keep the original outside the repository. Do not derive the reference from the
 Funraise ledger itself.
 
 ```sh
-bun backend/entrypoints/import-payments/index.mts --admin-id "${ADMIN_ID:?}" --file "${INPUT_FILE:?}" --verified --statement-for "${PETITION_ID:?}"
+bun backend/entrypoints/import-payments/index.mts --admin-id "${ADMIN_ID:?}" --file "${INPUT_FILE:?}" --verified --statement-for "${PETITION_ID:?}" --source-at "${SOURCE_AT:?}"
 ```
 
-The command checks the operator role and records the latest normalized SHA-256
-digest, administrator ID and verification time. It prints only the digest and
-movement count. Supplying this flag never imports movements. Use the comparison
-screen for a preview. A new attestation replaces the previous target.
+Set `SOURCE_AT` to the independently verified report cutoff in UTC, including
+milliseconds, for example `2026-12-01T18:00:00.000Z`. For combined sources use the
+latest instant covered by all reports. Future cutoffs, backwards updates and a
+different statement at an already registered cutoff are rejected. Obtain a corrected
+report with a later cutoff to replace an incorrect one. An identical replay records
+a registration and preserves the original cutoff.
+
+For files over 10,000 movements or 3 MiB, use the same command with
+`--ordered-count "${MOVEMENT_COUNT:?}"`. Supply a separate total from the source.
+Use UTF-8 newline-delimited JSON with one movement per line, sorted strictly by
+`eventReference` in ascending ASCII order. Use compact rows up to 1,024 characters.
+A missing row, extra row, duplicate or out-of-order key fails validation before
+registration. A substitution with the same count produces a different digest and
+is detected during ledger comparison. Only the JSON array form accepts zero rows.
+Do not split a large cumulative statement into separate attestations.
+
+Both forms print the SHA-256 digest and movement count. The CLI never imports
+movements in statement mode. Retain source files separately under access controls.
+Use this private query to inspect registrations and changes in comparison results.
+A null result means registration, true means discrepancy and false means agreement.
+The audit trail preserves the previous report digest and the attesting administrator
+after correction. It contains no individual movement details.
+
+```sql
+SELECT id, occurred_at, verified_at, operator_key, statement_sha256, has_mismatch
+FROM statement_events
+WHERE record_key = :'petition_id'
+ORDER BY id DESC LIMIT 100;
+```
 
 Monitoring starts at the first settled payment or first registration, whichever
 comes first. The administrator overview distinguishes missing, expired and
@@ -189,16 +214,18 @@ the independently verified report to clear that alert.
 
 The worker compares a page of 32 monitored petitions on startup and every 15
 minutes. It checks each event reference, amount, movement type and beneficiary.
-Order in the source file does not matter. A ledger change can trigger a discrepancy
+For JSON arrays, source order does not matter. The worker reads ledger rows in
+pages of 5,000 from a single repeatable-read snapshot. A ledger change can trigger a discrepancy
 until the next independent report arrives. An attestation older than 24 hours
-triggers a separate unavailable signal. Verification age measures registration time,
-so operators must check the source period before each registration.
+triggers a separate unavailable signal. Age uses the independent source cutoff.
+Pre-migration statements retain the original registration time as an estimate.
 
 Schedule the trusted reporting process to refresh statements daily and after new
 movements. Petitions without an initial attestation have no combined statement
 coverage. The separate sandbox processor sweep continues independently. For an
 alert, check each monitored petition against its source file on the comparison
-screen. Investigate differences before importing adjustments or renewing the target.
+screen for small reports. For larger reports compare the original against the
+private payment entries by reference. Investigate differences before importing adjustments or renewing the target.
 Neither sweep moves funds.
 
 ## Remove vaulted sandbox cards

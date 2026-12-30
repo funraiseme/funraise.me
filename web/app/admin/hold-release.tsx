@@ -25,6 +25,43 @@ type Props = {
   own: boolean
 }
 
+function ReviewDetails({ es, review }: Pick<Props, 'es' | 'review'>) {
+  return 'reason' in review ? (
+    <>
+      <p>{refundReasons[review.reason][es ? 1 : 0]}</p>
+      {review.request && (
+        <p data-pw='verified-refunds'>
+          {es ? 'Total de reembolsos verificados' : 'Verified refund total'} ·{' '}
+          {formatUSD(es ? 'es' : 'en')(review.request.refundCents)}
+        </p>
+      )}
+      <small>
+        {es
+          ? 'Compara los reembolsos del procesador con la contabilidad. Al aprobar, se verifican de nuevo y se registran los reembolsos liquidados que faltan. No se envía dinero.'
+          : 'Compare processor refunds with the ledger. Approval rechecks the evidence and records missing settled refunds. It never initiates a refund.'}
+      </small>
+    </>
+  ) : review.clear ? (
+    <small>
+      {es
+        ? 'El procesador ya no indica disputas. Verifica el caso y registra los débitos confirmados antes de levantar la retención. Esta acción no transfiere dinero.'
+        : 'The processor now reports no disputes. Verify the case and record any confirmed debits before releasing the hold. Release does not move money.'}
+    </small>
+  ) : review.request ? (
+    <p>
+      {es
+        ? 'La información de la disputa cambió. Cancela esta solicitud y vuelve a verificar el caso.'
+        : 'The dispute evidence changed. Cancel this request and verify the case again.'}
+    </p>
+  ) : (
+    <p>
+      {es
+        ? 'Espera a que el procesador confirme que no hay disputas.'
+        : 'Wait for the processor to confirm there are no disputes.'}
+    </p>
+  )
+}
+
 export function HoldRelease({ es, chargeId, review, own }: Props) {
   const router = useRouter()
   const [busy, start] = useTransition()
@@ -74,47 +111,24 @@ export function HoldRelease({ es, chargeId, review, own }: Props) {
       aria-label={title}
     >
       <strong>{title}</strong>
-      {refund ? (
-        <>
-          <p>{refundReasons[review.reason][es ? 1 : 0]}</p>
-          {review.request && (
-            <p data-pw='verified-refunds'>
-              {es ? 'Total de reembolsos verificados' : 'Verified refund total'} ·{' '}
-              {formatUSD(es ? 'es' : 'en')(review.request.refundCents)}
-            </p>
-          )}
-          <small>
-            {es
-              ? 'Compara los reembolsos del procesador con la contabilidad. Al aprobar, se verifican de nuevo y se registran los reembolsos liquidados que faltan. No se envía dinero.'
-              : 'Compare processor refunds with the ledger. Approval rechecks the evidence and records missing settled refunds. It never initiates a refund.'}
-          </small>
-        </>
-      ) : clear ? (
-        <small>
-          {es
-            ? 'El procesador ya no indica disputas. Verifica el caso y registra los débitos confirmados antes de levantar la retención. Esta acción no transfiere dinero.'
-            : 'The processor now reports no disputes. Verify the case and record any confirmed debits before releasing the hold. Release does not move money.'}
-        </small>
-      ) : request ? (
-        <p>
-          {es
-            ? 'La información de la disputa cambió. Cancela esta solicitud y vuelve a verificar el caso.'
-            : 'The dispute evidence changed. Cancel this request and verify the case again.'}
-        </p>
-      ) : (
-        <p>
-          {es
-            ? 'Espera a que el procesador confirme que no hay disputas.'
-            : 'Wait for the processor to confirm there are no disputes.'}
-        </p>
-      )}
+      <ReviewDetails
+        review={review}
+        es={es}
+      />
       {request ? (
         <>
           <p>
             {es ? 'Referencia de verificación' : 'Verification reference'} ·{' '}
             <code data-pw='release-reference'>{request.verificationReference}</code>
           </p>
-          {own && clear && (
+          {request.stale && (
+            <p>
+              {es
+                ? 'Los permisos cambiaron. Cancela la solicitud y vuelve a verificar el caso.'
+                : 'Permissions changed. Cancel this request and verify the case again.'}
+            </p>
+          )}
+          {!request.stale && own && clear && (
             <small>
               {es
                 ? 'Otro administrador debe aprobar la solicitud.'
@@ -122,7 +136,7 @@ export function HoldRelease({ es, chargeId, review, own }: Props) {
             </small>
           )}
           <div className='row'>
-            {clear && !own && (
+            {!request.stale && clear && !own && (
               <Button
                 data-pw='release-approve'
                 type='button'

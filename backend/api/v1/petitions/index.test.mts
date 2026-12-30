@@ -1,12 +1,9 @@
+import { signIn } from '../session-fixture.mts'
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test'
 import sql from 'sql-template-strings'
 import { psql } from '../../../data-stores/psql/index.mts'
 import { sessionValkeyClient } from '../../../data-stores/valkey/clients.mts'
-import {
-  revokeSession,
-  startChallenge,
-  verifyChallenge,
-} from '../../../services/accounts/index.mts'
+import { revokeSession } from '../../../services/accounts/index.mts'
 import { attachCard } from '../../../services/payments/cards.mts'
 import { approveCompletion } from '../../../services/petitions/completion.mts'
 import { createPetition } from '../../../services/petitions/create.mts'
@@ -28,27 +25,16 @@ const path = `/petitions/${petitionId}`
 const pledge = { charityId, usdCents: 1234 }
 const previousPreview = process.env.FUNRAISE_PREVIEW
 
-async function member(name: string) {
-  const challenge = await startChallenge(`${Bun.randomUUIDv7()}@example.test`, name, 'en')
-  const login = await verifyChallenge(challenge.challengeId, challenge.code)
-  if (!login) throw new Error('Sign-in failed')
-  return {
-    id: login.account.id,
-    session: login.session,
-    cookie: `funraise-session=${login.session}`,
-  }
-}
-
-type Member = Awaited<ReturnType<typeof member>>
+type Member = Awaited<ReturnType<typeof signIn>>
 let owner: Member
 let admin: Member
 let moderator: Member
 
 beforeAll(async () => {
   process.env.FUNRAISE_PREVIEW = '1'
-  owner = await member('Owner')
-  admin = await member('Admin')
-  moderator = await member('Moderator')
+  owner = await signIn('Owner')
+  admin = await signIn('Admin')
+  moderator = await signIn('Moderator')
   await attachCard(owner.id, 'fake-valid-nonce')
   await using tx = await psql.beginTransaction()
   await tx(
@@ -78,6 +64,10 @@ beforeAll(async () => {
     charityIds: [charityId],
   })
   await tx.commit()
+  ;[admin, moderator] = await Promise.all([
+    signIn('Admin', admin.email),
+    signIn('Moderator', moderator.email),
+  ])
 })
 
 afterAll(async () => {

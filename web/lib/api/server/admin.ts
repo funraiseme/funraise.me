@@ -66,6 +66,7 @@ export type Charge = {
     verificationReference: string
     requestedBy: string
     approved: boolean
+    stale: boolean
   } | null
   id: string
   petitionId: string
@@ -78,7 +79,12 @@ export type Charge = {
   disputeReview: {
     id: string
     clear: boolean
-    request: { id: string; requestedBy: string; verificationReference: string } | null
+    request: {
+      id: string
+      requestedBy: string
+      verificationReference: string
+      stale: boolean
+    } | null
   } | null
   refundReview: 'sale' | 'credits' | 'ledger' | null
   refundRequest: {
@@ -86,6 +92,7 @@ export type Charge = {
     requestedBy: string
     verificationReference: string
     refundCents: string
+    stale: boolean
   } | null
   refundedCents: string
   requestedAt: string

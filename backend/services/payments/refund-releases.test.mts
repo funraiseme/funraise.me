@@ -84,6 +84,7 @@ test('independent refund approval reconciles only missing credits once and prese
   expect((await heldCharge(id))?.refundRequest).toEqual({
     id: request,
     requestedBy: admin,
+    stale: false,
     verificationReference: 'case-42',
     refundCents: '202',
   })
@@ -98,8 +99,14 @@ test('independent refund approval reconciles only missing credits once and prese
   expect((await heldCharge(id))?.refundRequest?.id).toBe(request)
   expect((await pledgeHistory(owner)).pledges[0].refundedCents).toBe('103')
   await write(sql`/* restoreRefundProposer */ UPDATE users SET role='admin' WHERE id=${admin}`)
-  expect((await Promise.all([approve(), approve()])).filter(Boolean)).toHaveLength(1)
   expect(await approve()).toBe(false)
+  expect((await heldCharge(id))?.refundRequest?.stale).toBe(true)
+  expect(await decideRefundRelease(reviewer, id, request, 'cancel')).toBe(true)
+  const replacement = await requestRefundRelease(admin, id, 'case-42')
+  if (!replacement) throw new Error('Expected fresh proposal')
+  const accept = () => decideRefundRelease(reviewer, id, replacement, 'approve')
+  expect((await Promise.all([accept(), accept()])).filter(Boolean)).toHaveLength(1)
+  expect(await accept()).toBe(false)
   expect(await heldCharge(id)).toBeUndefined()
   expect((await paymentOperations('disputes')).items.some(row => row.id === id)).toBe(true)
   expect(await requestGrant(admin, id, 100, 'grant-check')).toBeNull()
@@ -119,7 +126,7 @@ test('independent refund approval reconciles only missing credits once and prese
   expect(find).toHaveBeenCalledWith(second.id)
   const audit = await write(sql`/* approvedRefundAudit */
     SELECT verification_reference FROM refund_releases
-    WHERE id = ${request} AND charge_id = ${id} AND requested_by_user_id = ${admin}
+    WHERE id = ${replacement} AND charge_id = ${id} AND requested_by_user_id = ${admin}
       AND approved_by_user_id = ${reviewer} AND approved_at IS NOT NULL AND cancelled_at IS NULL
   `)
   expect(audit.rows).toEqual([{ verification_reference: 'case-42' }])

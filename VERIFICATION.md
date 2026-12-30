@@ -44,8 +44,8 @@ For subsequent changes use the same command with `--operation grant` or
 administrator** authorizing the change. The trusted database operator must verify
 that authorization independently. An ID alone does not authenticate anyone.
 The target must be an active verified member for a grant or an administrator
-for revocation. Rehearse without `--apply` first. Revocation restores member
-access on the next request. Verify both the role and the new decision event.
+for revocation. Rehearse without `--apply` first. Role changes require a new sign-in. Revocation restores member
+access after sign-in. Verify both the role and the new decision event.
 Keep at least two administrators available for financial approvals. Simultaneous
 changes involving the same accounts can fail immediately. Recheck the current
 roles and audit log before trying again. Loss of all administrators requires
@@ -55,6 +55,20 @@ For a disposable CLI test, create a **new** PostgreSQL database named
 `voucha-tmp-fr-bootstrap-<suffix>`, point `DATABASE_URL` at it and run
 `bun run check:bootstrap`. Drop that test database after the run. The test
 leaves permanent synthetic audit entries and refuses populated installations.
+
+### Role changes and outstanding decisions
+
+Drain pre-0480 API builds and retire old payment import binaries before enabling
+role changes. Use the new builds for rollback as well. Existing sessions and
+pending sign-in codes expire at the transition. Sign in with a new email code
+after each role change, including bootstrap. A rehearsal leaves sessions intact.
+
+Cancel and recreate unpaid grant requests and unresolved refund or dispute
+release requests made before migration 0480. They lack a recorded role version.
+Revoking a proposer or grant approver also invalidates their outstanding
+decisions, even after a new grant of the same role. These requests stay
+visible for cancellation and do not contribute to approved amounts.
+Completed transfers and released holds keep their original audit records.
 
 ## Retention and offline release checks
 
@@ -189,7 +203,7 @@ changed paths for the local command inventory.
   check evaluates the installed production graph for the current OS and architecture.
 - Database changes require reviewing the schema catalog and SQL inventories. The
   feed materializes one bounded page before aggregating beneficiaries with a lateral
-  join. The lock inventory covers seventeen lock and wait-policy entries. Review alerts about unresolved
+  join. The lock inventory covers eighteen lock and wait-policy entries. Review alerts about unresolved
   transaction helpers and procedural migration bodies manually.
 - Playwright uses monitored fixtures with separate Chromium, Firefox and WebKit CI jobs. Browser errors, missed routes,
   uncovered selectors and duplicate identifiers fail the run. Retries are disabled.
@@ -199,11 +213,11 @@ Vouchington-only services are outside this repository's current build.
 
 ## SQL advisory review
 
-The current scan leaves 71 SQL advisories visible. The UUID predicate, OFFSET and
+The current scan leaves 72 SQL advisories visible. The UUID predicate, OFFSET and
 SQL shape checks each flag the same eight procedural migration blocks for enum creation and
 a deferred foreign key. These blocks contain no transformed UUID predicates or
 OFFSET clauses or banned query shapes. Runtime pagination queries still fail
-closed on unresolved SQL. Seven helper calls have unresolved transaction membership and 35 queries
+closed on unresolved SQL. Eight helper calls have unresolved transaction membership and 35 queries
 cannot be fully recovered. The closure and administrator checks cross transaction boundaries the analyzer
 cannot fully trace. The suspension lock and write share one SQL statement.
 Autocommit releases the lock only after that statement finishes.
@@ -226,7 +240,11 @@ the same charge lock. Refund approval removes the hold and records missing credi
 in one transaction. A mismatch rolls back the decision and all new entries. The worker locks the charge before recording dispute evidence
 so approval cannot race an invalidation. All processor lookups precede these locks. Take shared verification locks
 in charity ID order after charge locks to keep the beneficiary eligible through
-commit. Cancellation needs only the charge lock so a revoked grant can be closed. Publishing passes the transaction to the
+commit. After locking charges and before checking charity verification, take
+shared locks in UUID order on the acting administrator and any active administrators
+on pending requests. This prevents a role change during validation and recording.
+Cancellation skips beneficiary checks and allows another administrator to cancel
+a stale proposal. Publishing passes the transaction to the
 petition creator. Review these paths when changing transaction boundaries. Removing
 a parent lock can allow competing writes to different child rows.
 
@@ -248,6 +266,13 @@ Account, deadline and payment tests cover localized email copy.
 See the [payment operations profile](docs/PERFORMANCE.md) and
 [policy review](docs/POLICY-REVIEW.md) for measurements and scope decisions.
 
+Run `bun run test:campaign` on its own fresh preview database. It applies migrations, seeds
+99,998 settlements, refreshes planner statistics after the bulk insert and races
+two deliveries for each of the remaining two pledges. The test compares the
+complete ordered 100,000-row report with the ledger and checks receipts and both
+charity balances. Keeping this database separate avoids changing the query plans
+for small fixtures. This measures ledger scale, not sustained gateway throughput.
+
 Run `bun run test:resilience` on an isolated migrated preview database with dedicated
 Valkey. Read benchmarks exercise feed and search pagination over 5,000 discussions
 and compare public and monthly accounting over 5,001 movements. A 512-pledge burst
@@ -260,7 +285,10 @@ disconnect the processor after a durable claim. The worker interruption test exi
 and before recording a gateway response. A replacement worker must leave
 the charge unresolved until settlement evidence arrives. The restore rehearsal
 disconnects an uncommitted schema change on the restored copy and verifies
-that every table fingerprint still matches. No live service is stopped.
+that every table fingerprint still matches. A lost-delivery rehearsal removes the queued job,
+advances its persisted enqueue timestamp past the redelivery interval and races
+the original with the replacement. Only one attempt may enter the preview gateway.
+No live service is stopped.
 
 The sustained load test interleaves public reads with 32 waves of 128 pledges
 from 2,048 donors and checks both charities' totals and distinct donor counts.

@@ -1,15 +1,16 @@
+import { grantAllocations } from '../admin/allocations.mts'
 import { decisions } from '../admin/audit.mts'
 import { bootstrapAdmin } from '../admin/bootstrap.mts'
 import { expect, test } from 'bun:test'
 import sql from 'sql-template-strings'
-import { write } from '../../data-stores/psql/index.mts'
+import { beginTransaction, write } from '../../data-stores/psql/index.mts'
 import { paymentOperations } from '../admin/payments.mts'
 import { approveCompletion } from '../petitions/completion.mts'
 import { pledgeCard } from '../petitions/pledge.mts'
 import { paymentAccounting } from './accounting.mts'
 import { attachCard } from './cards.mts'
 import { collectionFixture } from './collection-fixture.mts'
-import { decideGrant, requestGrant } from './grants.mts'
+import { decideGrant, lockSettledCharges, requestGrant } from './grants.mts'
 import { recordDeduction } from './import.mts'
 
 const {
@@ -106,6 +107,27 @@ test('a grant requires two active administrators and stays out of the public led
   expect(JSON.stringify(items)).not.toContain(verification)
 })
 
+const expectRoleConflict = (operator: string) =>
+  expect(
+    bootstrapAdmin({
+      operation: 'grant',
+      operator,
+      member: owner,
+      email: 'payments@example.test',
+      apply: false,
+    }),
+  ).rejects.toMatchObject({ code: '55P03' })
+
+test('payment decisions hold the proposer and reviewer roles until commit', async () => {
+  const charge = await settledCharge()
+  expect(await requestGrant(admin, charge, 400, 'case-lock')).not.toBeNull()
+  await using tx = await beginTransaction()
+  expect(await lockSettledCharges(tx, [charge], reviewer)).toBe(true)
+  await expectRoleConflict(admin)
+  await expectRoleConflict(reviewer)
+  await tx.rollback()
+})
+
 test('a revoked proposer blocks approval but a remaining administrator can cancel the stale grant', async () => {
   const charge = await settledCharge()
   const change = { operator: reviewer, member: admin, apply: true, email: 'grants@example.test' }
@@ -120,12 +142,28 @@ test('a revoked proposer blocks approval but a remaining administrator can cance
   if (!id) throw new Error('Expected a grant')
   expect(await bootstrapAdmin({ ...change, operation: 'revoke' })).toBe(true)
   expect(await decideGrant(reviewer, charge, id, 'approve')).toBe(false)
+  expect(await bootstrapAdmin({ ...change, operation: 'grant' })).toBe(true)
+  expect(await decideGrant(reviewer, charge, id, 'approve')).toBe(false)
   expect(await decideGrant(reviewer, charge, id, 'cancel')).toBe(true)
+  expect(await bootstrapAdmin({ ...change, operation: 'revoke' })).toBe(true)
   const replacement = await requestGrant(reviewer, charge, 400, 'replacement')
   if (!replacement) throw new Error('Expected a replacement grant')
   expect(await decideGrant(admin, charge, replacement, 'approve')).toBe(false)
   expect(await bootstrapAdmin({ ...change, operation: 'grant' })).toBe(true)
   expect(await decideGrant(admin, charge, replacement, 'approve')).toBe(true)
+  const report = file({ ...payment(charge), grantId: replacement })
+  expect(await bootstrapAdmin({ ...change, operation: 'revoke' })).toBe(true)
+  await expect(recordDeduction(reviewer, report)).rejects.toThrow('Unapproved grant allocation')
+  expect(await bootstrapAdmin({ ...change, operation: 'grant' })).toBe(true)
+  await expect(recordDeduction(reviewer, report)).rejects.toThrow('Unapproved grant allocation')
+  expect((await paymentOperations('grants', undefined, charity)).items[0]?.grant).toMatchObject({
+    stale: true,
+    approved: false,
+  })
+  expect((await grantAllocations()).items).toContainEqual(
+    expect.objectContaining({ id: charity, approvedCents: '0', outstanding: 1 }),
+  )
+  expect(await decideGrant(reviewer, charge, replacement, 'cancel')).toBe(true)
   expect((await paymentAccounting(petition))?.charities[0].balanceCents).toBe('1000')
 })
 

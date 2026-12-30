@@ -11,6 +11,10 @@
         reason: Immutable audit snapshot of the operator UUID at decision time. It outlives the login account.
       - object: column:admin_decision_events.record_key
         reason: Immutable audit snapshot of the affected UUID. Moderation can remove or replace the original record.
+      - object: column:statement_events.record_key
+        reason: Immutable statement evidence must survive deletion of the original petition.
+      - object: column:statement_events.operator_key
+        reason: Immutable attesting operator snapshot must survive removal of the login account.
       - object: column:post_images.storage_key
         reason: UUIDv7 identifies a private image object in S3 outside PostgreSQL.
     compositePrimaryKeys:

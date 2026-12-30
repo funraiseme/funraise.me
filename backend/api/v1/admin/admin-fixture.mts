@@ -1,23 +1,13 @@
+import { signIn } from '../session-fixture.mts'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { afterAll, beforeAll, expect } from 'bun:test'
 import { createApp } from '@jongleberry/api-server'
 import sql from 'sql-template-strings'
 import { psql } from '../../../data-stores/psql/index.mts'
-import {
-  revokeSession,
-  startChallenge,
-  verifyChallenge,
-} from '../../../services/accounts/index.mts'
+import { revokeSession } from '../../../services/accounts/index.mts'
 import { createPetition } from '../../../services/petitions/create.mts'
 import { registerAdminRoutes } from './index.mts'
-
-async function verifiedUser(name: string) {
-  const login = await startChallenge(`${Bun.randomUUIDv7()}@example.test`, name, 'en')
-  const result = await verifyChallenge(login.challengeId, login.code)
-  if (!result) throw new Error('Test account unavailable')
-  return { id: result.account.id, session: result.session }
-}
 
 export function adminFixture() {
   if (!new URL(process.env.DATABASE_URL ?? '').pathname.startsWith('/voucha-tmp-')) {
@@ -31,7 +21,7 @@ export function adminFixture() {
   const petitionId = Bun.randomUUIDv7()
   let base: string
 
-  type Actor = Awaited<ReturnType<typeof verifiedUser>>
+  type Actor = Awaited<ReturnType<typeof signIn>>
   let admin: Actor
   let member: Actor
   let reviewer: Actor
@@ -44,10 +34,10 @@ export function adminFixture() {
     if (!address || typeof address === 'string') throw new Error('Missing admin listener')
     base = `http://127.0.0.1:${address.port}/api/v1/admin`
     const accounts = await Promise.all([
-      verifiedUser('Admin'),
-      verifiedUser('Member'),
-      verifiedUser('Reviewer'),
-      verifiedUser('Limited admin'),
+      signIn('Admin'),
+      signIn('Member'),
+      signIn('Reviewer'),
+      signIn('Limited admin'),
     ])
     ;[admin, member, reviewer, limitedAdmin] = accounts
     await using tx = await psql.beginTransaction()
@@ -65,6 +55,11 @@ export function adminFixture() {
       charityIds: [charityId],
     })
     await tx.commit()
+    ;[admin, reviewer, limitedAdmin] = await Promise.all([
+      signIn('Admin', admin.email),
+      signIn('Reviewer', reviewer.email),
+      signIn('Limited admin', limitedAdmin.email),
+    ])
   })
 
   afterAll(async () => {

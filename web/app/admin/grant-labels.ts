@@ -1,5 +1,13 @@
 export const grantLabels = {
   en: {
+    approved: 'Grant approved',
+    requested: 'Grant requested',
+    identifier: 'Grant ID',
+    bank: 'Bank verification',
+    amount: 'Grant amount (USD)',
+    expired: 'Authorization expired',
+    reapply: 'Permissions changed. Cancel this request and submit a new one.',
+    record: 'Approval does not transfer funds. Record the payment separately using the grant ID.',
     approve: 'Approve grant',
     cancel: 'Cancel grant',
     request: 'Request grant',
@@ -8,6 +16,15 @@ export const grantLabels = {
     retry: 'Check the grant status before retrying.',
   },
   es: {
+    approved: 'Subvención aprobada',
+    requested: 'Subvención solicitada',
+    identifier: 'ID de subvención',
+    bank: 'Verificación bancaria',
+    amount: 'Importe de la subvención (USD)',
+    expired: 'Autorización caducada',
+    reapply: 'Los permisos cambiaron. Cancela la solicitud y crea una nueva.',
+    record:
+      'La aprobación no transfiere dinero. Registra el pago por separado con el ID de subvención.',
     approve: 'Aprobar subvención',
     cancel: 'Cancelar subvención',
     request: 'Solicitar subvención',

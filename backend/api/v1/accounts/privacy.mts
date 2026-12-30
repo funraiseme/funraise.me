@@ -44,7 +44,8 @@ export function registerPrivacy(app: Application, preview: boolean) {
     if (body.confirm !== true || typeof body.id !== 'string' || Object.keys(body).length !== 2)
       return ctx.throw(422, 'Confirmation required')
     if (body.id !== 'all') uuid(ctx, body.id)
-    if (!(await endSessions(user.id, body.id))) return ctx.throw(404, 'No active session')
+    if (!(await endSessions(user.id, body.id, ctx.cookies.get('funraise-session'))))
+      return ctx.throw(404, 'No active session')
     return body.id === 'all' ? logout(ctx, preview) : ctx.json({ ok: true })
   })
   app.route('/api/v1/me/export').get(async ctx => {

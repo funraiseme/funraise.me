@@ -35,8 +35,8 @@ async function queueCounts() {
         WHERE resolution IS NULL LIMIT 101) pending) AS reports,
       (SELECT count(*)::int FROM (SELECT id FROM charity_applications
         WHERE approved_at IS NULL AND rejected_at IS NULL AND revoked_at IS NULL LIMIT 101) pending) AS charities,
-      (SELECT count(*)::int FROM (SELECT id FROM grant_requests
-        WHERE approved_at IS NULL AND cancelled_at IS NULL AND entry_id IS NULL LIMIT 101) pending) AS grants,
+      (SELECT count(*)::int FROM (SELECT id FROM view_pending_grants
+        WHERE approved_at IS NULL OR stale LIMIT 101) pending) AS grants,
       (SELECT count(*)::int FROM (SELECT charge_id FROM view_payment_reviews LIMIT 101) pending) AS reviews,
       (SELECT count(*)::int FROM (SELECT id FROM vault_removals LIMIT 101) pending) AS removals,
       (SELECT count(*)::int FROM (SELECT id FROM vault_removals

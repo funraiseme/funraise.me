@@ -36,6 +36,7 @@
         [bun, run, coverage],
         [bun, run, standards],
         [bun, run, test:resilience],
+        [bun, run, test:campaign],
         [bun, run, check:bootstrap],
         [bun, run, test:bootstrap],
         [bun, run, check:import],

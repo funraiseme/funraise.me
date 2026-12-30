@@ -91,6 +91,15 @@ jobs:
       - run: bun run test:resilience
         if: matrix.browser == 'chromium'
         timeout-minutes: 2
+      - name: Reconcile a 100000-pledge campaign on a separate ledger
+        if: matrix.browser == 'chromium'
+        timeout-minutes: 2
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -u postgres "$PG_CONTAINER" createdb voucha-tmp-fr-campaign-ci
+          export DATABASE_URL="${DATABASE_URL%/*}/voucha-tmp-fr-campaign-ci"
+          bun run test:campaign
       - run: bun run build:api
         timeout-minutes: 2
       - run: bun run build:worker

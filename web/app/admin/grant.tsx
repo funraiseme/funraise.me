@@ -24,7 +24,7 @@ export function Grant({ chargeId, es, grant, own, held, availableCents }: Props)
   const [busy, start] = useTransition()
   const [error, setError] = useState('')
   const insufficient = BigInt(availableCents) < BigInt(grant?.cents ?? '1')
-  const eligible = !held && !insufficient
+  const eligible = !held && !insufficient && !grant?.stale
 
   function save(change: () => Promise<unknown>) {
     if (busy) return
@@ -89,23 +89,20 @@ export function Grant({ chargeId, es, grant, own, held, availableCents }: Props)
       {grant ? (
         <>
           <p>
-            {grant.approved ? (
-              <strong data-pw='grant-approved'>
-                {es ? 'Subvención aprobada' : 'Grant approved'}
-              </strong>
-            ) : es ? (
-              'Subvención solicitada'
+            {grant.stale ? (
+              labels.expired
+            ) : grant.approved ? (
+              <strong data-pw='grant-approved'>{labels.approved}</strong>
             ) : (
-              'Grant requested'
+              labels.requested
             )}{' '}
             · {money(grant.cents)}
           </p>
           <small>
-            {es ? 'ID de subvención' : 'Grant ID'} · <code data-pw='grant-id'>{grant.id}</code>
+            {labels.identifier} · <code data-pw='grant-id'>{grant.id}</code>
           </small>
           <small>
-            {es ? 'Verificación bancaria' : 'Bank verification'} ·{' '}
-            <code>{grant.verificationReference}</code>
+            {labels.bank} · <code>{grant.verificationReference}</code>
           </small>
           {insufficient && (
             <p>
@@ -114,18 +111,14 @@ export function Grant({ chargeId, es, grant, own, held, availableCents }: Props)
                 : 'Insufficient funds. Review the request.'}
             </p>
           )}
-          {!grant.approved && own && (
+          {!grant.stale && !grant.approved && own && (
             <p>
               {es
                 ? 'Otro administrador debe aprobar la solicitud.'
                 : 'Another administrator must approve this request.'}
             </p>
           )}
-          <small>
-            {es
-              ? 'La aprobación no transfiere dinero. Registra el pago por separado con el ID de subvención.'
-              : 'Approval does not transfer funds. Record the payment separately using the grant ID.'}
-          </small>
+          {grant.stale ? <p>{labels.reapply}</p> : <small>{labels.record}</small>}
           <div className='row'>
             {!grant.approved && !own && eligible && (
               <Button
@@ -156,7 +149,7 @@ export function Grant({ chargeId, es, grant, own, held, availableCents }: Props)
             onSubmit={request}
           >
             <label>
-              {es ? 'Importe de la subvención (USD)' : 'Grant amount (USD)'}
+              {labels.amount}
               <input
                 data-pw='grant-amount'
                 name='amount'

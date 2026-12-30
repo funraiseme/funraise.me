@@ -51,9 +51,9 @@ export async function decideRelease(
       WHERE o.charge_id = d.charge_id AND o.id = ${reviewId} AND d.charge_id = ${chargeId} AND r.charge_id = d.charge_id
         AND r.id = ${requestId} AND r.held_at = d.created_at AND r.cleared_at = o.cleared_at
         AND r.approved_at IS NULL AND r.cancelled_at IS NULL
-        AND (SELECT count(*) FROM users u
-          WHERE u.id IN (r.requested_by_user_id, ${adminId}) AND u.role = 'admin'
-            AND NOT EXISTS (SELECT 1 FROM user_suspensions s WHERE s.user_id = u.id)) = 2
+        AND r.requested_by_user_id <> ${adminId}
+        AND EXISTS (SELECT 1 FROM view_current_authorizations a WHERE a.record_key = r.id
+          AND a.decision = 'request_dispute_release' AND a.operator_key = r.requested_by_user_id)
       RETURNING r.id
     )
     UPDATE dispute_releases SET approved_at = now(), approved_by_user_id = ${adminId}

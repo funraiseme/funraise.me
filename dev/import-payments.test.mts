@@ -19,6 +19,7 @@ async function importReport(
   verified: boolean,
   dryRun = false,
   statementFor?: string,
+  count?: string,
 ) {
   const child = Bun.spawn(
     [
@@ -28,7 +29,10 @@ async function importReport(
       '--file',
       path,
       ...(dryRun ? ['--dry-run'] : []),
-      ...(statementFor !== undefined ? ['--statement-for', statementFor] : []),
+      ...(statementFor !== undefined
+        ? ['--statement-for', statementFor, '--source-at', new Date().toISOString()]
+        : []),
+      ...(count ? ['--ordered-count', count] : []),
       ...(verified ? ['--verified'] : []),
     ],
     { stdout: 'pipe', stderr: 'pipe' },
@@ -197,4 +201,36 @@ test('verified statement mode registers only a digest without importing the move
   expect(diagnostics.problems[0]).toEqual({ row: 2, reason: 'duplicate-reference' })
   expect(diagnostics.problems[1]).toEqual({ row: 3, reason: 'statement-fields' })
   expect((await paymentAccounting(petition))?.charities[0].balanceCents).toBe('2000')
+})
+
+const row = (id: string) =>
+  JSON.stringify({
+    charityId: charity,
+    kind: 'fee',
+    usdCents: 1,
+    eventReference: `adjustment:external-${id}`,
+  })
+
+test('ordered statements reject truncated, duplicate and out-of-order rows without exposing references', async () => {
+  using folder = mkdtempDisposableSync(join(tmpdir(), 'funraise-ordered-'))
+  const path = join(folder.path, 'statement.ndjson')
+  writeFileSync(path, `${row('a')}\n${row('b')}`)
+  const receipt = await importReport(admin, path, true, false, petition, '2')
+  expect(receipt.code).toBe(0)
+  expect(JSON.parse(receipt.stdout).movements).toBe(2)
+  const cases = [
+    [row('a')],
+    [row('a'), row('a')],
+    [row('b'), row('a')],
+    [row('a'), row('b'), row('c')],
+  ]
+  await Promise.all(
+    cases.map(async (input, index) => {
+      const casePath = join(folder.path, `case-${index}.ndjson`)
+      writeFileSync(casePath, `${input.join('\n')}\n`)
+      const rejected = await importReport(admin, casePath, true, false, petition, '2')
+      expect(rejected.code).toBe(1)
+      expect(rejected.stderr).not.toContain('external-')
+    }),
+  )
 })

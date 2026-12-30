@@ -14,7 +14,27 @@ export async function lockSettledCharges(
         AND NOT EXISTS (SELECT 1 FROM user_suspensions AS s WHERE s.user_id = u.id))
     ORDER BY id FOR UPDATE
   `)
-  return locked.rowCount === chargeIds.length
+  if (locked.rowCount !== chargeIds.length) return false
+  // Once the charges are locked, proposals cannot change until commit. Lock
+  // all involved accounts in UUID order, including those on unpaid grants.
+  // lock-reason: prevents: role revocation between authorization and settlement; writer: bootstrapAdmin.
+  const actors = await tx<{ id: string }>(sql`/* lockPaymentAdministrators */
+    WITH participants AS (
+      SELECT ${adminId}::uuid AS user_id
+      UNION ALL SELECT requested_by_user_id FROM grant_requests
+        WHERE charge_id = ANY(${chargeIds}::uuid[]) AND cancelled_at IS NULL AND entry_id IS NULL
+      UNION ALL SELECT approved_by_user_id FROM grant_requests
+        WHERE charge_id = ANY(${chargeIds}::uuid[]) AND cancelled_at IS NULL AND entry_id IS NULL
+      UNION ALL SELECT requested_by_user_id FROM dispute_releases
+        WHERE charge_id = ANY(${chargeIds}::uuid[]) AND cancelled_at IS NULL AND approved_at IS NULL
+      UNION ALL SELECT requested_by_user_id FROM refund_releases
+        WHERE charge_id = ANY(${chargeIds}::uuid[]) AND cancelled_at IS NULL AND approved_at IS NULL
+    )
+    SELECT u.id FROM users u WHERE u.id IN (SELECT user_id FROM participants)
+      AND u.role = 'admin' AND NOT EXISTS (SELECT 1 FROM user_suspensions s WHERE s.user_id = u.id)
+    ORDER BY u.id FOR SHARE
+  `)
+  return actors.rows.some(row => row.id === adminId.toLowerCase())
 }
 
 async function eligible(tx: TransactionQuery, ids: string[]) {
@@ -83,9 +103,9 @@ export async function decideGrant(
     WHERE g.id = ${grantId} AND g.charge_id = ${chargeId} AND c.id = g.charge_id
       AND g.approved_at IS NULL AND g.cancelled_at IS NULL AND g.entry_id IS NULL
       AND v.verified_at = g.charity_verified_at
-      AND (SELECT count(*) FROM users u
-        WHERE u.id IN (g.requested_by_user_id, ${adminId}) AND u.role = 'admin'
-          AND NOT EXISTS (SELECT 1 FROM user_suspensions s WHERE s.user_id = u.id)) = 2
+      AND g.requested_by_user_id <> ${adminId}
+        AND EXISTS (SELECT 1 FROM view_current_authorizations a WHERE a.record_key = g.id
+          AND a.decision = 'request_grant' AND a.operator_key = g.requested_by_user_id)
       AND b.available_minor_units >= g.usd_minor_units
   `)
   if (result.rowCount !== 1) return false
@@ -111,6 +131,7 @@ export async function linkGrants(
       AND e.id = ANY(${entries}::uuid[]) AND e.kind = 'payout' AND g.charge_id = e.charge_id AND g.usd_minor_units = e.usd_minor_units
       AND g.charity_verified_at = v.verified_at AND g.approved_at IS NOT NULL
       AND g.cancelled_at IS NULL AND g.entry_id IS NULL
+      AND EXISTS (SELECT 1 FROM view_pending_grants p WHERE p.id = g.id AND NOT p.stale)
   `)
   if (result.rowCount !== ids.length) throw new Error('Unapproved grant allocation')
 }
