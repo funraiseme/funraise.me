@@ -137,13 +137,14 @@ async function reconcileRefund(row: RefundSale & { started: string }) {
   console.error('Sandbox refund requires review')
 }
 
-export async function reconcileRefunds(cursor: string | null) {
+export async function reconcileRefunds(cursor: string | null, through?: string) {
   if (paymentProvider() !== 'braintree_sandbox') return null
   const { rows } = await write<RefundSale & { started: string }>(sql`/* sandboxRefundSales */
     SELECT statement_timestamp()::text AS started, c.id, c.provider_reference, p.usd_minor_units::text
     FROM payment_charges c JOIN card_pledges p USING (owner_user_id, petition_id, charity_id)
     JOIN payment_methods m USING (owner_user_id, card_id)
     WHERE c.state = 'settled' AND m.provider = 'braintree_sandbox'
+      AND (${through ?? null}::uuid IS NULL OR c.id <= ${through ?? null})
       AND c.id > COALESCE(${cursor}::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
       AND NOT EXISTS (SELECT 1 FROM payment_refund_reviews r WHERE r.charge_id = c.id)
     ORDER BY c.id LIMIT 2

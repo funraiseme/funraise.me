@@ -1,5 +1,20 @@
 # Reconcile donations and grants
 
+## Public petition results
+
+Open a creator's profile and choose **Public results** on a petition. The page and JSON
+download use one read-only PostgreSQL snapshot. Each query reads at most 5,000 pledges,
+withdrawals or ledger entries at a time. Total work grows with the petition's history.
+A supporter pledging to two charities counts once overall and once for each charity.
+Charity shares use current pledged dollars. Settlement rates use current pledge counts.
+A refund changes the balance and leaves the original settlement visible. A pledge edit
+counts the previous amount as withdrawn and the new amount as current.
+
+The statement section reports the last recorded comparison with the registered statement,
+its cutoff and when the result changed. A match can predate later ledger movements.
+A missing, pending or old statement is labeled separately. The public response omits
+donor and operator identities, charge references and statement digests.
+
 ## Compare a statement
 
 Use **Staff → Payments → Compare statement** as an administrator. Select one petition
@@ -40,10 +55,14 @@ the configured SNS topic when it enters alarm.
 
 Every 15 minutes the worker compares settled Braintree sandbox sales and linked
 credits against the ledger. It checks a rolling 24-hour window ending 15 minutes
-ago to allow time for posting. A mismatch triggers a discrepancy alert. Duplicate
-references, unsupported entries, more than 1,000 results or a 30-second timeout
-trigger an unavailable report alert. Neither alert changes balances or retries
-a charge. Review the complete statement above for missing processor rows, older
+ago to allow time for posting. PostgreSQL compares up to 500 entries at a time.
+When a search reaches [Braintree's 50,000 transaction limit](https://developer.paypal.com/braintree/docs/reference/general/searching/search-results/node/),
+the worker splits its time window and checks both halves using
+[minute boundaries](https://developer.paypal.com/braintree/docs/reference/general/searching/search-fields/node/).
+A mismatch triggers a discrepancy alert. A saturated minute, duplicate references
+within a search, unsupported or incomplete results, or a 30-second timeout across
+the check trigger an unavailable report alert. Neither alert changes balances or
+retries a charge. Review the complete statement above for missing processor rows, older
 activity, fees, disputes and grant payouts.
 Investigate each discrepancy with the provider before recording a verified adjustment.
 Use the [refund review process](PAYMENTS.md#release-a-refund-hold) for a quarantined sale.

@@ -1,3 +1,4 @@
+import { runSweepPage } from '../../services/payments/sweep-cursor.mts'
 import { pruneReadNotifications } from '../../services/notifications/retention.mts'
 import { publishHealth, recordQueueFailure } from '../../services/admin/queue-health.mts'
 import { checkCharityRegistry } from '../../services/admin/registry.mts'
@@ -47,16 +48,11 @@ function notify() {
     })
 }
 
-function pagedSweep(run: (cursor: string | null) => Promise<string | null>, failure: string) {
-  let cursor: string | null = null
-  let pending: Promise<void> | undefined
+function scheduledSweep(run: () => Promise<void | null>, failure: string) {
+  let pending: Promise<void | null> | undefined
   return {
     start: () => {
-      pending ??= run(cursor)
-        .then(next => {
-          cursor = next
-          return undefined
-        })
+      pending ??= run()
         .catch(() => console.error(failure))
         .finally(() => {
           pending = undefined
@@ -75,16 +71,28 @@ async function reportQueue() {
   return null
 }
 
-const registry = pagedSweep(checkCharityRegistry, 'IRS registry unavailable')
-const telemetry = pagedSweep(reportQueue, 'Payment queue metrics unavailable')
-const removals = pagedSweep(processVaultRemovals, 'Vault removal sweep failed')
-const statements = pagedSweep(reconcileStatements, 'Verified statement unavailable')
-const processor = pagedSweep(checkProcessorReport, 'Processor report unavailable')
-const refunds = pagedSweep(reconcileRefunds, 'Refund sweep failed')
-const recovery = pagedSweep(recoverPayments, 'Payment recovery sweep failed')
-const settlements = pagedSweep(reconcileSubmitted, 'Settlement sweep failed')
+const registry = scheduledSweep(() => checkCharityRegistry(null), 'IRS registry unavailable')
+const telemetry = scheduledSweep(reportQueue, 'Payment queue metrics unavailable')
+const removals = scheduledSweep(processVaultRemovals, 'Vault removal sweep failed')
+const statements = scheduledSweep(
+  () => runSweepPage('statements', reconcileStatements),
+  'Verified statement unavailable',
+)
+const processor = scheduledSweep(checkProcessorReport, 'Processor report unavailable')
+const refunds = scheduledSweep(
+  () => runSweepPage('refunds', reconcileRefunds),
+  'Refund sweep failed',
+)
+const recovery = scheduledSweep(
+  () => runSweepPage('recovery', recoverPayments),
+  'Payment recovery sweep failed',
+)
+const settlements = scheduledSweep(
+  () => runSweepPage('settlements', reconcileSubmitted),
+  'Settlement sweep failed',
+)
 
-const retention = pagedSweep(async () => {
+const retention = scheduledSweep(async () => {
   const removed = await pruneReadNotifications(process.env.READ_NOTIFICATION_RETENTION_DAYS)
   if (removed) console.info(JSON.stringify({ event: 'read_notifications_removed', removed }))
   return null

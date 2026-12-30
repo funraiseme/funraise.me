@@ -22,7 +22,7 @@ async function reconcile(row: Submitted) {
   `)
 }
 
-export async function reconcileSubmitted(afterId: string | null) {
+export async function reconcileSubmitted(afterId: string | null, through?: string) {
   if (paymentProvider() !== 'braintree_sandbox') return null
   const { rows } = await write<Submitted>(sql`/* submittedCharges */
     SELECT c.id, c.provider_reference, p.usd_minor_units::text
@@ -30,6 +30,7 @@ export async function reconcileSubmitted(afterId: string | null) {
     JOIN card_pledges AS p USING (owner_user_id, petition_id, charity_id)
     JOIN payment_methods AS m USING (owner_user_id, card_id)
     WHERE c.state = 'submitted' AND m.provider = 'braintree_sandbox'
+      AND (${through ?? null}::uuid IS NULL OR c.id <= ${through ?? null})
       AND c.id > COALESCE(${afterId}::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
     ORDER BY c.id LIMIT 4
   `)

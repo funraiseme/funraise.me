@@ -56,4 +56,11 @@ test('a new default card only pays the specific decline the donor authorizes', a
     ['1001', '0'],
   ])
   await expect(page.getByTestId('replace-decline')).toHaveCount(1)
+  const report = await page.request.get(`/api/v1/payments/accounting/${id}`)
+  expect(await report.json()).toMatchObject({
+    accounting: {
+      pledgedCents: '2001',
+      activity: { supporters: 1, pledges: 2, settled: 1, withdrawn: 0 },
+    },
+  })
 })

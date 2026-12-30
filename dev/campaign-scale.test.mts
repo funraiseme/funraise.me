@@ -112,9 +112,14 @@ test('100000 pledges reconcile across both charities after concurrent delivery',
   expect((await statementChecks(null)).rows).toContainEqual(
     expect.objectContaining({ post_id: petition, mismatch: false }),
   )
-  expect((await paymentAccounting(petition))?.charities.map(c => c.balanceCents)).toEqual([
-    '5000000',
-    '10000000',
-  ])
+  const ledger = await paymentAccounting(petition)
+  expect(ledger?.activity).toEqual({
+    supporters: 50000,
+    pledges: 100000,
+    settled: 100000,
+    withdrawn: 0,
+    withdrawnCents: '0',
+  })
+  expect(ledger?.charities.map(c => c.balanceCents)).toEqual(['5000000', '10000000'])
   expect((await pledgeHistory(owner, undefined, 'receipts')).pledges).toHaveLength(2)
 })

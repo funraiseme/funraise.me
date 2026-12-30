@@ -86,11 +86,24 @@ before issuing live receipts. Record charity and bank verification independently
 of topic moderation. Direct-to-charity processing would need separate approval,
 onboarding and reconciliation.
 
+## Worker checkpoints
+
+The worker resumes statement, settlement, refund and uncertain payment scans from
+`payment_sweep_cursors`. Each scan has one row. When a pass starts, the worker
+captures the highest post or charge ID. After each successful page it records
+the last ID examined and that upper bound. The next pass begins at the start,
+including new records and previously unsuccessful individual lookups.
+
+A failed page or interrupted process can repeat work. A worker finishing late
+cannot overwrite newer progress. No database lock spans a gateway request.
+These checks do not initiate sales. Card collection remains a separate job per
+charge. Restore the checkpoints with the rest of PostgreSQL.
+
 ## Sandbox refund reconciliation
 
 On startup and every minute the worker scans up to two settled Braintree sandbox sales
 in charge ID order, wrapping around at the end of the list. Each pass reads up to eight
-credits per sale. The cursor is local to the worker and resets on restart. This polling
+credits per sale. PostgreSQL stores the [scan position](#worker-checkpoints). This polling
 rate is for sandbox volumes. Preview charges are excluded. The worker only uses
 [Braintree transaction lookup](https://developer.paypal.com/braintree/docs/reference/request/transaction/find/node)
 for reconciliation and never requests a refund.

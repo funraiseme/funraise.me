@@ -48,6 +48,12 @@ async function dispatchAfterLostAcknowledgement(second: string) {
     await expect(dispatchCollections()).rejects.toThrow('Acknowledgement lost')
     expect(interrupted).toHaveBeenCalledTimes(1)
     for (const job of interrupted.mock.calls[0][0]) {
+      expect(job.name).toBe('collectPledge')
+      expect(job.data).toStrictEqual({
+        chargeId: expect.any(String),
+        traceparent: expect.any(String),
+      })
+      expect(job.opts?.jobId).toBe(`charge-${job.data.chargeId}`)
       expect(job.opts?.ordering).toEqual({
         key: 'payment-provider',
         concurrency: 4,

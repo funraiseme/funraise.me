@@ -93,6 +93,14 @@
         "braintree_sandbox"
       ]
     },
+    "payment_sweep_names": {
+      "values": [
+        "statements",
+        "refunds",
+        "recovery",
+        "settlements"
+      ]
+    },
     "post_types": {
       "values": [
         "discussion",
@@ -143,6 +151,10 @@
     },
     "fn_update_role_version()": {
       "definition": "CREATE OR REPLACE FUNCTION public.fn_update_role_version()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  INSERT INTO user_role_versions (user_id, role_version) VALUES (NEW.id, 1)\n    ON CONFLICT (user_id) DO UPDATE SET role_version = user_role_versions.role_version + 1;\n  RETURN NEW;\nEND;\n$function$\n",
+      "returnsSet": false
+    },
+    "fn_update_updated_at()": {
+      "definition": "CREATE OR REPLACE FUNCTION public.fn_update_updated_at()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  NEW.updated_at := GREATEST(clock_timestamp(), OLD.updated_at + interval '1 microsecond');\n  RETURN NEW;\nEND;\n$function$\n",
       "returnsSet": false
     }
   },
@@ -701,6 +713,48 @@
               "column": "petition_id",
               "descending": false,
               "expression": "petition_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "charity_id",
+              "descending": false,
+              "expression": "charity_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_card_pledges__petition_supporters": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_card_pledges__petition_supporters ON public.card_pledges USING btree (petition_id, owner_user_id, charity_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "petition_id",
+              "descending": false,
+              "expression": "petition_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "owner_user_id",
+              "descending": false,
+              "expression": "owner_user_id",
               "nullsFirst": false,
               "opclass": "pg_catalog.uuid_ops",
               "orderingSupported": true
@@ -4967,6 +5021,39 @@
           "unique": false,
           "valid": true
         },
+        "idx_payment_charges__petition_id_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_payment_charges__petition_id_id ON public.payment_charges USING btree (petition_id, id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "petition_id",
+              "descending": false,
+              "expression": "petition_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
         "idx_payment_charges__ready": {
           "accessMethod": "btree",
           "constraintBacked": false,
@@ -6382,6 +6469,114 @@
         "policyDetails": {}
       },
       "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "payment_sweep_cursors": {
+      "checkConstraints": {
+        "ck_payment_sweep_cursors__position": {
+          "definition": "CHECK ((((cursor_record_key IS NULL) AND (sweep_upper_bound_record_key IS NULL)) OR ((cursor_record_key IS NOT NULL) AND (sweep_upper_bound_record_key IS NOT NULL) AND (cursor_record_key < sweep_upper_bound_record_key))))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "cursor_record_key": {
+          "collation": null,
+          "comment": "Last processed petition or charge position. Null starts a new pass.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 2
+        },
+        "sweep_name": {
+          "collation": null,
+          "comment": "Worker scan that resumes this pass.",
+          "dataType": "payment_sweep_names",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "sweep_upper_bound_record_key": {
+          "collation": null,
+          "comment": "Inclusive final position frozen for this pass so new rows cannot indefinitely postpone a revisit.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 3
+        },
+        "updated_at": {
+          "collation": null,
+          "comment": "Last checkpoint change, compared at full precision to reject late results from another worker.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "CURRENT_TIMESTAMP",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 4
+        }
+      },
+      "comment": "One checkpoint for each repeating worker scan. Provider and ledger operations can replay after an interruption.",
+      "foreignKeys": {},
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "pk_payment_sweep_cursors": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_payment_sweep_cursors ON public.payment_sweep_cursors USING btree (sweep_name)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "sweep_name",
+              "descending": false,
+              "expression": "sweep_name",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.enum_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "sweep_name"
+        ],
+        "definition": "PRIMARY KEY (sweep_name)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {
+        "trigger_payment_sweep_cursors_updated_at": {
+          "definition": "CREATE TRIGGER trigger_payment_sweep_cursors_updated_at BEFORE UPDATE ON public.payment_sweep_cursors FOR EACH ROW EXECUTE FUNCTION fn_update_updated_at()"
+        }
+      },
       "uniqueConstraints": {},
       "varcharComparisonCompetitors": [],
       "varcharComparisonOverloads": [],
@@ -8689,6 +8884,39 @@
               "column": "charity_id",
               "descending": false,
               "expression": "charity_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_revoked_pledges__petition_id_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_revoked_pledges__petition_id_id ON public.revoked_pledges USING btree (petition_id, id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "petition_id",
+              "descending": false,
+              "expression": "petition_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
               "nullsFirst": false,
               "opclass": "pg_catalog.uuid_ops",
               "orderingSupported": true

@@ -88,17 +88,19 @@ async function ledgerDigest(
   return hash.update(']').digest('hex')
 }
 
-async function comparisons(cursor: string | null) {
+async function comparisons(cursor: string | null, through?: string) {
   await using tx = await beginTransaction()
   await tx(sql`/* statementSnapshot */ SET TRANSACTION ISOLATION LEVEL REPEATABLE READ`)
   const targets = await tx<Target>(sql`/* reconcileVerifiedStatements */
     WITH monitored AS (
       (SELECT post_id FROM verified_statements
       WHERE (${cursor}::uuid IS NULL OR post_id > ${cursor})
+        AND (${through ?? null}::uuid IS NULL OR post_id <= ${through ?? null})
       ORDER BY post_id LIMIT 32)
       UNION
       (SELECT r.petition_id FROM collection_requests r
       WHERE (${cursor}::uuid IS NULL OR r.petition_id > ${cursor})
+        AND (${through ?? null}::uuid IS NULL OR r.petition_id <= ${through ?? null})
         AND EXISTS (SELECT 1 FROM payment_charges c WHERE c.petition_id=r.petition_id AND c.state='settled')
       ORDER BY r.petition_id LIMIT 32)
       ORDER BY post_id LIMIT 32
@@ -136,8 +138,8 @@ export async function statementChecks(cursor: string | null) {
   }
 }
 
-export async function reconcileStatements(cursor: string | null) {
-  const { rows, nextCursor } = await comparisons(cursor)
+export async function reconcileStatements(cursor: string | null, through?: string) {
+  const { rows, nextCursor } = await comparisons(cursor, through)
   const checks = rows.filter(row => row.previous)
   if (checks.length)
     await write(sql`/* recordStatementTransitions */

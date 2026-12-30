@@ -73,6 +73,13 @@ test('readers filter trending petitions by topic and explore the author’s publ
   await expect(page.getByRole('heading', { name: 'River' })).toBeVisible()
   const contributions = page.getByTestId('member-contribution')
   await expect(contributions.filter({ hasText: 'Pine & Peak' })).toBeVisible()
+  await page
+    .getByRole('article')
+    .filter({ hasText: 'Pine & Peak' })
+    .getByTestId('member-petition-report')
+    .click()
+  await expect(page.getByRole('heading', { name: 'Petition activity' })).toBeVisible()
+  await page.goBack()
   await page.getByTestId('member-tab').filter({ hasText: 'Discussions' }).click()
   await expect(contributions.filter({ hasText: 'repair program' })).toBeVisible()
   await page.getByTestId('member-tab').filter({ hasText: 'Replies' }).click()

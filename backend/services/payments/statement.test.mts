@@ -64,6 +64,7 @@ test('a statement matches exact settlement and adjustment references and reports
   expect(attested.movements).toBe(5)
   expect(await reconcileStatements(null)).toBeNull()
   expect(signal).not.toHaveBeenCalled()
+  expect((await paymentAccounting(petition))?.reconciliation?.mismatch).toBe(false)
   expect(await registerStatement(admin, petition, file(settlement, ...entries))).toEqual(attested)
   async function checkMissing(omitted: string) {
     await registerStatement(
@@ -114,7 +115,20 @@ test('a statement matches exact settlement and adjustment references and reports
       },
     ],
   })
-  expect(await paymentAccounting(petition)).toEqual(before)
+  const after = await paymentAccounting(petition)
+  if (!before) throw new Error('Missing ledger')
+  expect(before.reconciliation).toBeNull()
+  expect(after).toEqual({
+    ...before,
+    reconciliation: {
+      mismatch: true,
+      stale: false,
+      sourceAt: expect.any(Date),
+      recordedAt: expect.any(Date),
+    },
+  })
+  expect(JSON.stringify(after)).not.toContain(admin)
+  expect(JSON.stringify(after)).not.toContain(attested.digest)
   expect(JSON.stringify(before)).not.toContain(digest)
   expect(JSON.stringify(before)).not.toContain(chargeId)
 })

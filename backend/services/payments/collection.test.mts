@@ -9,7 +9,7 @@ import { createPaymentQueue } from '../../queues/payments/queues.mts'
 import { PAYMENT_QUEUE } from '../../queues/payments/config.mts'
 import { openPaymentWorker } from '../../workers/payments/workers.mts'
 import { approveCompletion, requestCollection } from '../petitions/completion.mts'
-import { pledgeCard } from '../petitions/pledge.mts'
+import { pledgeCard, revokePledge } from '../petitions/pledge.mts'
 import { paymentAccounting } from './accounting.mts'
 import { attachCard } from './cards.mts'
 import { collectPledge, recordSettlement } from './charges.mts'
@@ -81,7 +81,16 @@ test('GlideMQ charges the original card once per beneficiary only after admin di
   expect(audit.rowCount).toBe(4)
   expect(await paymentAccounting(admin)).toBeNull()
   const totals = await paymentAccounting(petition)
+  expect(totals?.activity).toEqual({
+    supporters: 1,
+    pledges: 2,
+    settled: 1,
+    withdrawn: 0,
+    withdrawnCents: '0',
+  })
   expect(totals?.charities[0]).toEqual({
+    pledges: 1,
+    pledgedCents: '1200',
     charityId: charity,
     charityName: 'Water',
     settledCents: '1200',
@@ -213,4 +222,22 @@ test('staff see collection blocked by any unverified beneficiary until verificat
   expect((await adminOverview()).counts.collection).toBe(baseline + 1)
   await requestCollection(admin, petition)
   expect((await adminOverview()).counts.collection).toBe(baseline)
+})
+
+test('public results count a supporter once and separate withdrawn pledges', async () => {
+  const card = await attachCard(owner, 'fake-valid-nonce')
+  await pledgeCard(owner, card, petition, charity, 1200)
+  await pledgeCard(owner, card, petition, other, 1775)
+  expect((await paymentAccounting(petition))?.activity.supporters).toBe(1)
+  await revokePledge(owner, petition, charity)
+  const report = await paymentAccounting(petition)
+  expect(report?.activity).toEqual({
+    supporters: 1,
+    pledges: 1,
+    settled: 0,
+    withdrawn: 1,
+    withdrawnCents: '1200',
+  })
+  expect(report?.pledgedCents).toBe('1775')
+  expect(JSON.stringify(report)).not.toContain(owner)
 })

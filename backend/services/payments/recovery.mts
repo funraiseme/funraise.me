@@ -44,7 +44,7 @@ async function reportBacklog() {
   if (result.rowCount) console.error('Payment review backlog')
 }
 
-export async function recoverPayments(cursor: string | null) {
+export async function recoverPayments(cursor: string | null, through?: string) {
   if (paymentProvider() !== 'braintree_sandbox') return null
   const { rows } = await write<Claim>(sql`/* uncertainPaymentClaims */
     SELECT c.id, c.provider_reference, p.usd_minor_units::text
@@ -52,6 +52,7 @@ export async function recoverPayments(cursor: string | null) {
     JOIN payment_methods m USING (owner_user_id, card_id)
     WHERE c.state = 'uncertain' AND m.provider = 'braintree_sandbox'
       AND c.claimed_at < CURRENT_TIMESTAMP - INTERVAL '5 minutes'
+      AND (${through ?? null}::uuid IS NULL OR c.id <= ${through ?? null})
       AND c.id > COALESCE(${cursor}::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
     ORDER BY c.id LIMIT 4
   `)

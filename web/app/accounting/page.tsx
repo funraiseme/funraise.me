@@ -1,9 +1,10 @@
+import { PetitionActivity, Allocation } from './activity'
 import { CharityReport } from './charity'
 import { AnnualReport } from '../../components/annual-report'
 import { labels } from './labels'
 import { MonthPicker } from './month-picker'
 import { MonthlyReport, GlobalDownload } from './monthly'
-import { paymentFields, reportUrl } from './report'
+import { reportUrl } from './report'
 import Link from 'next/link'
 import { allPledges, petitionLedger } from '../../lib/api/server/accounting'
 import { accountState } from '../../lib/api/server/account'
@@ -31,7 +32,6 @@ export async function generateMetadata({ searchParams }: SearchPage) {
 
 async function Detail({ id, locale }: { id: string; locale: Locale }) {
   const ledger = await petitionLedger(id)
-  const money = formatUSD(locale)
   const text = labels[locale]
   return (
     <div
@@ -64,11 +64,12 @@ async function Detail({ id, locale }: { id: string; locale: Locale }) {
         {words[locale].petition} · {id} →
       </Link>
       <p>{text.intro}</p>
-      <div className='summary-total'>
-        {words[locale].pledgeTotal} <b>{money(ledger.pledgedCents)}</b>
-      </div>
+      <PetitionActivity
+        ledger={ledger}
+        locale={locale}
+      />
       <div className='grid'>
-        {ledger.charities.map(({ payment, pledgedCents }) => (
+        {ledger.charities.map(payment => (
           <article
             key={payment.charityId}
             aria-label={payment.charityName}
@@ -83,18 +84,11 @@ async function Detail({ id, locale }: { id: string; locale: Locale }) {
                 {payment.charityName}
               </Link>
             </h2>
-            <dl className='ledger'>
-              <div>
-                <dt>{words[locale].pledgeTotal}</dt>
-                <dd>{money(pledgedCents)}</dd>
-              </div>
-              {paymentFields.map(field => (
-                <div key={field}>
-                  <dt>{text[field]}</dt>
-                  <dd>{money(payment[field])}</dd>
-                </div>
-              ))}
-            </dl>
+            <Allocation
+              charity={payment}
+              total={ledger.pledgedCents}
+              locale={locale}
+            />
           </article>
         ))}
       </div>

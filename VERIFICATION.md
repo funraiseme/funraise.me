@@ -213,11 +213,11 @@ Vouchington-only services are outside this repository's current build.
 
 ## SQL advisory review
 
-The current scan leaves 72 SQL advisories visible. The UUID predicate, OFFSET and
+The current scan leaves 73 SQL advisories visible. The UUID predicate, OFFSET and
 SQL shape checks each flag the same eight procedural migration blocks for enum creation and
 a deferred foreign key. These blocks contain no transformed UUID predicates or
 OFFSET clauses or banned query shapes. Runtime pagination queries still fail
-closed on unresolved SQL. Eight helper calls have unresolved transaction membership and 35 queries
+closed on unresolved SQL. Eight helper calls have unresolved transaction membership and 36 queries
 cannot be fully recovered. The closure and administrator checks cross transaction boundaries the analyzer
 cannot fully trace. The suspension lock and write share one SQL statement.
 Autocommit releases the lock only after that statement finishes.

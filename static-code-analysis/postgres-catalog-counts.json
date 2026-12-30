@@ -1,6 +1,6 @@
 {
   "leaseTables": [],
-  "cursorTables": [],
+  "cursorTables": ["payment_sweep_cursors"],
   "attemptTables": [],
   "attemptResultTables": [],
   "generationColumns": [],
@@ -38,6 +38,7 @@
     "payment_notice_reviews",
     "payment_notification_deliveries",
     "payment_refund_reviews",
+    "payment_sweep_cursors",
     "petition_charities",
     "petition_completions",
     "petition_deadlines",
@@ -68,9 +69,10 @@
   "triggers": [
     "admin_decision_events.trigger_admin_decision_events_reject_mutation",
     "admin_decision_events.trigger_admin_decision_events_reject_truncate",
-    "users.trigger_users_update_role_version",
+    "payment_sweep_cursors.trigger_payment_sweep_cursors_updated_at",
     "statement_events.trigger_statement_events_reject_mutation",
-    "statement_events.trigger_statement_events_reject_truncate"
+    "statement_events.trigger_statement_events_reject_truncate",
+    "users.trigger_users_update_role_version"
   ],
   "indexes": [
     "account_closures.pk_account_closures",
@@ -81,6 +83,7 @@
     "card_pledges.idx_card_pledges__owner_history",
     "card_pledges.idx_card_pledges__owner_user_id_card_id",
     "card_pledges.idx_card_pledges__petition_id_charity_id",
+    "card_pledges.idx_card_pledges__petition_supporters",
     "card_pledges.pk_card_pledges",
     "card_reminders.pk_card_reminders",
     "charity_applications.idx_charity_applications__charity_id_id",
@@ -141,6 +144,7 @@
     "payment_charges.idx_payment_charges__charity_id_id",
     "payment_charges.idx_payment_charges__owner_user_id_petition_id_charity_id",
     "payment_charges.idx_payment_charges__petition_id_charity_id",
+    "payment_charges.idx_payment_charges__petition_id_id",
     "payment_charges.idx_payment_charges__ready",
     "payment_charges.idx_payment_charges__state_id",
     "payment_charges.pk_payment_charges",
@@ -164,6 +168,7 @@
     "payment_notification_deliveries.idx_payment_notification_deliveries__review",
     "payment_notification_deliveries.pk_payment_notification_deliveries",
     "payment_refund_reviews.pk_payment_refund_reviews",
+    "payment_sweep_cursors.pk_payment_sweep_cursors",
     "petition_charities.idx_petition_charities__charity_id",
     "petition_charities.pk_petition_charities",
     "petition_completions.idx_petition_completions__approved_by_id",
@@ -196,6 +201,7 @@
     "refund_releases.uq_refund_releases__open",
     "revoked_pledges.idx_revoked_pledges__owner_user_id_card_id",
     "revoked_pledges.idx_revoked_pledges__petition_id_charity_id",
+    "revoked_pledges.idx_revoked_pledges__petition_id_id",
     "revoked_pledges.idx_revoked_pledges__pledged_at",
     "revoked_pledges.idx_revoked_pledges__revoked_at",
     "revoked_pledges.pk_revoked_pledges",

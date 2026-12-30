@@ -15,18 +15,21 @@
     exemptCappedCursorPageReads: true
     effects: [postgres, valkey]
     allow:
+      # Runs only at exactly 500 buffered rows. Await each full batch to bound
+      # memory and concurrent PostgreSQL queries while streaming Braintree.
+      - { file: backend/services/payments/processor-report.mts, callee: comparePage, line: 105 }
       # Each of four SES responses must persist immediately. A different email's
       # timeout must not lose a successful acknowledgement or cause a resend.
       - { file: backend/services/payments/notifications.mts, callee: deliver, line: 99 }
       # Four independent sales per sweep. Persist each gateway result even when
       # a different order times out or conflicts with an earlier settlement.
-      - { file: backend/services/payments/reconcile.mts, callee: reconcile, line: 37 }
+      - { file: backend/services/payments/reconcile.mts, callee: reconcile, line: 38 }
       # Each of two sales takes its own ledger lock and transaction. A conflict
       # must quarantine that sale without rolling back the other sale's refund.
-      - { file: backend/services/payments/refunds.mts, callee: reconcileRefund, line: 151 }
+      - { file: backend/services/payments/refunds.mts, callee: reconcileRefund, line: 152 }
       # Up to four independent order lookups. A reference collision for one
       # charge must not roll back the other three recoveries.
-      - { file: backend/services/payments/recovery.mts, callee: recoverClaim, line: 58 }
+      - { file: backend/services/payments/recovery.mts, callee: recoverClaim, line: 59 }
 - rule: postgres-sql-statement-policy
   scope: repository
   options:

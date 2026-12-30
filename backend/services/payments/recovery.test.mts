@@ -184,13 +184,18 @@ test('scheduled processor checks flag unposted sales, refunds, mismatched amount
   const api = Object.getPrototypeOf(sandbox().transaction)
   const windows: number[] = []
   const between = (start: Date, end: Date) => {
-    windows.push(end.getTime() - start.getTime())
+    windows.push(end.getTime() + 60_000 - start.getTime())
   }
   let entries: unknown[] = [sale]
+  let advertisedCount: number | undefined
   using search = spyOn(api, 'search').mockImplementation(
     (query: (builder: { settledAt: () => { between: typeof between } }) => void) => {
       query({ settledAt: () => ({ between }) })
-      return Readable.from(entries)
+      const stream = Object.assign(Readable.from(entries), {
+        searchResponse: { length: () => advertisedCount ?? entries.length },
+      })
+      queueMicrotask(() => stream.emit('ready'))
+      return stream
     },
   )
   using log = spyOn(console, 'error').mockImplementation(() => {})
@@ -213,6 +218,17 @@ test('scheduled processor checks flag unposted sales, refunds, mismatched amount
   await checkProcessorReport()
   expect(search).toHaveBeenCalledTimes(6)
   expect(windows).toEqual(Array.from({ length: 6 }, () => 86_400_000))
+  log.mockClear()
+  advertisedCount = 1
+  await checkProcessorReport()
+  advertisedCount = -1
+  await checkProcessorReport()
+  advertisedCount = undefined
+  entries = [{ ...sale, type: 'credit' }]
+  await checkProcessorReport()
+  entries = [{ ...sale, currencyIsoCode: 'EUR' }]
+  await checkProcessorReport()
+  expect(log.mock.calls).toEqual(Array.from({ length: 4 }, () => ['Processor report unavailable']))
   expect((await paymentAccounting(petition))?.charities[0].balanceCents).toBe('107')
 })
 

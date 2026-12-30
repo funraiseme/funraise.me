@@ -16,19 +16,29 @@ type Ledger = Awaited<ReturnType<typeof petitionLedger>>
 
 // Export just the visible ledger columns. Keep cent amounts exact, including negative balances.
 export function reportUrl(petitionId: string, ledger: Ledger) {
-  const charities = ledger.charities.map(({ payment, pledgedCents }) => ({
+  const charities = ledger.charities.map(payment => ({
     charityId: payment.charityId,
     charityName: payment.charityName,
-    pledgedCents,
+    pledgedCents: payment.pledgedCents,
+    pledges: payment.pledges,
     ...Object.fromEntries(paymentFields.map(field => [field, payment[field]])),
   }))
   const totals = Object.fromEntries(
     paymentFields.map(field => [
       field,
-      String(ledger.charities.reduce((sum, { payment }) => sum + BigInt(payment[field]), 0n)),
+      String(ledger.charities.reduce((sum, payment) => sum + BigInt(payment[field]), 0n)),
     ]),
   )
+  const { supporters, pledges, settled, withdrawn, withdrawnCents } = ledger.activity
+  const status = ledger.reconciliation
   const report = {
+    activity: { supporters, pledges, settled, withdrawn, withdrawnCents },
+    reconciliation: status && {
+      sourceAt: status.sourceAt,
+      recordedAt: status.recordedAt,
+      mismatch: status.mismatch,
+      stale: status.stale,
+    },
     petitionId,
     currency: ledger.currency,
     testLedger: true,

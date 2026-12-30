@@ -7,6 +7,10 @@
     checkCompositePrimaryKeys: true
     checkGeneratedCompositePrimaryKeys: true
     opaqueIds:
+      - object: column:payment_sweep_cursors.cursor_record_key
+        reason: The resume position remains valid after deletion of a charge or petition.
+      - object: column:payment_sweep_cursors.sweep_upper_bound_record_key
+        reason: The frozen end of a scan remains valid after deletion of its last record.
       - object: column:admin_decision_events.operator_key
         reason: Immutable audit snapshot of the operator UUID at decision time. It outlives the login account.
       - object: column:admin_decision_events.record_key

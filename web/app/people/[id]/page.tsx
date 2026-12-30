@@ -81,16 +81,29 @@ export default async function Member(props: EntityPage) {
           preview,
         )
         return (
-          <Link
-            className='stack panel'
-            data-pw='member-contribution'
+          <article
             key={item.id}
-            prefetch={false}
-            href={href(`/posts/${id}`, locale)}
+            className='stack panel'
           >
-            <b>{title}</b>
-            <span>{item.postId ? item.summary : body}</span>
-          </Link>
+            <Link
+              className='stack'
+              data-pw='member-contribution'
+              prefetch={false}
+              href={href(`/posts/${id}`, locale)}
+            >
+              <b>{title}</b>
+              <span>{item.postId ? item.summary : body}</span>
+            </Link>
+            {view === 'petition' && (
+              <Link
+                data-pw='member-petition-report'
+                prefetch={false}
+                href={href('/accounting', locale, { id })}
+              >
+                {locale === 'es' ? 'Resultados públicos' : 'Public results'} →
+              </Link>
+            )}
+          </article>
         )
       })}
       <More

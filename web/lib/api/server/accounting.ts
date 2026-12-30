@@ -4,8 +4,21 @@ import { cache } from 'react'
 import { serverApi } from './instance'
 
 type Totals = { currency: 'USD'; pledgedCents: string }
-type Pledges = Totals & {
-  charities: { charityId: string; charityName: string; pledgedCents: string }[]
+export type PetitionReport = Totals & {
+  charities: (Payments['charities'][number] & { pledgedCents: string; pledges: number })[]
+  activity: {
+    supporters: number
+    pledges: number
+    settled: number
+    withdrawn: number
+    withdrawnCents: string
+  }
+  reconciliation: {
+    sourceAt: string
+    recordedAt: string
+    mismatch: boolean | null
+    stale: boolean
+  } | null
 }
 type Payments = {
   currency: 'USD'
@@ -43,26 +56,11 @@ export const allPledges = cache(async function allPledges(cursor?: string) {
 export const petitionLedger = cache(async function petitionLedger(id: string) {
   if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/iu.test(id)) notFound()
   try {
-    const [pledges, payments] = await Promise.all([
-      serverApi.get<{ accounting: Pledges }>(`/api/v1/accounting/${id}`),
-      serverApi.get<{ accounting: Payments }>(`/api/v1/payments/accounting/${id}`),
-    ])
-    if (pledges.accounting.currency !== 'USD' || payments.accounting.currency !== 'USD')
-      throw new Error('Unexpected accounting currency')
-    const amounts = new Map(
-      pledges.accounting.charities.map(item => [item.charityId, item.pledgedCents]),
+    const { accounting } = await serverApi.get<{ accounting: PetitionReport }>(
+      `/api/v1/payments/accounting/${id}`,
     )
-    const charities = payments.accounting.charities.map(payment => {
-      const pledgedCents = amounts.get(payment.charityId)
-      if (pledgedCents === undefined) throw new Error('Missing pledge total')
-      return { payment, pledgedCents }
-    })
-    if (charities.length !== amounts.size) throw new Error('Missing payment totals')
-    return {
-      currency: pledges.accounting.currency,
-      pledgedCents: pledges.accounting.pledgedCents,
-      charities,
-    }
+    if (accounting.currency !== 'USD') throw new Error('Unexpected accounting currency')
+    return accounting
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) notFound()
     throw err

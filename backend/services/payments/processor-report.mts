@@ -1,4 +1,5 @@
-import { addAbortSignal } from 'node:stream'
+import { once } from 'node:events'
+import { addAbortSignal, type Readable } from 'node:stream'
 import type braintree from 'braintree'
 import sql from 'sql-template-strings'
 import { write } from '../../data-stores/psql/index.mts'
@@ -35,21 +36,33 @@ function normalize(row: braintree.Transaction) {
   throw new Error('Unlinked processor entry')
 }
 
-async function compareRecent() {
-  // Allow the settlement and refund workers to post fresh movements first.
-  const end = new Date(Date.now() - 15 * 60_000)
-  const start = new Date(end.getTime() - 86400_000)
-  const stream = sandbox().transaction.search(query => query.settledAt().between(start, end))
-  const entries = new Map<string, ReturnType<typeof normalize>>()
-  for await (const item of addAbortSignal(AbortSignal.timeout(30_000), stream)) {
-    const transaction: braintree.Transaction = item
-    const entry = normalize(transaction)
-    if (entries.size >= 1000 || entries.has(entry.reference)) throw new Error('Incomplete report')
-    entries.set(entry.reference, entry)
-  }
-  if (!entries.size) return true
+const minute = 60_000
+const searchLimit = 50_000
+
+// The SDK exposes searchResponse on the ready event, before fetching details.
+// Its TypeScript declaration only describes the underlying Readable.
+function hasCount(value: unknown): value is { length: () => unknown } {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'length' in value &&
+    typeof value.length === 'function'
+  )
+}
+
+async function resultCount(stream: Readable, signal: AbortSignal) {
+  await once(stream, 'ready', { signal })
+  const response = 'searchResponse' in stream ? stream.searchResponse : null
+  if (!hasCount(response)) throw new Error('Missing result count')
+  const count: unknown = response.length()
+  if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0 || count > searchLimit)
+    throw new Error('Invalid result count')
+  return count
+}
+
+async function comparePage(entries: ReturnType<typeof normalize>[]) {
   const result = await write(sql`/* compareProcessorReport */
-   SELECT x.reference FROM jsonb_to_recordset(${JSON.stringify([...entries.values()])}::jsonb)
+   SELECT x.reference FROM jsonb_to_recordset(${JSON.stringify(entries)}::jsonb)
     AS x(reference text, sale text, order_id text, kind text, cents bigint)
    WHERE NOT EXISTS (
      SELECT 1 FROM payment_entries e JOIN payment_charges c ON c.id=e.charge_id
@@ -63,11 +76,50 @@ async function compareRecent() {
   return !result.rowCount
 }
 
+async function compareWindow(start: number, end: number, signal: AbortSignal): Promise<boolean> {
+  signal.throwIfAborted()
+  // Braintree adds one minute to the exclusive maximum. Keep [start,end)
+  // disjoint when a saturated search must be retried in smaller windows.
+  const stream = sandbox().transaction.search(query =>
+    query.settledAt().between(new Date(start), new Date(end - minute)),
+  )
+  const count = await resultCount(stream, signal)
+  if (count === searchLimit) {
+    stream.destroy()
+    const middle = start + Math.floor((end - start) / (2 * minute)) * minute
+    if (middle === start) throw new Error('Saturated settlement minute')
+    const earlier = await compareWindow(start, middle, signal)
+    return (await compareWindow(middle, end, signal)) && earlier
+  }
+
+  const seen = new Set<string>()
+  let page: ReturnType<typeof normalize>[] = []
+  let matched = true
+  for await (const item of addAbortSignal(signal, stream)) {
+    const transaction: braintree.Transaction = item
+    const entry = normalize(transaction)
+    if (seen.size >= count || seen.has(entry.reference)) throw new Error('Incomplete report')
+    seen.add(entry.reference)
+    page.push(entry)
+    if (page.length === 500) {
+      if (!(await comparePage(page))) matched = false
+      page = []
+    }
+  }
+  if (seen.size !== count) throw new Error('Incomplete report')
+  if (page.length && !(await comparePage(page))) matched = false
+  signal.throwIfAborted()
+  return matched
+}
+
 // A processor discrepancy is evidence for review, never permission to retry a sale.
 export async function checkProcessorReport() {
   if (paymentProvider() !== 'braintree_sandbox') return null
   try {
-    if (!(await compareRecent())) console.error('Processor report discrepancy')
+    // Allow settlement and refund workers to post fresh movements first.
+    const end = (Math.floor(Date.now() / minute) - 15) * minute
+    if (!(await compareWindow(end - 1440 * minute, end, AbortSignal.timeout(30_000))))
+      console.error('Processor report discrepancy')
   } catch {
     console.error('Processor report unavailable')
   }
