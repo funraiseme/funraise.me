@@ -1,4 +1,7 @@
-import { expect, test } from 'bun:test'
+import { sweepHealth } from './sweep-health.mts'
+import { paymentQueueOptions, PAYMENT_QUEUE } from '../../queues/payments/config.mts'
+import { sessionValkeyClient } from '../../data-stores/valkey/clients.mts'
+import { expect, spyOn, test } from 'bun:test'
 import sql from 'sql-template-strings'
 import { write } from '../../data-stores/psql/index.mts'
 import { attachCard } from './cards.mts'
@@ -39,17 +42,40 @@ test('a new statement sweep resumes the committed page, then wraps before later 
     await runSweepPage('statements', reconcileStatements)
     const saved = { cursor_record_key: initial[31], sweep_upper_bound_record_key: initial[32] }
     expect(await position()).toEqual(saved)
+    const page = (await sweepHealth()).find(row => row.name === 'statements')
+    expect(page).toEqual({
+      name: 'statements',
+      scanSeconds: expect.any(Number),
+      checkpointSeconds: expect.any(Number),
+      stalled: false,
+    })
+    const key = `funraise:health:${paymentQueueOptions(PAYMENT_QUEUE).name}:sweep:statements`
+    const stale = String(Date.now() - 45 * 60_000)
+    await sessionValkeyClient.set(key, stale)
     await expect(
       runSweepPage('statements', async () => {
         throw new Error('Interrupted')
       }),
     ).rejects.toThrow('Interrupted')
     expect(await position()).toEqual(saved)
+    await expect(runSweepPage('statements', async after => after)).rejects.toThrow(
+      'failed to advance',
+    )
+    await expect(runSweepPage('statements', async () => initial[30])).rejects.toThrow(
+      'failed to advance',
+    )
+    expect(await position()).toEqual(saved)
+    expect(await sessionValkeyClient.get(key)).toBe(stale)
+    expect((await sweepHealth()).find(row => row.name === 'statements')?.stalled).toBe(true)
     const newer = await addReports(32)
     await runSweepPage('statements', reconcileStatements)
     expect(await position()).toEqual({
       cursor_record_key: null,
       sweep_upper_bound_record_key: null,
+    })
+    expect((await sweepHealth()).find(row => row.name === 'statements')).toMatchObject({
+      checkpointSeconds: null,
+      stalled: false,
     })
     await runSweepPage('statements', reconcileStatements)
     expect(await position()).toEqual({
@@ -81,8 +107,20 @@ test('a slow worker cannot rewind a competing worker after it finishes a complet
 })
 
 test('payment cursors use charge IDs and never advance the statement sweep', async () => {
+  const key = `funraise:health:${paymentQueueOptions(PAYMENT_QUEUE).name}:sweep:settlements`
+  await sessionValkeyClient.expire(key, 0)
+  expect((await sweepHealth()).find(row => row.name === 'settlements')).toMatchObject({
+    scanSeconds: null,
+    stalled: true,
+  })
   await runSweepPage('settlements', async () => {
     throw new Error('Nothing to scan')
+  })
+  expect((await sweepHealth()).find(row => row.name === 'settlements')).toEqual({
+    name: 'settlements',
+    checkpointSeconds: null,
+    scanSeconds: expect.any(Number),
+    stalled: false,
   })
   const card = await attachCard(owner, 'fake-valid-nonce')
   await pledgeCard(owner, card, petition, charity, 107)
@@ -95,4 +133,22 @@ test('payment cursors use charge IDs and never advance the statement sweep', asy
     return null
   })
   expect(await position()).toEqual({ cursor_record_key: null, sweep_upper_bound_record_key: null })
+})
+
+test('a failed activity report leaves the completed page committed for the next worker', async () => {
+  using signal = spyOn(console, 'error').mockImplementation(() => {})
+  using unavailable = spyOn(sessionValkeyClient, 'set').mockRejectedValueOnce(
+    new Error('private detail'),
+  )
+  try {
+    await runSweepPage('statements', async () => owner)
+    expect(unavailable).toHaveBeenCalledTimes(1)
+    expect(signal.mock.calls).toEqual([['Payment scan activity report unavailable']])
+    expect(await position()).toEqual({
+      cursor_record_key: owner,
+      sweep_upper_bound_record_key: petition,
+    })
+  } finally {
+    await runSweepPage('statements', async () => null)
+  }
 })

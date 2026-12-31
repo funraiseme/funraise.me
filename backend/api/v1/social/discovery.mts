@@ -4,6 +4,7 @@ import {
   discoverPosts,
   publicReplies,
 } from '../../../services/social/discovery.mts'
+import { creatorResults } from '../../../services/social/creator.mts'
 import { users } from '../../../services/social/follows.mts'
 import { cursor, text, uuid } from '../../response-helpers.mts'
 import { optionalViewerId } from '../../auth.mts'
@@ -28,11 +29,13 @@ export function registerDiscovery(app: Application) {
     const after = cursor(ctx)
     const [profile] = (await users(await optionalViewerId(ctx), undefined, author)).users
     if (!profile) return ctx.throw(404, 'Member unavailable')
-    const results =
+    const [results, creator] = await Promise.all([
       view === 'replies'
-        ? await publicReplies(author, after)
-        : await discoverPosts(view, { author, cursor: after })
-    return ctx.json({ profile, ...results })
+        ? publicReplies(author, after)
+        : discoverPosts(view, { author, cursor: after }),
+      view === 'petition' ? creatorResults(author) : undefined,
+    ])
+    return ctx.json({ profile, creator, ...results })
   })
   app.route('/api/v1/discovery').get(async ctx => {
     ctx.set('Cache-Control', 'no-store')

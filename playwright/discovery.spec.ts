@@ -71,6 +71,9 @@ test('readers filter trending petitions by topic and explore the author’s publ
   await page.getByTestId('post-author').click()
   await expect(page).toHaveURL('/people/019d1100-0000-7000-8000-000000000001')
   await expect(page.getByRole('heading', { name: 'River' })).toBeVisible()
+  const summary = page.getByRole('region', { name: 'Across public petitions' })
+  await expect(summary.getByText('Distinct supporters')).toBeVisible()
+  await expect(summary.getByText('Gross donations settled')).toBeVisible()
   const contributions = page.getByTestId('member-contribution')
   await expect(contributions.filter({ hasText: 'Pine & Peak' })).toBeVisible()
   await page
@@ -81,6 +84,7 @@ test('readers filter trending petitions by topic and explore the author’s publ
   await expect(page.getByRole('heading', { name: 'Petition activity' })).toBeVisible()
   await page.goBack()
   await page.getByTestId('member-tab').filter({ hasText: 'Discussions' }).click()
+  await expect(summary).toHaveCount(0)
   await expect(contributions.filter({ hasText: 'repair program' })).toBeVisible()
   await page.getByTestId('member-tab').filter({ hasText: 'Replies' }).click()
   await expect(page.getByText('No public activity in this section yet.')).toBeVisible()
@@ -89,4 +93,8 @@ test('readers filter trending petitions by topic and explore the author’s publ
     'aria-current',
     'page',
   )
+  await page.getByTestId('member-tab').filter({ hasText: 'Peticiones' }).click()
+  await expect(
+    page.getByRole('region', { name: 'Peticiones públicas' }).getByText('Personas únicas'),
+  ).toBeVisible()
 })

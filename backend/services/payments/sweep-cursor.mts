@@ -1,7 +1,7 @@
 import sql from 'sql-template-strings'
 import { write } from '../../data-stores/psql/index.mts'
+import { recordScan, type Sweep } from './sweep-health.mts'
 
-type Sweep = 'statements' | 'settlements' | 'refunds' | 'recovery'
 type Position = { after: string | null; through: string | null; revision: string }
 type Page = (cursor: string | null, through: string) => Promise<string | null>
 
@@ -19,13 +19,17 @@ export async function runSweepPage(name: Sweep, run: Page) {
   const position = rows[0]
   if (!position) throw new Error('Missing payment sweep checkpoint')
   const { after, through, revision } = position
-  if (!through) return
-  const next = await run(after, through)
+  const next = through ? await run(after, through) : null
   const cursor = next === through ? null : next
-  if (cursor === after) return
-  await write(sql`/* advancePaymentSweep */
+  if (cursor === null && after === null) {
+    await recordScan(name)
+    return
+  }
+  if (cursor && after && cursor <= after) throw new Error('Payment sweep failed to advance')
+  const result = await write(sql`/* advancePaymentSweep */
     UPDATE payment_sweep_cursors
     SET cursor_record_key = ${cursor}, sweep_upper_bound_record_key = ${cursor ? through : null}
     WHERE sweep_name = ${name} AND updated_at = ${revision}::timestamptz
   `)
+  if (result.rowCount) await recordScan(name)
 }

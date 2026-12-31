@@ -1,9 +1,10 @@
+import Link from 'next/link'
 import { paymentFields } from './report'
 import { labels } from './labels'
 import type { PetitionReport } from '../../lib/api/server/accounting'
 import { calendar } from '../dates'
 import { formatUSD } from '../money'
-import { words, type Locale } from '../words'
+import { href, words, type Locale } from '../words'
 
 function share(part: string, total: string, locale: Locale) {
   if (total === '0') return '—'
@@ -48,9 +49,11 @@ export function Allocation({
 }
 
 function Statement({
+  id,
   status,
   locale,
 }: {
+  id: string
   status: PetitionReport['reconciliation']
   locale: Locale
 }) {
@@ -77,11 +80,26 @@ function Statement({
       ) : (
         <p>{es ? 'No hay extracto registrado.' : 'No statement on file.'}</p>
       )}
+      <Link
+        data-pw='statement-history'
+        prefetch={false}
+        href={href('/accounting', locale, { id, view: 'history' })}
+      >
+        {es ? 'Ver historial de conciliación' : 'View reconciliation history'} →
+      </Link>
     </section>
   )
 }
 
-export function PetitionActivity({ ledger, locale }: { ledger: PetitionReport; locale: Locale }) {
+export function PetitionActivity({
+  id,
+  ledger,
+  locale,
+}: {
+  id: string
+  ledger: PetitionReport
+  locale: Locale
+}) {
   const { supporters, pledges, settled, withdrawn, withdrawnCents } = ledger.activity
   const money = formatUSD(locale)
   const es = locale === 'es'
@@ -121,6 +139,7 @@ export function PetitionActivity({ ledger, locale }: { ledger: PetitionReport; l
         </p>
       </section>
       <Statement
+        id={id}
         status={ledger.reconciliation}
         locale={locale}
       />

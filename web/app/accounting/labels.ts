@@ -1,5 +1,6 @@
 export const labels = {
   en: {
+    history: 'Reconciliation history',
     title: 'Public accounting',
     charity: 'Charity financial report',
     back: 'All petitions',
@@ -19,6 +20,7 @@ export const labels = {
       'The remaining balance is the settled amount less fees, refunds, disputes and grants paid.',
   },
   es: {
+    history: 'Historial de conciliación',
     title: 'Contabilidad pública',
     charity: 'Informe financiero',
     back: 'Todas las peticiones',

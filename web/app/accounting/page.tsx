@@ -1,3 +1,4 @@
+import { History } from './history'
 import { PetitionActivity, Allocation } from './activity'
 import { CharityReport } from './charity'
 import { AnnualReport } from '../../components/annual-report'
@@ -20,6 +21,7 @@ export async function generateMetadata({ searchParams }: SearchPage) {
   const locale = language(query)
   const text = labels[locale]
   if (query.charity) return { title: `${text.charity} · funraise.me` }
+  if (query.id && query.view === 'history') return { title: `${text.history} · funraise.me` }
   const title = query.id
     ? text.detail
     : query.month === undefined
@@ -65,6 +67,7 @@ async function Detail({ id, locale }: { id: string; locale: Locale }) {
       </Link>
       <p>{text.intro}</p>
       <PetitionActivity
+        id={id}
         ledger={ledger}
         locale={locale}
       />
@@ -114,6 +117,7 @@ export default async function Page({ searchParams }: SearchPage) {
         active={query.view === 'active'}
       />
     )
+  if (query.id && query.view === 'history') return <History query={query} />
   if (query.id)
     return (
       <Detail

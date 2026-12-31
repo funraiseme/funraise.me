@@ -1,3 +1,4 @@
+import { runSweepPage } from './sweep-cursor.mts'
 import { SESClient } from '@aws-sdk/client-ses'
 import braintree from 'braintree'
 import { expect, spyOn, test } from 'bun:test'
@@ -63,8 +64,14 @@ test('submitted sandbox payments require exact, final provider evidence and surv
     expect(log).toHaveBeenCalledWith('Payment settlement lookup failed')
     await reconcileSubmitted(null)
     expect((await paymentAccounting(petition))?.charities[0].pendingCents).toBe('107')
-    await reconcileSubmitted(null)
-    await reconcileSubmitted(null)
+    // A worker can stop after settlement commits but before it checkpoints the batch.
+    await expect(
+      runSweepPage('settlements', async (after, through) => {
+        await reconcileSubmitted(after, through)
+        throw new Error('Interrupted after settlement')
+      }),
+    ).rejects.toThrow('Interrupted after settlement')
+    await runSweepPage('settlements', reconcileSubmitted)
     expect((await paymentAccounting(petition))?.charities[0].settledCents).toBe('107')
     expect(sale).toHaveBeenCalledTimes(1)
     expect(find).toHaveBeenCalledTimes(3)

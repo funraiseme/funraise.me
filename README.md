@@ -35,6 +35,12 @@ serving search results or cached covers. Small S3 covers up to 128 KiB can stay 
 Valkey for five minutes.
 
 Public member profiles show authored petitions, discussions and visible replies.
+The petitions tab totals all visible petitions by the creator, including those beyond
+the current page. Fulfillment counts staff-approved completions. Each supporter counts
+once across current pledges to any of those petitions. Settled donations are gross,
+before fees, refunds, disputes and grants. The summary uses one PostgreSQL snapshot
+and reads 5,000 rows per page. Total work grows with the creator's public history.
+
 Search can filter by topic category and order posts by newest or trending. Trending
 counts distinct participants over seven days using up to 5,000 recent visible replies
 and 5,000 recent active pledges. Suspended and closed accounts do not contribute.

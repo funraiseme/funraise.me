@@ -1,6 +1,9 @@
 import { expect, test } from 'bun:test'
+import sql from 'sql-template-strings'
+import { write } from '../../../data-stores/psql/index.mts'
+import { pledgeCard } from '../../../services/petitions/pledge.mts'
 import { socialFixture } from './social-fixture.mts'
-const { actors, call, topic } = socialFixture()
+const { actors, call, topic, approveCharity } = socialFixture()
 
 test('public profiles separate authored posts and replies and hide moderated content', async () => {
   const topicId = await topic('brand', 'Public profile')
@@ -16,6 +19,7 @@ test('public profiles separate authored posts and replies and hide moderated con
   const reader = `/users/${actors[2].id}`
   expect(await call(author)).toEqual({
     profile: { id: actors[1].id, name: 'Author', following: false },
+    creator: { petitions: 0, fulfilled: 0, supporters: 0, pledgedCents: '0', settledCents: '0' },
     items: [],
     nextCursor: null,
   })
@@ -73,4 +77,53 @@ test('trending searches rank distinct recent participants before recency and see
       '/discovery?kind=topic&sort=trending',
     ].map(path => call(path, undefined, undefined, 422)),
   )
+})
+
+test('creator totals deduplicate supporters and ignore hidden petitions even before the feed cursor', async () => {
+  const target = await topic('brand', 'River')
+  const a = await topic('charity', 'Trees')
+  const b = await topic('charity', 'Park')
+  await approveCharity(a, '67-8123456')
+  await approveCharity(b, '67-8123457')
+  const petition = {
+    topicId: target,
+    body: 'Restore the shore',
+    type: 'petition',
+    charityIds: [a, b],
+  }
+  const first = await call('/posts', 1, { ...petition, title: 'Upstream' }, 201)
+  const second = await call('/posts', 1, { ...petition, title: 'Downstream' }, 201)
+  await call('/posts', 1, { ...petition, title: 'No pledges yet' }, 201)
+  await call('/posts', 2, { ...petition, title: 'Another creator' }, 201)
+  const owner = actors[2].id
+  const card = Bun.randomUUIDv7()
+  await write(
+    sql`/* creatorTestCard */ INSERT INTO saved_cards (owner_user_id,id) VALUES (${owner},${card})`,
+  )
+  await pledgeCard(owner, card, first.id, a, 300)
+  await pledgeCard(owner, card, first.id, b, 401)
+  await pledgeCard(owner, card, second.id, b, 502)
+  const path = `/users/${actors[1].id}`
+  const result = await call(path)
+  expect(result.creator).toEqual({
+    petitions: 3,
+    fulfilled: 0,
+    supporters: 1,
+    pledgedCents: '1203',
+    settledCents: '0',
+  })
+  expect((await call(`${path}?cursor=${first.id}`)).creator).toEqual(result.creator)
+  expect((await call(`${path}?view=discussion`)).creator).toBeUndefined()
+  const report = await call(
+    '/reports',
+    2,
+    { postId: first.id, reason: 'Hide earlier petition' },
+    201,
+  )
+  await call(`/reports/${report.id}`, 0, { action: 'hide' })
+  expect((await call(path)).creator).toEqual({
+    ...result.creator,
+    petitions: 2,
+    pledgedCents: '502',
+  })
 })

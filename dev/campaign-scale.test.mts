@@ -1,6 +1,9 @@
+import { ledgerIndex } from '../backend/services/petitions/accounting.mts'
+import { charityAccounting } from '../backend/services/petitions/charity-accounting.mts'
 import { expect, test } from 'bun:test'
 import sql from 'sql-template-strings'
 import { beginTransaction, write } from '../backend/data-stores/psql/index.mts'
+import { creatorResults } from '../backend/services/social/creator.mts'
 import { pledgeHistory } from '../backend/services/accounts/pledges.mts'
 import { paymentAccounting } from '../backend/services/payments/accounting.mts'
 import { attachCard } from '../backend/services/payments/cards.mts'
@@ -39,6 +42,9 @@ async function prepareCampaign() {
     title: 'Large preview campaign',
     charityIds: [charity, other],
   })
+  await tx(sql`/* publishCampaign */
+    INSERT INTO post_details(post_id,topic_id,body) VALUES (${petition},${charity},'Supply clean water')
+  `)
   await tx.commit()
   return rows.map(row => row.id)
 }
@@ -121,5 +127,30 @@ test('100000 pledges reconcile across both charities after concurrent delivery',
     withdrawnCents: '0',
   })
   expect(ledger?.charities.map(c => c.balanceCents)).toEqual(['5000000', '10000000'])
+  const index = await ledgerIndex()
+  expect(index.accounting).toMatchObject({
+    pledgedCents: '15000000',
+    settledCents: '15000000',
+    balanceCents: '15000000',
+  })
+  expect(index.petitions).toContainEqual(
+    expect.objectContaining({ id: petition, pledgedCents: '15000000' }),
+  )
+  const allocation = await charityAccounting(charity, undefined, false)
+  expect(allocation?.totals).toMatchObject({
+    pledgedCents: '5000000',
+    settledCents: '5000000',
+    balanceCents: '5000000',
+  })
+  expect(allocation?.petitions).toContainEqual(
+    expect.objectContaining({ id: petition, ...allocation?.totals }),
+  )
+  expect(await creatorResults(owner)).toEqual({
+    petitions: 1,
+    fulfilled: 1,
+    supporters: 50000,
+    pledgedCents: '15000000',
+    settledCents: '15000000',
+  })
   expect((await pledgeHistory(owner, undefined, 'receipts')).pledges).toHaveLength(2)
 })

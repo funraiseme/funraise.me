@@ -1,3 +1,4 @@
+import { charityAccounting } from '../backend/services/petitions/charity-accounting.mts'
 import { approveCompletion, requestCollection } from '../backend/services/petitions/completion.mts'
 import { expect, test } from 'bun:test'
 import sql from 'sql-template-strings'
@@ -71,6 +72,13 @@ async function seedEntries() {
 }
 test('5001 movements give identical monthly and petition balances under concurrent reads', async () => {
   await seedEntries()
+  // The next page starts within the same charge, not at the next charge.
+  const allocation = await charityAccounting(charity, undefined, false)
+  expect(allocation?.petitions.find(row => row.id === petition)).toMatchObject({
+    settledCents: '10000',
+    feesCents: '5000',
+    balanceCents: '5000',
+  })
   const reads = await Promise.all(
     Array.from({ length: 8 }, async () => {
       const [total, month] = await Promise.all([
