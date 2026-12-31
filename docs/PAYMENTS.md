@@ -99,6 +99,19 @@ cannot overwrite newer progress. No database lock spans a gateway request.
 These checks do not initiate sales. Card collection remains a separate job per
 charge. Restore the checkpoints with the rest of PostgreSQL.
 
+**Staff → Overview → Payment scan activity** shows whether each scan has a
+saved page to continue and how old that checkpoint is. A pending page means the
+previous page filled and the worker must check for more records. It does not
+measure unpaid pledges. The queue counts above it show submitted and overdue
+unconfirmed payments, capped at 100+.
+
+The worker reports a completed page to Valkey even when it finds nothing to do.
+Three missed intervals make the scan overdue (45 seconds for settlements, three
+minutes for recovery and refunds, 45 minutes for statements). No signal means
+the worker has not reported, its 24-hour record expired or Valkey lost that record.
+A recent scan confirms activity only. Check individual lookup failures and
+statement discrepancies separately.
+
 ## Sandbox refund reconciliation
 
 On startup and every minute the worker scans up to two settled Braintree sandbox sales

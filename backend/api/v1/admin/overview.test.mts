@@ -1,3 +1,4 @@
+import { recordScan } from '../../../services/payments/sweep-health.mts'
 import { expect, test } from 'bun:test'
 import sql from 'sql-template-strings'
 import { write } from '../../../data-stores/psql/index.mts'
@@ -18,7 +19,7 @@ test('only admins see independently registered statement discrepancies, freshnes
   ]
   await registerStatement(admin.id, petitionId, new TextEncoder().encode(JSON.stringify(statement)))
   const health = { waiting: 10, active: 4, failed: 2, delayed: 1 }
-  await Promise.all([publishHealth(health), recordQueueFailure()])
+  await Promise.all([publishHealth(health), recordQueueFailure(), recordScan('statements')])
   const response = await fetch(`${base}/overview`, {
     headers: { cookie: `funraise-session=${admin.session}` },
   })
@@ -29,6 +30,13 @@ test('only admins see independently registered statement discrepancies, freshnes
     checkedAt: expect.any(String),
     mismatch: true,
     stale: false,
+  })
+  expect(page.sweeps).toHaveLength(4)
+  expect(page.sweeps).toContainEqual({
+    name: 'statements',
+    checkpointSeconds: null,
+    scanSeconds: expect.any(Number),
+    stalled: false,
   })
   expect(page.health).toEqual({
     ...health,

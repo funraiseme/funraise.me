@@ -1,3 +1,4 @@
+import { CreatorSummary } from './creator-summary'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { accountState } from '../../../lib/api/server/account'
@@ -24,10 +25,8 @@ export async function generateMetadata(props: EntityPage) {
 }
 
 export default async function Member(props: EntityPage) {
-  const [{ profile, view, locale, items, nextCursor }, { user, preview }] = await Promise.all([
-    details(props),
-    accountState(),
-  ])
+  const [{ profile, creator, view, locale, items, nextCursor }, { user, preview }] =
+    await Promise.all([details(props), accountState()])
   const labels = {
     petition: copy[locale].petitions,
     discussion: copy[locale].discussions,
@@ -66,6 +65,12 @@ export default async function Member(props: EntityPage) {
           </Link>
         ))}
       </nav>
+      {creator && creator.petitions > 0 && (
+        <CreatorSummary
+          results={creator}
+          locale={locale}
+        />
+      )}
       {!items.length && (
         <output>
           {es

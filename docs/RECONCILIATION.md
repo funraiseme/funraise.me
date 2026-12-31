@@ -1,5 +1,14 @@
 # Reconcile donations and grants
 
+## Global and charity reports
+
+The global index reads its totals and displayed petitions from the same PostgreSQL
+snapshot. Charity reports apply the active filter to the list and keep all-time totals.
+Both sum pages of at most 5,000 source rows and retain individual amounts only for
+the 30 displayed petitions. Pages use stable keys so a donation with many deductions
+can span multiple pages. Full totals still require processing the entire matching
+history. The public pages do not use cached or estimated balances.
+
 ## Public petition results
 
 Open a creator's profile and choose **Public results** on a petition. The page and JSON
@@ -14,6 +23,13 @@ The statement section reports the last recorded comparison with the registered s
 its cutoff and when the result changed. A match can predate later ledger movements.
 A missing, pending or old statement is labeled separately. The public response omits
 donor and operator identities, charge references and statement digests.
+
+Choose **View reconciliation history** to follow registrations and comparison changes,
+newest first. The public endpoint `GET /api/v1/accounting/:id/history` returns up to
+30 events. Use `nextCursor` as the `cursor` query parameter while `hasNextPage` is true.
+Each event includes its ID, source cutoff, recorded time and comparison result. A null
+`mismatch` means the statement was registered. A later match records agreement at
+that comparison and preserves the earlier discrepancy.
 
 ## Compare a statement
 

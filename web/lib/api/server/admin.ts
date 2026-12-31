@@ -183,6 +183,12 @@ export function overview(cursor?: string) {
         lastFailedAt: string | null
         observedAt: string
       } | null
+      sweeps: {
+        name: 'settlements' | 'refunds' | 'statements' | 'recovery'
+        scanSeconds: number | null
+        checkpointSeconds: number | null
+        stalled: boolean
+      }[]
       statements: StatementStatus[]
     }
   >('/api/v1/admin/overview', { searchParams: { cursor } })

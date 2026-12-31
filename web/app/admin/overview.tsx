@@ -1,3 +1,4 @@
+import { SweepStatus } from './sweeps'
 import Link from 'next/link'
 import { overview } from '../../lib/api/server/admin'
 import { calendar } from '../dates'
@@ -17,7 +18,7 @@ function count(n: number) {
 }
 
 export async function Overview({ es, cursor }: { es: boolean; cursor?: string }) {
-  const { counts, health, statements, nextCursor } = await overview(cursor)
+  const { counts, health, sweeps, statements, nextCursor } = await overview(cursor)
   const language = es ? '&lang=es' : ''
   return (
     <>
@@ -88,6 +89,10 @@ export async function Overview({ es, cursor }: { es: boolean; cursor?: string })
           </p>
         )}
       </section>
+      <SweepStatus
+        es={es}
+        sweeps={sweeps}
+      />
       <h2>{es ? 'Conciliación de extractos' : 'Statement reconciliation'}</h2>
       <p>
         {es

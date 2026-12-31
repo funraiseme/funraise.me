@@ -203,7 +203,10 @@ changed paths for the local command inventory.
   check evaluates the installed production graph for the current OS and architecture.
 - Database changes require reviewing the schema catalog and SQL inventories. The
   feed materializes one bounded page before aggregating beneficiaries with a lateral
-  join. The lock inventory covers eighteen lock and wait-policy entries. Review alerts about unresolved
+  join. The creator page walks pledges by petition and supporter. Public history
+  seeks 31 statement events for one petition. The charity ledger seeks entries
+  by charge and entry so one charge may continue across a 5,000-row boundary.
+  The lock inventory covers eighteen lock and wait-policy entries. Review alerts about unresolved
   transaction helpers and procedural migration bodies manually.
 - Playwright uses monitored fixtures with separate Chromium, Firefox and WebKit CI jobs. Browser errors, missed routes,
   uncovered selectors and duplicate identifiers fail the run. Retries are disabled.
@@ -213,11 +216,12 @@ Vouchington-only services are outside this repository's current build.
 
 ## SQL advisory review
 
-The current scan leaves 73 SQL advisories visible. The UUID predicate, OFFSET and
+The current scan leaves 82 SQL advisories visible. The UUID predicate, OFFSET and
 SQL shape checks each flag the same eight procedural migration blocks for enum creation and
-a deferred foreign key. These blocks contain no transformed UUID predicates or
+a deferred foreign key, plus two concurrent index drops. The composite indexes
+created first cover the old prefix lookups. These blocks contain no transformed UUID predicates or
 OFFSET clauses or banned query shapes. Runtime pagination queries still fail
-closed on unresolved SQL. Eight helper calls have unresolved transaction membership and 36 queries
+closed on unresolved SQL. Eight helper calls have unresolved transaction membership and 39 queries
 cannot be fully recovered. The closure and administrator checks cross transaction boundaries the analyzer
 cannot fully trace. The suspension lock and write share one SQL statement.
 Autocommit releases the lock only after that statement finishes.

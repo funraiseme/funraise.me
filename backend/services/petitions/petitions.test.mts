@@ -1,12 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import sql from 'sql-template-strings'
 import { beginTransaction, write } from '../../data-stores/psql/index.mts'
-import {
-  ledgerIndex,
-  petitionAccounting,
-  previewAccounting,
-  publicAccounting,
-} from './accounting.mts'
+import { ledgerIndex, petitionAccounting, previewAccounting } from './accounting.mts'
 import { approveCompletion, requestCollection, setCompletionPermission } from './completion.mts'
 import { createPetition } from './create.mts'
 import { pledgeConfirmation } from './confirmation.mts'
@@ -100,7 +95,6 @@ test('beneficiaries are required, must be charity topics and only belong to peti
 })
 
 test('pledges bind to one eligible beneficiary and public totals do not reveal owner amounts', async () => {
-  const initial = await publicAccounting()
   const index = await ledgerIndex(discussion)
   expect(index.petitions[0].id).toBe(petition)
   await pledgeCard(member, card, petition, parks, 1200)
@@ -117,7 +111,9 @@ test('pledges bind to one eligible beneficiary and public totals do not reveal o
     PledgeUnavailableError,
   )
   expect((await petitionAccounting(petition))?.pledgedCents).toBe('2975')
-  expect(BigInt((await publicAccounting()).pledgedCents)).toBe(BigInt(initial.pledgedCents) + 2975n)
+  expect(BigInt((await ledgerIndex()).accounting.pledgedCents)).toBe(
+    BigInt(index.accounting.pledgedCents) + 2975n,
+  )
   expect((await previewAccounting(petition, member))?.charities.map(row => row.ownCents)).toEqual([
     '1200',
     '1775',

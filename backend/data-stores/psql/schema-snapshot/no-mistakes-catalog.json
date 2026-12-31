@@ -566,6 +566,48 @@
       "hasDescendants": false,
       "implicitVarcharToIntegerCast": false,
       "indexes": {
+        "idx_card_pledges__charity_pages": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_card_pledges__charity_pages ON public.card_pledges USING btree (charity_id, petition_id, owner_user_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "charity_id",
+              "descending": false,
+              "expression": "charity_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "petition_id",
+              "descending": false,
+              "expression": "petition_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "owner_user_id",
+              "descending": false,
+              "expression": "owner_user_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
         "idx_card_pledges__followed_feed": {
           "accessMethod": "btree",
           "constraintBacked": false,
@@ -5426,10 +5468,10 @@
       "hasDescendants": false,
       "implicitVarcharToIntegerCast": false,
       "indexes": {
-        "idx_payment_entries__charge_id": {
+        "idx_payment_entries__charge_pages": {
           "accessMethod": "btree",
           "constraintBacked": false,
-          "definition": "CREATE INDEX idx_payment_entries__charge_id ON public.payment_entries USING btree (charge_id)",
+          "definition": "CREATE INDEX idx_payment_entries__charge_pages ON public.payment_entries USING btree (charge_id, id)",
           "immediate": true,
           "includedColumns": [],
           "keys": [
@@ -5438,6 +5480,15 @@
               "column": "charge_id",
               "descending": false,
               "expression": "charge_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
               "nullsFirst": false,
               "opclass": "pg_catalog.uuid_ops",
               "orderingSupported": true
@@ -6678,10 +6729,10 @@
       "hasDescendants": false,
       "implicitVarcharToIntegerCast": false,
       "indexes": {
-        "idx_petition_charities__charity_id": {
+        "idx_petition_charities__charity_pages": {
           "accessMethod": "btree",
           "constraintBacked": false,
-          "definition": "CREATE INDEX idx_petition_charities__charity_id ON public.petition_charities USING btree (charity_id)",
+          "definition": "CREATE INDEX idx_petition_charities__charity_pages ON public.petition_charities USING btree (charity_id, petition_id)",
           "immediate": true,
           "includedColumns": [],
           "keys": [
@@ -6690,6 +6741,15 @@
               "column": "charity_id",
               "descending": false,
               "expression": "charity_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "petition_id",
+              "descending": false,
+              "expression": "petition_id",
               "nullsFirst": false,
               "opclass": "pg_catalog.uuid_ops",
               "orderingSupported": true
@@ -7978,6 +8038,39 @@
           ],
           "live": true,
           "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "idx_posts__creator_petitions": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_posts__creator_petitions ON public.posts USING btree (author_user_id, id) WHERE (type = 'petition'::post_types)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "author_user_id",
+              "descending": false,
+              "expression": "author_user_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": "(type = 'petition'::post_types)",
           "primary": false,
           "ready": true,
           "unique": false,

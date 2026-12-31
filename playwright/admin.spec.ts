@@ -55,6 +55,10 @@ test('only authorized staff approve evidence and an admin collects each benefici
   await expect(page).toHaveURL('/admin')
   await page.getByTestId('admin-tab').filter({ hasText: 'Overview' }).click()
   await expect(page.getByRole('heading', { name: 'Statement reconciliation' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Payment scan activity' })).toBeVisible()
+  await expect(page.getByRole('article').filter({ hasText: 'Statement checks' })).toContainText(
+    'Time since last scan',
+  )
   await expect(page.getByTestId('work-queue').filter({ hasText: 'Open reports' })).toContainText(
     /[1-9]/,
   )

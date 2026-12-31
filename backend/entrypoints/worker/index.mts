@@ -1,3 +1,4 @@
+import { sweepIntervals } from '../../services/payments/sweep-health.mts'
 import { runSweepPage } from '../../services/payments/sweep-cursor.mts'
 import { pruneReadNotifications } from '../../services/notifications/retention.mts'
 import { publishHealth, recordQueueFailure } from '../../services/admin/queue-health.mts'
@@ -103,11 +104,11 @@ const schedules = [
   { task: registry, interval: 6 * 60 * 60_000 },
   { task: telemetry, interval: 60_000 },
   { task: removals, interval: 60_000 },
-  { task: statements, interval: 15 * 60_000 },
+  { task: statements, interval: sweepIntervals.statements },
   { task: processor, interval: 15 * 60_000 },
-  { task: recovery, interval: 60_000 },
-  { task: refunds, interval: 60_000 },
-  { task: settlements, interval: 15_000 },
+  { task: recovery, interval: sweepIntervals.recovery },
+  { task: refunds, interval: sweepIntervals.refunds },
+  { task: settlements, interval: sweepIntervals.settlements },
 ]
 
 try {

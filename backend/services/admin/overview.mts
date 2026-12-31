@@ -1,3 +1,4 @@
+import { sweepHealth } from '../payments/sweep-health.mts'
 import sql from 'sql-template-strings'
 import { write } from '../../data-stores/psql/index.mts'
 import { queueHealth } from './queue-health.mts'
@@ -57,13 +58,15 @@ async function queueCounts() {
 }
 
 export async function adminOverview(cursor?: string) {
-  const [counts, health, checks] = await Promise.all([
+  const [counts, health, checks, sweeps] = await Promise.all([
     queueCounts(),
     queueHealth(),
     statementChecks(cursor ?? null),
+    sweepHealth(),
   ])
   return {
     counts,
+    sweeps,
     health,
     statements: checks.rows.map(({ post_id, checkedAt, stale, mismatch }) => ({
       petitionId: post_id,

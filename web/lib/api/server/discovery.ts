@@ -25,7 +25,16 @@ export const discover = cache(async function discover(
   })
 })
 
+export type CreatorResults = {
+  petitions: number
+  fulfilled: number
+  supporters: number
+  pledgedCents: string
+  settledCents: string
+}
+
 type MemberActivity = {
+  creator?: CreatorResults
   profile: { id: string; name: string; following: boolean }
   items: { id: string; postId?: string; title: string; summary: string }[]
   nextCursor: string | null

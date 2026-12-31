@@ -1,3 +1,4 @@
+import { statementHistory } from '../../../services/payments/statement-history.mts'
 import {
   currentMonth,
   monthlyAccounting,
@@ -6,16 +7,12 @@ import {
 import { charityAccounting } from '../../../services/petitions/charity-accounting.mts'
 import { cursor, uuid } from '../../response-helpers.mts'
 import type { Application } from '@jongleberry/api-server'
-import {
-  ledgerIndex,
-  publicAccounting,
-  petitionAccounting,
-} from '../../../services/petitions/accounting.mts'
+import { ledgerIndex, petitionAccounting } from '../../../services/petitions/accounting.mts'
 
 export function registerAccountingRoutes(app: Application) {
   app.route('/api/v1/accounting').get(async ctx => {
-    const [entries, accounting] = await Promise.all([ledgerIndex(cursor(ctx)), publicAccounting()])
-    return ctx.json({ accounting, currentMonth: currentMonth(), ...entries })
+    const entries = await ledgerIndex(cursor(ctx))
+    return ctx.json({ currentMonth: currentMonth(), ...entries })
   })
   app.route('/api/v1/accounting/months/:month/charities').get(async ctx => {
     const report = await monthlyCharities(ctx.params.month ?? '', cursor(ctx))
@@ -34,6 +31,11 @@ export function registerAccountingRoutes(app: Application) {
     const report = await charityAccounting(charityId, cursor(ctx), active === 'true')
     if (!report) return ctx.throw(404, 'Charity not found')
     return ctx.json(report)
+  })
+  app.route('/api/v1/accounting/:id/history').get(async ctx => {
+    const result = await statementHistory(uuid(ctx, ctx.params.id), cursor(ctx))
+    if (!result) return ctx.throw(404, 'Petition not found')
+    return ctx.json(result)
   })
   app.route('/api/v1/accounting/:id').get(async ctx => {
     const id = ctx.params.id
