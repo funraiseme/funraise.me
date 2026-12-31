@@ -691,7 +691,7 @@ reviews:
         [6ZSRqpf1nqdiUPrNyXvSFXjBZB-veCYNV3Frts-3n0Q, ZgHLWxmViiJZt_MGWElw6jrIAI7SKL9LumGgWtYEmeM]
       workflow-topology-policy:
         [E4fU61Ux0g_ZXm3w03iWsa72tJQgLhXAc5KQzTWInhU, wWimlchgGnQNKM5xnNnIG1IT2pIwgT6rv1nemc2rmls]
-  - reason: The backend uses .mts, browser tests and the edge worker use .ts and Next.js uses the App Router. Keep test helpers and the standalone API outside web routes.
+  - reason: The backend uses .mts, browser tests and the edge worker use .ts and Next.js uses the App Router. Keep test helpers and the standalone API outside web routes. Browser tests may request API routes but not import backend code.
     rules:
       banned-paths:
         [wOwFa551XduIqObLSrncbN6z4AJw5qWULPI7TORjDOg, kVXk1jJ9RUFDmHXE_GCV6PiqLo9G95OjNqhlQbBTqD0]
@@ -700,7 +700,7 @@ reviews:
       file-extension-policy:
         [KbjFTwAy6RA_lqEzTDljt6zMhiyKbS9CZtIMykjD80E, JFrzmGQiFIhf3mL7-XwsEZy9_FEekPRwVw7xTWh6nko]
       forbidden-dependencies:
-        [IWF2nssDoFSQbbS8boxTTM6RTFhnD5uq_YmuQxpkVZs, UgsmAUuvR_Ad1rik3xnK4zlH3SOO2TeAroa8HEtaLbc]
+        [wS2opzBbuqLV7XIUQThlyrmlC1JpNkJtdRrXY1TE9JM, UgsmAUuvR_Ad1rik3xnK4zlH3SOO2TeAroa8HEtaLbc]
       nextjs-no-api-routes:
         [aKpY1GT2rI3OgH7XGsnxa7owmBLkeeMk8AMZ3iNeAEA, UXvlkv_1GB_rPivZEinVJDZ9P4Z4MfUIifgIPa5MllM]
       no-empty-or-comments-only-files:
