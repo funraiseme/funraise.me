@@ -13,6 +13,8 @@ reactTraits:
   frontendRoot: web
   assertNoFetch: true
 tests:
+  bun:
+    configs: bunfig.toml
   playwright:
     configs: playwright.config.ts
     navigationHelpers: [navigateTo]
