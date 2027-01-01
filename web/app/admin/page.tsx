@@ -1,3 +1,4 @@
+import { Processor } from './processor'
 import { PetitionQueue } from './petitions'
 import { AccessPage } from '../components/access'
 import { pageMetadata } from '../discovery-metadata'
@@ -40,6 +41,14 @@ async function Panel({
       <Overview
         es={es}
         cursor={cursor}
+      />
+    )
+  if (admin && tab === 'processor')
+    return (
+      <Processor
+        es={es}
+        cursor={cursor}
+        resolved={state === 'resolved'}
       />
     )
   if (admin && tab === 'audit')
@@ -128,6 +137,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Pa
     resolved: es ? 'Historial de moderación' : 'Moderation history',
     ...(user.role === 'admin' && {
       overview: es ? 'Resumen' : 'Overview',
+      processor: es ? 'Conciliación' : 'Reconciliation',
       audit: es ? 'Auditoría' : 'Audit log',
       grants: es ? 'Subvenciones' : 'Grants',
       payments: es ? 'Pagos' : 'Payments',

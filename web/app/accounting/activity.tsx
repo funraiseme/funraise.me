@@ -101,6 +101,7 @@ export function PetitionActivity({
   locale: Locale
 }) {
   const { supporters, pledges, settled, withdrawn, withdrawnCents } = ledger.activity
+  const { checks } = ledger
   const money = formatUSD(locale)
   const es = locale === 'es'
   return (
@@ -137,6 +138,45 @@ export function PetitionActivity({
             ? 'Cada persona cuenta una sola vez entre todas las organizaciones. Al editar un compromiso se sustituye el anterior.'
             : 'Each supporter counts once across all charities. Editing a pledge replaces the original.'}
         </p>
+      </section>
+      <section className='panel stack'>
+        <h2>{es ? 'Comprobación de saldos y subvenciones' : 'Balance and grant checks'}</h2>
+        <p>
+          <strong>
+            {checks.matched
+              ? es
+                ? 'Las cifras coinciden.'
+                : 'The figures agree.'
+              : es
+                ? 'Hay diferencias en las cifras.'
+                : 'The figures differ.'}
+          </strong>{' '}
+          {es
+            ? 'El informe JSON compara los compromisos y saldos de cada organización con la petición y cada pago con la subvención aprobada.'
+            : 'The JSON report compares charity pledges and balances with the petition totals and each payout with its approved grant.'}
+        </p>
+        <dl className='ledger'>
+          <div>
+            <dt>{es ? 'Saldo del registro' : 'Ledger balance'}</dt>
+            <dd>{money(checks.ledgerBalanceCents)}</dd>
+          </div>
+          <div>
+            <dt>{es ? 'Suma de saldos por organización' : 'Sum of charity balances'}</dt>
+            <dd>{money(checks.charityBalanceCents)}</dd>
+          </div>
+          <div>
+            <dt>{labels[locale].payoutsCents}</dt>
+            <dd>{money(checks.payoutsCents)}</dd>
+          </div>
+          <div>
+            <dt>{es ? 'Subvenciones vinculadas a pagos' : 'Grants linked to payouts'}</dt>
+            <dd>{money(checks.linkedGrantCents)}</dd>
+          </div>
+          <div>
+            <dt>{es ? 'Discrepancias en subvenciones' : 'Grant discrepancies'}</dt>
+            <dd>{checks.grantMismatches.toLocaleString(locale)}</dd>
+          </div>
+        </dl>
       </section>
       <Statement
         id={id}

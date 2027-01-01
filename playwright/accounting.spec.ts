@@ -58,6 +58,7 @@ test('the public ledger itemizes payments for each charity without donor identit
   await expect(page).toHaveURL(/\/accounting\?id=[0-9a-f-]+$/)
   await expect(page.getByRole('heading', { name: 'Statement reconciliation' })).toBeVisible()
   await expect(page.getByText('No statement on file.')).toBeVisible()
+  await expect(page.getByText('The figures agree.')).toBeVisible()
   const first = page.getByRole('article', { name: 'Evergreen Trails' })
   await expect(first.getByRole('term')).toHaveText([
     'Pledged',
@@ -120,6 +121,15 @@ test('the public ledger itemizes payments for each charity without donor identit
       withdrawnCents: expect.stringMatching(/^\d+$/u),
     },
     reconciliation: null,
+    checks: {
+      charityPledgedCents: amounts.pledgedCents,
+      charityBalanceCents: '0',
+      ledgerBalanceCents: '0',
+      payoutsCents: '0',
+      linkedGrantCents: '0',
+      grantMismatches: 0,
+      matched: true,
+    },
     totals: amounts,
     charities: [
       {
@@ -127,12 +137,16 @@ test('the public ledger itemizes payments for each charity without donor identit
         charityName: 'Evergreen Trails',
         pledges: expect.any(Number),
         ...amounts,
+        linkedGrantCents: '0',
+        grantMismatches: 0,
       },
       {
         charityId: '019d1100-0000-7000-8000-000000000003',
         charityName: 'Repair Together',
         pledges: expect.any(Number),
         ...amounts,
+        linkedGrantCents: '0',
+        grantMismatches: 0,
       },
     ],
   })
@@ -145,6 +159,7 @@ test('the public ledger itemizes payments for each charity without donor identit
   await expect(page.getByRole('heading', { name: 'Cuentas de la petición' })).toBeVisible()
   await expect(first.getByText('Subvenciones pagadas')).toBeVisible()
   await expect(first.getByText('Saldo restante')).toBeVisible()
+  await expect(page.getByText('Las cifras coinciden.')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Actividad de la petición' })).toBeVisible()
   await expect(downloadLink).toHaveAccessibleName('Descargar informe (JSON)')
 })

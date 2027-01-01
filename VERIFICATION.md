@@ -138,7 +138,7 @@ and checks the two beneficiaries through the Next.js API rewrite.
 
 ## How the checks map to Vouchington
 
-The reference is Vouchington main at `0a2ebe1bef2a45bf20ee1114fe9eb4542b5576ec`.
+The reference is Vouchington main at `25db58eee51e03d27f7f0e7cb7fc58bc486cea13`.
 Run `bun run standards` to check the [rule inventory](static-code-analysis/vouchington.yml).
 It tracks 137 shared rule IDs and explains the other 24. Run
 `bun run standards ../vouchington` with a reference checkout to detect changes
@@ -206,7 +206,7 @@ changed paths for the local command inventory.
   join. The creator page walks pledges by petition and supporter. Public history
   seeks 31 statement events for one petition. The charity ledger and monthly balances seek entries
   by charge and entry so one charge may continue across a 5,000-row boundary.
-  The lock inventory covers eighteen lock and wait-policy entries. Review alerts about unresolved
+  The lock inventory covers nineteen lock and wait-policy entries. Review alerts about unresolved
   transaction helpers and procedural migration bodies manually.
 - Playwright uses monitored fixtures with separate Chromium, Firefox and WebKit CI jobs. Browser errors, missed routes,
   uncovered selectors and duplicate identifiers fail the run. Retries are disabled.
@@ -219,13 +219,18 @@ It reads rule files from the supplied checkout or a test fixture.
 
 ## SQL advisory review
 
-The current scan leaves 93 SQL advisories visible. The UUID predicate, OFFSET and
+The current scan leaves 94 SQL advisories visible. The UUID predicate, OFFSET and
 SQL shape checks each flag the same eight procedural migration blocks for enum creation and
 a deferred foreign key, plus five concurrent index drops. The composite indexes
 created first cover the old prefix lookups. These blocks contain no transformed UUID predicates or
 OFFSET clauses or banned query shapes. Runtime pagination queries still fail
-closed on unresolved SQL. Eight helper calls have unresolved transaction membership and 41 queries
-cannot be fully recovered. The closure and administrator checks cross transaction boundaries the analyzer
+closed on unresolved SQL. Eight helper calls have unresolved transaction membership and 41 transaction helper calls
+cannot be fully recovered. These calls pass the executor into functions that use
+tagged SQL or branch on database results. Review the callee and the transaction
+together. The processor resolution statement locks the administrator for share
+before updating one open case. This conflicts with role revocation until the
+resolution and its audit record commit. The worker never locks an administrator
+when it records a mismatch. The closure and administrator checks cross transaction boundaries the analyzer
 cannot fully trace. The suspension lock and write share one SQL statement.
 Autocommit releases the lock only after that statement finishes.
 Administrator changes take both user rows in UUID order with NOWAIT to keep
@@ -318,7 +323,10 @@ instances. Set `DATABASE_URL`, `VALKEY_URL` and `BROWSER_VALKEY_URL` before runn
 `bun run e2e` for Chromium, `bun run e2e --project=firefox` or `bun run e2e --project=webkit`.
 Each run uses the first Valkey server for shard 1 and the second for shard 2, including
 sessions and jobs, so each shard has its own IP request budget. A failed shard stops
-the run. CI uses the same command with `--shard=1/2` and `--shard=2/2` in separate
+the run. The authentication budget allows 30 requests per shard per minute
+and four challenges per email. Keep processor review in the admin suite with
+the reviewer account. Moving it to the second shard exhausts the IP budget
+and using the primary administrator exhausts the email budget. CI uses the same command with `--shard=1/2` and `--shard=2/2` in separate
 steps to retain individual timeouts. For focused tests pass Playwright options to
 `bun run e2e:browser --project=chromium` directly.
 The suite runs axe checks on English and Spanish feeds, account and public accounting. Signed-in scans cover account controls, notification preferences, charity review, payments and the Spanish audit log.

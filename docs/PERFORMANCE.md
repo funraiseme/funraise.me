@@ -53,3 +53,35 @@ receipt checks. This is a preview workload. The gateway returns synthetic outcom
 The second test reconciles 512 uncertain charges directly and checks the first
 two pages of settled IDs and the amounts available to grant for each beneficiary.
 The suite checks correctness without imposing a machine-specific speed threshold.
+
+## Monthly accounting
+
+At revision `953ef8e`, monthly totals scanned each 5,000-row page three times to
+count the rows, sum the amounts and sort the page backwards for the next key.
+The revised query numbers rows in index order and collects the key of row 5,000
+while summing the page. Short pages have no continuation key. For ledger movements
+only the group containing that row carries a key. The report still uses a single
+repeatable-read snapshot, and total work still grows with the month's activity.
+
+On the [100,000-pledge campaign](../VERIFICATION.md#additional-checks), 31 alternating
+pairs returned identical reports. The median time for `monthlyAccounting` fell
+from 161.7 ms (129.8–801.8) to 90.2 ms (65.5–315.7). The revised query was
+faster in 29 pairs. Median time saved within a pair was 71.8 ms, with a full
+range of −137.0 to 567.0 ms. The 10th and 22nd ordered savings were 56.3 and
+93.2 ms, a 97% sign-test interval for the median assuming independent pairs.
+Host load varied. These local service timings exclude HTTP and rendering.
+The separate charity balance query showed no consistent gain from a similar
+rewrite and remains unchanged.
+
+To reproduce on PostgreSQL 18.7 with Bun 1.5.0 (local macOS arm64), run
+`bun run test:campaign` in an empty disposable database and keep the fixture
+for both versions. Compile a driver importing both versions of `monthly.mts`
+against the same database module with `bun build --compile --aot`. Time each
+awaited call with `performance.now()` for the campaign's UTC month. Reverse the
+order each pair, discard two warm-up pairs and compare every field outside the
+timed calls. The two charities together must have 15,000,000 settled cents.
+
+With `EXPLAIN (ANALYZE, BUFFERS, TIMING OFF)` after the 90,000th source key,
+`monthlyActivePledges` and `monthlyMovements` each read 5,000 rows through
+`idx_card_pledges__followed_feed` and `idx_payment_entries__recorded_at_id`
+respectively. Both used the continuation tuple as an index condition.

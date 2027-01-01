@@ -1,4 +1,4 @@
-revision: 0a2ebe1bef2a45bf20ee1114fe9eb4542b5576ec
+revision: 25db58eee51e03d27f7f0e7cb7fc58bc486cea13
 advisory:
   [
     postgres-grouping-not-aggregation,
@@ -758,7 +758,7 @@ reviews:
   - reason: Compare typed account, pledge, fulfillment, payment and social values directly against the PostgreSQL enums and web clients. No native fixture manifest is consumed.
     rules:
       finite-set-consistency:
-        [b01Ddvn_AmQr98jcylRsURoBDOdyt7baO1lOgif93_I, WdpIZD9a7nlxbSMJcjK8VR0nn7GWHMhESfO8KW4_Enk]
+        [b01Ddvn_AmQr98jcylRsURoBDOdyt7baO1lOgif93_I, 5h8NnEbNPbgdAQcZDKb9VsFxabUwxwMuTg86XTxBNQY]
   - reason: Use the local PostgreSQL module and transaction factory. Include worker, service, migration and view SQL as appropriate. Procedural migration bodies stay visible as advisories.
     rules:
       postgres-conflict-ordering:
@@ -814,7 +814,7 @@ reviews:
       postgres-lock-written-rows-only:
         [dFgN9fKm2VKVKj5KjP7696eozTKfb_GKiQAcj8aMtd0, 0hQqEF-udevZoHdI1IlOjD6zf-UtpGfhQ3nNnbqtp14]
       query-reached-per-item:
-        [zXKVLPiUulp9nwmVGIY76nOrJJyDXmikmF46Fb7hp-E, jmZ7BKiKyBhJpXkAf7o7YwIqVsPsAGMJRgIZgS9Sbqw]
+        [_Qnd2nFuycSsA0vI888EnH6u8HmaOEfqn2IKrMS6VWs, jmZ7BKiKyBhJpXkAf7o7YwIqVsPsAGMJRgIZgS9Sbqw]
   - reason: The catalog contains petition and charity tables, a processor ledger and a private image key. Foreign-key and schema rules have their own reviewed exceptions.
     rules:
       postgres-array-columns:
@@ -822,7 +822,7 @@ reviews:
       postgres-column-check-constraints:
         [SO2ZkZf9AkQvxzsyi2AZtEFLPM0lCg3fxZCenhr4R8Y, L2JvnD0fkm7hJbl8A83fDb5F3ebUPzXu4Z3P8sjOKmA]
       postgres-column-naming:
-        [g-jsQoXWWR0fAi3TLCvqci_CTUZn7zolIteibwIOUoQ, M4BALDPI5Gyeo6K8ZuVjxUc8ISrReShd8fnK8uoYEaQ]
+        [g-jsQoXWWR0fAi3TLCvqci_CTUZn7zolIteibwIOUoQ, 1FL_4p3DKZmR6xA0XXP0qdj4SFXgWm7F9W0SqFqU9pQ]
       postgres-column-requires-trigger:
         [zZgztQBfbKPEoVuNvnz8UpD_ENvgacnb5Ba1hLRfOzU, 7xOaN9grqfYBSevB4oY4F8pi4eJvSUzC4oO_yqcM8Vc]
       postgres-finite-text-columns:
@@ -840,7 +840,7 @@ reviews:
       postgres-redundant-index:
         [s5tSbNKLAfH2Iy29bXK58xC62oP3v6TkM8O33wOBvV8, s5tSbNKLAfH2Iy29bXK58xC62oP3v6TkM8O33wOBvV8]
       postgres-relational-storage:
-        [z2JBbNFIbwxK3JUOVmJ2PouQQePmSqkvz33XoPESSw0, IRr1f6N6RIQjKR3sH5nDJKBdKxlqw3cVaoYvYKDTcPg]
+        [z2JBbNFIbwxK3JUOVmJ2PouQQePmSqkvz33XoPESSw0, ZSAZkUXV3BoPnlvO8dgWcexppGiP57RYRQG39Fz4fmc]
       postgres-require-fk-on-delete:
         [f-kPTjSv9hnj2_DjkeuwQwdinm6s49P4Q9urHOBzcDs, XseQKxgOxpKErFW6JSq1LI_7E6Hi63TIsm_-9hDAShM]
       postgres-required-comments:

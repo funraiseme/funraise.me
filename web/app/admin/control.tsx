@@ -9,7 +9,7 @@ type Props = {
   endpoint: string
   label: string
   es: boolean
-  input?: 'evidence' | 'collection' | 'role' | 'eligibility'
+  input?: 'note' | 'evidence' | 'collection' | 'role' | 'eligibility'
   data?: Record<string, string | boolean>
 }
 
@@ -34,6 +34,17 @@ export function Control({ endpoint, label, es, input, data }: Props) {
         })
       }}
     >
+      {input === 'note' && (
+        <label>
+          {es ? 'Motivo de la resolución' : 'Resolution note'}
+          <textarea
+            name='note'
+            data-pw='resolution-note'
+            required
+            maxLength={500}
+          />
+        </label>
+      )}
       {input === 'evidence' && (
         <label>
           {es ? 'Pruebas de cumplimiento' : 'Evidence of completion'}

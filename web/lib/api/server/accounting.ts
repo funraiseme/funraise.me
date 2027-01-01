@@ -5,7 +5,21 @@ import { serverApi } from './instance'
 
 type Totals = { currency: 'USD'; pledgedCents: string }
 export type PetitionReport = Totals & {
-  charities: (Payments['charities'][number] & { pledgedCents: string; pledges: number })[]
+  charities: (Payments['charities'][number] & {
+    pledgedCents: string
+    pledges: number
+    linkedGrantCents: string
+    grantMismatches: number
+  })[]
+  checks: {
+    charityPledgedCents: string
+    charityBalanceCents: string
+    ledgerBalanceCents: string
+    payoutsCents: string
+    linkedGrantCents: string
+    grantMismatches: number
+    matched: boolean
+  }
   activity: {
     supporters: number
     pledges: number

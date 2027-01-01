@@ -17,27 +17,32 @@ function monthWindow(month: string) {
 }
 
 type Period = { from: string; until: string }
-type Boundary = { instant: string; id: string; size: number }
-type Active = Boundary & { petition: string; charity: string; cents: string }
+type Boundary = { instant: string | null; id: string | null }
+type Active = Boundary & { petition: string | null; charity: string | null; cents: string }
 type Archived = Boundary & { cents: string }
 
+// Only the last row of a full page emits a continuation key. Compute it with
+// the totals to avoid sorting and scanning each page again.
 // Keep the timestamp at PostgreSQL precision. Millisecond Date conversion could replay a page.
 async function active(tx: TransactionQuery, period: Period, key?: Active): Promise<bigint> {
   const { rows } = await tx<Active>(sql`/* monthlyActivePledges */
     WITH slice AS (
-      SELECT pledged_at,owner_user_id,petition_id,charity_id,usd_minor_units
+      SELECT row_number() OVER (ORDER BY pledged_at,owner_user_id,petition_id,charity_id) AS slot,
+        pledged_at,owner_user_id,petition_id,charity_id,usd_minor_units
       FROM card_pledges WHERE pledged_at>=${period.from} AND pledged_at<${period.until}
         AND (${key?.instant ?? null}::timestamptz IS NULL OR (pledged_at,owner_user_id,petition_id,charity_id)>
           (${key?.instant ?? null},${key?.id ?? null},${key?.petition ?? null},${key?.charity ?? null}))
       ORDER BY pledged_at,owner_user_id,petition_id,charity_id LIMIT 5000
     )
-    SELECT b.pledged_at::text AS instant,b.owner_user_id AS id,b.petition_id AS petition,b.charity_id AS charity,
-      (SELECT COUNT(*)::int FROM slice) AS size,(SELECT SUM(usd_minor_units)::text FROM slice) AS cents
-    FROM slice b ORDER BY b.pledged_at DESC,b.owner_user_id DESC,b.petition_id DESC,b.charity_id DESC LIMIT 1
+    SELECT MAX(pledged_at::text) FILTER (WHERE slot=5000) AS instant,
+      MAX(owner_user_id::text) FILTER (WHERE slot=5000) AS id,
+      MAX(petition_id::text) FILTER (WHERE slot=5000) AS petition,
+      MAX(charity_id::text) FILTER (WHERE slot=5000) AS charity,
+      COALESCE(SUM(usd_minor_units),0)::text AS cents FROM slice
   `)
   const row = rows[0]
-  const rest = row?.size === 5000 ? await active(tx, period, row) : 0n
-  return BigInt(row?.cents ?? 0) + rest
+  const rest = row.instant ? await active(tx, period, row) : 0n
+  return BigInt(row.cents) + rest
 }
 
 async function archived(
@@ -49,27 +54,31 @@ async function archived(
   const { rows } = withdrawals
     ? await tx<Archived>(sql`/* monthlyWithdrawals */
     WITH slice AS (
-      SELECT revoked_at,id,usd_minor_units FROM revoked_pledges
+      SELECT row_number() OVER (ORDER BY revoked_at,id) AS slot,
+        revoked_at,id,usd_minor_units FROM revoked_pledges
       WHERE revoked_at>=${period.from} AND revoked_at<${period.until}
         AND (${key?.instant ?? null}::timestamptz IS NULL OR (revoked_at,id)>(${key?.instant ?? null},${key?.id ?? null}))
       ORDER BY revoked_at,id LIMIT 5000
     )
-    SELECT revoked_at::text AS instant,id,(SELECT COUNT(*)::int FROM slice) AS size,
-      (SELECT SUM(usd_minor_units)::text FROM slice) AS cents FROM slice ORDER BY revoked_at DESC,id DESC LIMIT 1
+    SELECT MAX(revoked_at::text) FILTER (WHERE slot=5000) AS instant,
+      MAX(id::text) FILTER (WHERE slot=5000) AS id,
+      COALESCE(SUM(usd_minor_units),0)::text AS cents FROM slice
   `)
     : await tx<Archived>(sql`/* monthlyOriginalPromises */
     WITH slice AS (
-      SELECT pledged_at,id,usd_minor_units FROM revoked_pledges
+      SELECT row_number() OVER (ORDER BY pledged_at,id) AS slot,
+        pledged_at,id,usd_minor_units FROM revoked_pledges
       WHERE pledged_at>=${period.from} AND pledged_at<${period.until}
         AND (${key?.instant ?? null}::timestamptz IS NULL OR (pledged_at,id)>(${key?.instant ?? null},${key?.id ?? null}))
       ORDER BY pledged_at,id LIMIT 5000
     )
-    SELECT pledged_at::text AS instant,id,(SELECT COUNT(*)::int FROM slice) AS size,
-      (SELECT SUM(usd_minor_units)::text FROM slice) AS cents FROM slice ORDER BY pledged_at DESC,id DESC LIMIT 1
+    SELECT MAX(pledged_at::text) FILTER (WHERE slot=5000) AS instant,
+      MAX(id::text) FILTER (WHERE slot=5000) AS id,
+      COALESCE(SUM(usd_minor_units),0)::text AS cents FROM slice
   `)
   const row = rows[0]
-  const rest = row?.size === 5000 ? await archived(tx, period, withdrawals, row) : 0n
-  return BigInt(row?.cents ?? 0) + rest
+  const rest = row.instant ? await archived(tx, period, withdrawals, row) : 0n
+  return BigInt(row.cents) + rest
 }
 
 const fields = {
@@ -89,19 +98,19 @@ async function movements(
 ): Promise<void> {
   const { rows } = await tx<Movement>(sql`/* monthlyMovements */
     WITH slice AS (
-      SELECT recorded_at,id,kind,usd_minor_units FROM payment_entries
+      SELECT row_number() OVER (ORDER BY recorded_at,id) AS slot,
+        recorded_at,id,kind,usd_minor_units FROM payment_entries
       WHERE recorded_at>=${period.from} AND recorded_at<${period.until}
         AND (${key?.instant ?? null}::timestamptz IS NULL OR (recorded_at,id)>(${key?.instant ?? null},${key?.id ?? null}))
       ORDER BY recorded_at,id LIMIT 5000
-    ), boundary AS (
-      SELECT recorded_at::text AS instant,id,(SELECT COUNT(*)::int FROM slice) AS size
-      FROM slice ORDER BY recorded_at DESC,id DESC LIMIT 1
     )
-    SELECT s.kind,SUM(s.usd_minor_units)::text AS cents,b.instant,b.id,b.size
-    FROM slice s CROSS JOIN boundary b GROUP BY s.kind,b.instant,b.id,b.size
+    SELECT MAX(recorded_at::text) FILTER (WHERE slot=5000) AS instant,
+      MAX(id::text) FILTER (WHERE slot=5000) AS id,
+      kind,SUM(usd_minor_units)::text AS cents FROM slice GROUP BY kind
   `)
   for (const row of rows) amounts[fields[row.kind]] += BigInt(row.cents)
-  if (rows[0]?.size === 5000) await movements(tx, period, amounts, rows[0])
+  const next = rows.find(row => row.instant !== null)
+  if (next) await movements(tx, period, amounts, next)
 }
 
 async function promises(tx: TransactionQuery, period: Period) {

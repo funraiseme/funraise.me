@@ -125,7 +125,8 @@ test('monthly totals reconcile across page boundaries inside one timestamp and c
         FROM revoked_pledges CROSS JOIN generate_series(1,5001) WHERE petition_id=${second}
       )
       INSERT INTO payment_entries (charge_id,kind,usd_minor_units,event_reference,recorded_at)
-      SELECT id,'fee',1,'adjustment:monthly-tie-'||n,'2000-03-01 00:00:00.000123Z'
+      SELECT id,CASE WHEN n%2=0 THEN 'fee' ELSE 'dispute' END::ledger_kinds,
+        1,'adjustment:monthly-tie-'||n,'2000-03-01 00:00:00.000123Z'
       FROM payment_charges CROSS JOIN generate_series(1,5001) n WHERE petition_id=${petition}
     `)
     expect(adjustments.rowCount).toBe(5001)
@@ -140,7 +141,8 @@ test('monthly totals reconcile across page boundaries inside one timestamp and c
     expect(february?.totals.newPledgesCents).toBe('501300')
     expect(march?.totals).toMatchObject({
       canceledPledgesCents: '500800',
-      feesCents: '5024',
+      feesCents: '2523',
+      disputesCents: '2501',
       netChangeCents: '-5024',
     })
     expect(before?.charities).toMatchObject([{ closingCents: '500', feesCents: '0' }])
@@ -150,6 +152,7 @@ test('monthly totals reconcile across page boundaries inside one timestamp and c
         openingCents: '500',
         closingCents: '-4524',
         feesCents: march?.totals.feesCents,
+        disputesCents: march?.totals.disputesCents,
         netChangeCents: march?.totals.netChangeCents,
       },
     ])

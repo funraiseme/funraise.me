@@ -1,23 +1,7 @@
 import sql from 'sql-template-strings'
 import { beginTransaction, type TransactionQuery } from '../../data-stores/psql/index.mts'
+import { type Charity, amounts, ledgerChecks, publicAmounts } from './accounting-totals.mts'
 
-type Charity = { charityId: string; charityName: string }
-
-function amounts(charity: Charity) {
-  return {
-    ...charity,
-    pledges: 0,
-    pledgedCents: 0n,
-    pendingCents: 0n,
-    declinedCents: 0n,
-    uncertainCents: 0n,
-    settledCents: 0n,
-    feesCents: 0n,
-    refundsCents: 0n,
-    disputesCents: 0n,
-    payoutsCents: 0n,
-  }
-}
 type Allocation = ReturnType<typeof amounts>
 type Report = {
   byId: Map<string, Allocation>
@@ -25,6 +9,7 @@ type Report = {
   pledges: number
   withdrawn: number
   settled: number
+  ledgerBalance: bigint
   pledgedCents: bigint
   withdrawnCents: bigint
 }
@@ -98,6 +83,8 @@ type Movement = {
   entry: string
   charity: string
   kind: keyof typeof fields
+  linked: boolean
+  grant_cents: string | null
   cents: string
 }
 async function movements(
@@ -107,42 +94,34 @@ async function movements(
   after?: Movement,
 ): Promise<void> {
   const { rows } = await tx<Movement>(sql`/* publicMovementPage */
-    SELECT c.id AS charge,e.id AS entry,c.charity_id AS charity,e.kind,e.usd_minor_units::text AS cents
+    SELECT c.id AS charge,e.id AS entry,c.charity_id AS charity,e.kind,e.usd_minor_units::text AS cents,
+      g.entry_id IS NOT NULL AS linked,
+      CASE WHEN g.charge_id=c.id AND e.kind='payout' THEN g.usd_minor_units::text END AS grant_cents
     FROM payment_charges c JOIN payment_entries e ON e.charge_id=c.id
+    LEFT JOIN grant_requests g ON g.entry_id=e.id
     WHERE c.petition_id=${id} AND (${after?.charge ?? null}::uuid IS NULL OR c.id>=${after?.charge ?? null}
       AND (c.id,e.id)>(${after?.charge ?? null},${after?.entry ?? null}))
     ORDER BY c.id,e.id LIMIT 5000
   `)
   for (const row of rows) {
-    allocation(report, row.charity)[fields[row.kind]] += BigInt(row.cents)
+    const charity = allocation(report, row.charity)
+    const cents = BigInt(row.cents)
+    charity[fields[row.kind]] += cents
+    report.ledgerBalance += row.kind === 'settlement' ? cents : -cents
+    if (row.linked || row.kind === 'payout') {
+      charity.linkedGrantCents += BigInt(row.grant_cents ?? 0)
+      if (row.grant_cents !== row.cents) charity.grantMismatches++
+    }
     if (row.kind === 'settlement') report.settled++
   }
   if (rows.length === 5000) await movements(tx, id, report, rows.at(-1))
-}
-
-function publicAmounts(a: Allocation) {
-  const balance = a.settledCents - a.feesCents - a.refundsCents - a.disputesCents - a.payoutsCents
-  return {
-    charityId: a.charityId,
-    charityName: a.charityName,
-    pledges: a.pledges,
-    pledgedCents: String(a.pledgedCents),
-    pendingCents: String(a.pendingCents),
-    declinedCents: String(a.declinedCents),
-    uncertainCents: String(a.uncertainCents),
-    settledCents: String(a.settledCents),
-    feesCents: String(a.feesCents),
-    refundsCents: String(a.refundsCents),
-    disputesCents: String(a.disputesCents),
-    payoutsCents: String(a.payoutsCents),
-    balanceCents: String(balance),
-  }
 }
 
 // Read sequentially on the single snapshot connection, retaining only one page at a time.
 async function activity(tx: TransactionQuery, petitionId: string, rows: Charity[]) {
   const report: Report = {
     byId: new Map(rows.map(row => [row.charityId, amounts(row)])),
+    ledgerBalance: 0n,
     supporters: 0,
     pledges: 0,
     withdrawn: 0,
@@ -180,10 +159,12 @@ export async function paymentAccounting(petitionId: string) {
     WHERE v.post_id=${petitionId} ORDER BY e.id DESC LIMIT 1
   `)
   await tx.commit()
+  const charities = Array.from(report.byId.values(), publicAmounts)
   return {
     currency: 'USD',
     pledgedCents: String(report.pledgedCents),
-    charities: Array.from(report.byId.values(), publicAmounts),
+    charities,
+    checks: ledgerChecks(charities, report.pledgedCents, report.ledgerBalance),
     activity: {
       supporters: report.supporters,
       pledges: report.pledges,

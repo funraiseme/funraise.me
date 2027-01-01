@@ -41,6 +41,10 @@ const labels: Record<string, [string, string]> = {
   cancel_dispute_release: ['Dispute hold release cancelled', 'Liberación de disputa cancelada'],
   accepted: ['Payment notice acceptance confirmed', 'Aceptación del aviso de pago confirmada'],
   retry: ['Payment notice retry authorized', 'Reintento del aviso de pago autorizado'],
+  resolve_processor_issue: [
+    'Processor discrepancy resolved',
+    'Discrepancia del procesador resuelta',
+  ],
   import_adjustment: ['Adjustment imported', 'Ajuste importado'],
 }
 

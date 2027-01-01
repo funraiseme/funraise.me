@@ -74,6 +74,7 @@ test('a grant requires two active administrators and stays out of the public led
   )
   const publicTotals = await paymentAccounting(petition)
   expect(publicTotals?.charities[0]).toMatchObject({ balanceCents: '1000', payoutsCents: '0' })
+  expect(publicTotals?.checks).toMatchObject({ matched: true, linkedGrantCents: '0' })
   expect(JSON.stringify(publicTotals)).not.toContain(verification)
   expect(await decideGrant(owner, charge, grantId, 'cancel')).toBe(false)
   expect(await decideGrant(admin, charge, grantId, 'cancel')).toBe(true)
@@ -232,9 +233,17 @@ test('legacy payout references can replay but cannot authorize a new payout', as
   await expect(
     recordDeduction(admin, file({ ...payment(charge), grantId }, unapproved)),
   ).rejects.toThrow()
-  expect((await paymentAccounting(petition))?.charities[0]).toMatchObject({
+  const report = await paymentAccounting(petition)
+  expect(report?.checks).toMatchObject({
+    matched: false,
+    grantMismatches: 1,
+    linkedGrantCents: '0',
+  })
+  expect(report?.charities[0]).toMatchObject({
     balanceCents: '600',
     payoutsCents: '400',
+    linkedGrantCents: '0',
+    grantMismatches: 1,
   })
 })
 
@@ -271,7 +280,19 @@ test('a fee between request and approval reduces the available amount before rev
   const grantId = await approvedGrant(chargeId, 975)
   const entry = { ...payment(chargeId), grantId, usdCents: 975 }
   expect(await recordDeduction(admin, file(entry))).toMatchObject({ inserted: 1 })
-  expect((await paymentAccounting(petition))?.charities[0]).toMatchObject({
+  const report = await paymentAccounting(petition)
+  expect(report?.checks).toEqual({
+    charityPledgedCents: '1000',
+    charityBalanceCents: '0',
+    ledgerBalanceCents: '0',
+    payoutsCents: '975',
+    linkedGrantCents: '975',
+    grantMismatches: 0,
+    matched: true,
+  })
+  expect(JSON.stringify(report)).not.toContain(grantId)
+  expect(report?.charities[0]).toMatchObject({
+    linkedGrantCents: '975',
     balanceCents: '0',
     feesCents: '25',
     payoutsCents: '975',

@@ -1,3 +1,4 @@
+import { currentMonth, monthlyAccounting } from '../backend/services/payments/monthly.mts'
 import { ledgerIndex } from '../backend/services/petitions/accounting.mts'
 import { charityAccounting } from '../backend/services/petitions/charity-accounting.mts'
 import { expect, test } from 'bun:test'
@@ -118,7 +119,16 @@ async function* externalReport(donors: string[], claims: { id: string; charity_i
 test('100000 pledges reconcile across both charities after concurrent delivery', async () => {
   const donors = await prepareCampaign()
   expect(donors).toHaveLength(49999)
+  const months = new Set([currentMonth()])
   const claims = await seedCampaign(donors)
+  months.add(currentMonth())
+  const reports = await Promise.all(Array.from(months, monthlyAccounting))
+  expect(
+    reports.reduce((sum, report) => sum + BigInt(report?.totals.newPledgesCents ?? 0), 0n),
+  ).toBe(15000000n)
+  expect(reports.reduce((sum, report) => sum + BigInt(report?.totals.settledCents ?? 0), 0n)).toBe(
+    15000000n,
+  )
   const report = await statementFingerprint(externalReport(donors, claims), 100000)
   await attestStatement(admin, petition, new Date(), report)
   expect((await statementChecks(null)).rows).toContainEqual(

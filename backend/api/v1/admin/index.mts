@@ -1,3 +1,4 @@
+import { registerProcessorRoutes } from './processor.mts'
 import { adminOverview } from '../../../services/admin/overview.mts'
 import { registerEligibility } from './eligibility.mts'
 import { decisions } from '../../../services/admin/audit.mts'
@@ -37,6 +38,7 @@ export function registerAdminRoutes(app: Application) {
     return ctx.json(await adminOverview(cursor(ctx)))
   })
   registerStatementRoute(app)
+  registerProcessorRoutes(app)
   registerEligibility(app)
   app.route('/api/v1/admin/audit').get(async ctx => {
     ctx.set('Cache-Control', 'private, no-store')

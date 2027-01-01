@@ -31,7 +31,7 @@
     "links": "lychee --offline --include-fragments *.md docs/*.md backend/queues/*/README.md",
     "db:migrate": "bun backend/data-stores/psql/migrate.mts",
     "start:preview-api": "FUNRAISE_PREVIEW=1 ./dist/api",
-    "db:catalog": "no-mistakes postgres catalog --connection-env DATABASE_URL --schema public --current-database funraise --coverage complete --output backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json",
+    "db:catalog": "no-mistakes --lock-timeout 180 postgres catalog --connection-env DATABASE_URL --schema public --current-database funraise --coverage complete --output backend/data-stores/psql/schema-snapshot/no-mistakes-catalog.json",
     "build:edge": "bun build cloudflare-worker/index.ts --target browser --outdir dist/edge",
     "format": "oxfmt --check",
     "standards": "bun test ./dev/check-standards.test.mts ./dev/browser-shards.test.mts ./dev/dispatch.test.mts ./dev/localization.test.mts && bun dev/check-standards.mts",

@@ -1,5 +1,5 @@
 import { afterEach, expect, spyOn, test } from 'bun:test'
-import braintree from 'braintree'
+import { processor, type Query, type Reply } from './processor-fixture.mts'
 import sql from 'sql-template-strings'
 import * as database from '../../data-stores/psql/index.mts'
 import { approveCompletion } from '../petitions/completion.mts'
@@ -8,20 +8,10 @@ import { paymentAccounting } from './accounting.mts'
 import { attachCard } from './cards.mts'
 import { collectionFixture } from './collection-fixture.mts'
 import * as gateway from './gateway.mts'
+import { processorHealth, resolveProcessorIssue } from './processor-health.mts'
 import { checkProcessorReport } from './processor-report.mts'
 
 const { admin, owner, charity, petition, dispatch, findCharge } = collectionFixture()
-function processor() {
-  const mock = new braintree.BraintreeGateway({
-    environment: braintree.Environment.Sandbox,
-    merchantId: 'example',
-    publicKey: 'example',
-    privateKey: 'example',
-  })
-  if (!('http' in mock)) throw new Error('Expected SDK transport')
-  return mock
-}
-
 async function seedCredits() {
   const card = await attachCard(owner, 'fake-valid-nonce')
   await pledgeCard(owner, card, petition, charity, 2000)
@@ -38,9 +28,6 @@ async function seedCredits() {
   expect(entries.rowCount).toBe(1000)
   return id
 }
-
-type Query = { search: { settledAt: { min: Date; max: Date }; ids?: string[] } }
-type Reply = (error: Error | null, data?: unknown) => void
 
 test('the processor checks every SQL page and detects discrepancies and duplicate references across pages', async () => {
   const charge = await seedCredits()
@@ -86,6 +73,19 @@ test('the processor checks every SQL page and detects discrepancies and duplicat
   sale.amount = '20.01'
   await checkProcessorReport()
   expect(log.mock.calls).toEqual([['Processor report discrepancy']])
+  const original = (await processorHealth()).items.find(
+    row => row.reference === `settlement:${sale.id}`,
+  )
+  if (!original) throw new Error('Missing sale discrepancy')
+  expect(original.expectedCents).toBe('2001')
+  expect(await resolveProcessorIssue(admin, original.id, 'Statement reviewed')).toBe(true)
+  await checkProcessorReport()
+  const reopened = (await processorHealth()).items.filter(
+    row => row.reference === original.reference,
+  )
+  expect(reopened).toHaveLength(1)
+  expect(reopened[0].id).not.toBe(original.id)
+  expect(reopened[0].note).toBeNull()
   sale.amount = '20.00'
   ids[999] = ids[0]
   await checkProcessorReport()
@@ -131,6 +131,7 @@ test('a saturated search splits at minute boundaries before fetching any transac
 
 afterEach(async () => {
   await database.write(sql`/* resetProcessorCoverage */
+    WITH cleared AS (DELETE FROM processor_discrepancies WHERE event_reference LIKE 'settlement:preview-%')
     DELETE FROM processor_report_checkpoints WHERE provider='braintree_sandbox'
   `)
 })
@@ -172,6 +173,11 @@ test('downtime preserves the first unseen settlement minute while the rolling se
   now.mockReturnValue(end + grace)
   await checkProcessorReport()
   expect(await nextStart()).toBe(initial)
+  expect(await processorHealth()).toMatchObject({
+    lastCheckedAt: null,
+    lastAttemptComplete: false,
+    backlogMinutes: 3600,
+  })
   const recent = [end - day, end]
   expect(windows.splice(0)).toEqual([recent, [initial, initial + day]])
   failedStart = undefined
@@ -196,6 +202,11 @@ test('downtime preserves the first unseen settlement minute while the rolling se
   failedStart = following[0]
   await checkProcessorReport()
   expect(await nextStart()).toBe(end + grace)
+  expect(await processorHealth()).toMatchObject({
+    lastCheckedAt: new Date(end + 2 * grace).toISOString(),
+    lastAttemptComplete: false,
+    backlogMinutes: 0,
+  })
   expect(windows).toEqual([following])
   expect(log.mock.calls).toEqual(Array.from({ length: 5 }, () => ['Processor report unavailable']))
   expect(transport).toHaveBeenCalledTimes(12)

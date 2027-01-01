@@ -21,6 +21,8 @@ export function reportUrl(petitionId: string, ledger: Ledger) {
     charityName: payment.charityName,
     pledgedCents: payment.pledgedCents,
     pledges: payment.pledges,
+    linkedGrantCents: payment.linkedGrantCents,
+    grantMismatches: payment.grantMismatches,
     ...Object.fromEntries(paymentFields.map(field => [field, payment[field]])),
   }))
   const totals = Object.fromEntries(
@@ -31,6 +33,7 @@ export function reportUrl(petitionId: string, ledger: Ledger) {
   )
   const { supporters, pledges, settled, withdrawn, withdrawnCents } = ledger.activity
   const status = ledger.reconciliation
+  const checks = ledger.checks
   const report = {
     activity: { supporters, pledges, settled, withdrawn, withdrawnCents },
     reconciliation: status && {
@@ -38,6 +41,15 @@ export function reportUrl(petitionId: string, ledger: Ledger) {
       recordedAt: status.recordedAt,
       mismatch: status.mismatch,
       stale: status.stale,
+    },
+    checks: {
+      charityPledgedCents: checks.charityPledgedCents,
+      charityBalanceCents: checks.charityBalanceCents,
+      ledgerBalanceCents: checks.ledgerBalanceCents,
+      payoutsCents: checks.payoutsCents,
+      linkedGrantCents: checks.linkedGrantCents,
+      grantMismatches: checks.grantMismatches,
+      matched: checks.matched,
     },
     petitionId,
     currency: ledger.currency,

@@ -6,12 +6,12 @@ async function signIn(page: Page, name: string, email = `${crypto.randomUUID()}@
   const challenge = await page.request.post('/api/v1/auth/challenges', {
     data: { name, email, locale: 'en' },
   })
-  expect(challenge.ok()).toBe(true)
+  expect(challenge.status()).toBe(200)
   const { challengeId, previewCode } = await challenge.json()
   const login = await page.request.post('/api/v1/auth/sessions', {
     data: { challengeId, code: previewCode },
   })
-  expect(login.ok()).toBe(true)
+  expect(login.status()).toBe(200)
 }
 
 test('signed-out readers can browse topics and see how to join the conversation', async ({

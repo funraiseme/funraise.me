@@ -41,7 +41,8 @@
         "reverify_charity",
         "bootstrap_admin",
         "grant_admin",
-        "revoke_admin"
+        "revoke_admin",
+        "resolve_processor_issue"
       ]
     },
     "charge_states": {
@@ -8253,6 +8254,228 @@
       "varcharOperators": {},
       "visibleVarcharComparison": false
     },
+    "processor_discrepancies": {
+      "checkConstraints": {
+        "ck_processor_discrepancies__amount": {
+          "definition": "CHECK ((expected_minor_units >= 0))",
+          "validated": true
+        },
+        "ck_processor_discrepancies__kind": {
+          "definition": "CHECK ((kind = ANY (ARRAY['settlement'::ledger_kinds, 'refund'::ledger_kinds])))",
+          "validated": true
+        },
+        "ck_processor_discrepancies__resolution": {
+          "definition": "CHECK ((((resolved_at IS NULL) AND (note IS NULL)) OR ((resolved_at IS NOT NULL) AND (note IS NOT NULL) AND ((length(TRIM(BOTH FROM note)) >= 1) AND (length(TRIM(BOTH FROM note)) <= 500)))))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "event_reference": {
+          "collation": null,
+          "comment": "Normalized settlement or credit reference used to compare the statement.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "expected_minor_units": {
+          "collation": null,
+          "comment": "Processor amount in USD cents.",
+          "dataType": "bigint",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 4
+        },
+        "first_seen_at": {
+          "collation": null,
+          "comment": "Initial mismatch detection.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "statement_timestamp()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 5
+        },
+        "id": {
+          "collation": null,
+          "comment": "Ordered case identifier.",
+          "dataType": "uuid",
+          "defaultExpression": "uuidv7()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "kind": {
+          "collation": null,
+          "comment": "Expected movement type.",
+          "dataType": "ledger_kinds",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        },
+        "last_seen_at": {
+          "collation": null,
+          "comment": "Most recent detection while open.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "statement_timestamp()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 6
+        },
+        "note": {
+          "collation": null,
+          "comment": "Private investigation outcome.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 8
+        },
+        "resolved_at": {
+          "collation": null,
+          "comment": "Time an administrator closed the case.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 7
+        }
+      },
+      "comment": "Internal observations of processor rows without a matching ledger movement. Resolution never moves funds.",
+      "foreignKeys": {},
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "idx_processor_discrepancies__status_id": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE INDEX idx_processor_discrepancies__status_id ON public.processor_discrepancies USING btree (((resolved_at IS NOT NULL)), id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": null,
+              "descending": false,
+              "expression": "(resolved_at IS NOT NULL)",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.bool_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": false,
+          "valid": true
+        },
+        "pk_processor_discrepancies": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_processor_discrepancies ON public.processor_discrepancies USING btree (id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "id",
+              "descending": false,
+              "expression": "id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        },
+        "uq_processor_discrepancies__open": {
+          "accessMethod": "btree",
+          "constraintBacked": false,
+          "definition": "CREATE UNIQUE INDEX uq_processor_discrepancies__open ON public.processor_discrepancies USING btree (event_reference, expected_minor_units) WHERE (resolved_at IS NULL)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": "pg_catalog.\"default\"",
+              "column": "event_reference",
+              "descending": false,
+              "expression": "event_reference",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.text_ops",
+              "orderingSupported": true
+            },
+            {
+              "collation": null,
+              "column": "expected_minor_units",
+              "descending": false,
+              "expression": "expected_minor_units",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.int8_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": "(resolved_at IS NULL)",
+          "primary": false,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "id"
+        ],
+        "definition": "PRIMARY KEY (id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
     "processor_report_checkpoints": {
       "checkConstraints": {
         "ck_processor_report_checkpoints__minute": {
@@ -8320,6 +8543,120 @@
           "provider"
         ],
         "definition": "PRIMARY KEY (provider)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {},
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "processor_report_statuses": {
+      "checkConstraints": {},
+      "columns": {
+        "checkpoint_provider": {
+          "collation": null,
+          "comment": "Processor owning the checkpoint.",
+          "dataType": "payment_providers",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "is_complete": {
+          "collation": null,
+          "comment": "Whether every requested window in the latest attempt was compared.",
+          "dataType": "boolean",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 4
+        },
+        "last_attempt_at": {
+          "collation": null,
+          "comment": "Start of the newest finished sweep, including failed searches.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "last_checked_at": {
+          "collation": null,
+          "comment": "Start of the latest sweep to complete all requested comparisons, even with differences.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": true,
+          "ordinalPosition": 3
+        }
+      },
+      "comment": "Outcome of the most recent processor report sweep for each checkpoint.",
+      "foreignKeys": {
+        "fk_processor_report_statuses__checkpoint_provider": {
+          "columns": [
+            "checkpoint_provider"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (checkpoint_provider) REFERENCES processor_report_checkpoints(provider) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "provider"
+          ],
+          "referencedTable": "processor_report_checkpoints",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "pk_processor_report_statuses": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_processor_report_statuses ON public.processor_report_statuses USING btree (checkpoint_provider)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "checkpoint_provider",
+              "descending": false,
+              "expression": "checkpoint_provider",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.enum_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "checkpoint_provider"
+        ],
+        "definition": "PRIMARY KEY (checkpoint_provider)"
       },
       "relationKind": "table",
       "rowSecurity": {

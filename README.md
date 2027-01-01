@@ -276,6 +276,15 @@ original order to recover missing transaction references. Administrators can inv
 
 `GET /api/v1/payments/accounting/:id` separates pending, declined, uncertain and settled
 amounts from deductions and balances for each charity. An unpaid pledge is never a settlement.
+The public petition JSON download includes `checks`. Sum each charity’s pledges
+and compare with `totals.pledgedCents`. Subtract fees, refunds, disputes and payouts
+from settlements and compare with `checks.ledgerBalanceCents`, the signed sum of
+individual ledger movements. Sum `linkedGrantCents` and compare with payouts.
+Each payout must also match the amount and charge of its linked approved grant.
+A missing link (including a legacy payout) or an unequal amount increases
+`grantMismatches`, even if the totals agree. The checks use a single snapshot
+and are separate from the independent processor statement comparison.
+
 The sandbox worker reconciles settled refunds against the original Braintree sale.
 Two administrators can [review refund conflicts](docs/PAYMENTS.md#release-a-refund-hold)
 and record missing verified credits in **Staff → Payments → Refund review**. Other fees,

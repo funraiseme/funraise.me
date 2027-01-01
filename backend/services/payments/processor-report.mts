@@ -62,7 +62,8 @@ async function resultCount(stream: Readable, signal: AbortSignal) {
 
 async function comparePage(entries: ReturnType<typeof normalize>[]) {
   const result = await write(sql`/* compareProcessorReport */
-   SELECT x.reference FROM jsonb_to_recordset(${JSON.stringify(entries)}::jsonb)
+   INSERT INTO processor_discrepancies(event_reference,kind,expected_minor_units)
+   SELECT x.reference,x.kind::ledger_kinds,x.cents FROM jsonb_to_recordset(${JSON.stringify(entries)}::jsonb)
     AS x(reference text, sale text, order_id text, kind text, cents bigint)
    WHERE NOT EXISTS (
      SELECT 1 FROM payment_entries e JOIN payment_charges c ON c.id=e.charge_id
@@ -71,7 +72,9 @@ async function comparePage(entries: ReturnType<typeof normalize>[]) {
      WHERE e.event_reference=x.reference AND e.kind::text=x.kind AND e.usd_minor_units=x.cents
        AND c.state='settled' AND c.provider_reference=x.sale AND m.provider='braintree_sandbox'
        AND (x.order_id IS NULL OR c.id::text=x.order_id)
-   ) LIMIT 1
+   ) ORDER BY x.reference,x.cents
+   ON CONFLICT (event_reference,expected_minor_units) WHERE resolved_at IS NULL
+   DO UPDATE SET last_seen_at=greatest(processor_discrepancies.last_seen_at,excluded.last_seen_at)
  `)
   return !result.rowCount
 }
@@ -143,7 +146,8 @@ export async function checkProcessorReport() {
   if (paymentProvider() !== 'braintree_sandbox') return null
   try {
     // Allow settlement and refund workers to post fresh movements first.
-    const end = (Math.floor(Date.now() / minute) - 15) * minute
+    const attempted = new Date(Date.now())
+    const end = (Math.floor(attempted.getTime() / minute) - 15) * minute
     const start = end - day
     const next = await firstUnchecked(start)
     const gapEnd = Math.min(next + day, start)
@@ -157,13 +161,21 @@ export async function checkProcessorReport() {
     const through = current && gapEnd === start ? end : gapEnd
     // Compare and advance in one statement. A failed rolling window may
     // leave gapEnd behind next, and a faster worker may already have advanced.
-    if (older) {
-      await write(sql`/* advanceProcessorCoverage */
+    const complete = older && current
+    await write(sql`/* advanceProcessorCoverage */
+      WITH advanced AS (
         UPDATE processor_report_checkpoints SET next_start_at=${new Date(through)}
-        WHERE provider='braintree_sandbox' AND next_start_at=${new Date(next)}
+        WHERE provider='braintree_sandbox' AND ${older} AND next_start_at=${new Date(next)}
           AND next_start_at<${new Date(through)}
-      `)
-    }
+      )
+      INSERT INTO processor_report_statuses AS s(checkpoint_provider,last_attempt_at,last_checked_at,is_complete)
+      VALUES ('braintree_sandbox',${attempted},CASE WHEN ${complete} THEN ${attempted}::timestamptz END,${complete})
+      ON CONFLICT (checkpoint_provider) DO UPDATE SET
+        is_complete=CASE WHEN s.last_attempt_at<=excluded.last_attempt_at
+          THEN excluded.is_complete ELSE s.is_complete END,
+        last_attempt_at=greatest(s.last_attempt_at,excluded.last_attempt_at),
+        last_checked_at=greatest(s.last_checked_at,excluded.last_checked_at)
+    `)
   } catch {
     console.error('Processor report unavailable')
   }

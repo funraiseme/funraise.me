@@ -98,6 +98,8 @@ test('GlideMQ charges the original card once per beneficiary only after admin di
     disputesCents: '100',
     refundsCents: '200',
     payoutsCents: '880',
+    linkedGrantCents: '880',
+    grantMismatches: 0,
     balanceCents: '5',
     declinedCents: '0',
     uncertainCents: '0',

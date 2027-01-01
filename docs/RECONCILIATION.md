@@ -86,6 +86,21 @@ Coverage measures which settlements were checked, not whether they agreed.
 Investigate discrepancy alerts separately. Use verified statements for history
 before the first saved boundary or when changing merchant accounts.
 
+Open **Staff → Reconciliation** as an administrator to see the latest attempt,
+the most recent complete scan and the start of the next unchecked interval.
+Backlog minutes count only the gap before the rolling window. A zero backlog
+can coexist with a failed current scan. Check both the timestamp and outcome.
+No scan data is expected when the sandbox processor is disabled.
+
+The worker saves unmatched rows in batches of at most 500, including complete
+pages seen before an interruption. Replaying the same reference and amount
+updates the open case. A changed amount opens a separate case. Compare the
+reference and expected amount against the provider statement and internal
+ledger before recording an outcome. Keep credentials and donor details out
+of the private note. Closing a case records the administrator and case ID in
+the audit log. It neither changes the ledger nor suppresses future findings.
+A recurring mismatch creates a new case and preserves the previous resolution.
+
 When a search reaches [Braintree's 50,000 transaction limit](https://developer.paypal.com/braintree/docs/reference/general/searching/search-results/node/),
 the worker splits its time window and checks both halves using
 [minute boundaries](https://developer.paypal.com/braintree/docs/reference/general/searching/search-fields/node/).
@@ -100,6 +115,15 @@ Use the [refund review process](PAYMENTS.md#release-a-refund-hold) for a quarant
 Public accounting pages also offer a JSON download of beneficiary totals. Cent values
 are decimal strings. This summary omits transaction references and cannot serve as
 the source statement for reconciliation.
+
+To verify a petition download, add the charity rows’ pledged amounts and compare
+them with the petition pledge total. For each charity subtract fees, refunds,
+disputes and payouts from settlements. Sum those balances and compare with
+`checks.ledgerBalanceCents`. Compare payouts with linked grants and require
+`checks.grantMismatches` to be zero. Opposing errors can leave the same total.
+The public report exposes the mismatch count. Individual payment references
+and grant evidence remain private. The independent statement result is separate
+from these internal consistency checks.
 
 ## Review grant allocations
 

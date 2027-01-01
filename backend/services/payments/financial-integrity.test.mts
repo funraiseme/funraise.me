@@ -1,3 +1,5 @@
+import sql from 'sql-template-strings'
+import { write } from '../../data-stores/psql/index.mts'
 import { expect, test } from 'bun:test'
 import { pledgeHistory } from '../accounts/pledges.mts'
 import { ledgerIndex } from '../petitions/accounting.mts'
@@ -10,7 +12,8 @@ import { collectionFixture } from './collection-fixture.mts'
 import { recordDeduction } from './import.mts'
 import { compareStatement } from './statement.mts'
 
-const { admin, owner, reviewer, charity, other, petition, dispatch, file } = collectionFixture()
+const { admin, owner, reviewer, charity, other, petition, dispatch, file, approvedGrant } =
+  collectionFixture()
 
 async function receipts() {
   return (await pledgeHistory(owner, undefined, 'receipts')).pledges
@@ -37,6 +40,11 @@ async function verify(refunded: string, fees: string, balance: string) {
     feesCents: fees,
     balanceCents: fees === '0' ? '500' : '493',
   }
+  expect(publicReport?.checks).toMatchObject({
+    matched: true,
+    charityPledgedCents: '1700',
+    ledgerBalanceCents: refunded === '0' ? '1700' : '1493',
+  })
   expect(publicReport?.charities).toMatchObject([water, shelter])
   expect(first?.totals).toMatchObject(water)
   expect(second?.totals).toMatchObject(shelter)
@@ -118,4 +126,47 @@ test('two beneficiaries keep exact receipts and balances through rollback, concu
   expect(BigInt(accounting.balanceCents) - BigInt(initial.balanceCents)).toBe(1493n)
   expect(BigInt(accounting.settledCents) - BigInt(initial.settledCents)).toBe(1700n)
   expect(BigInt(accounting.pledgedCents) - BigInt(initial.pledgedCents)).toBe(1700n)
+})
+
+test('equal petition totals do not hide opposite grant discrepancies for two charities', async () => {
+  const card = await attachCard(owner, 'fake-valid-nonce')
+  await pledgeCard(owner, card, petition, charity, 600)
+  await pledgeCard(owner, card, petition, other, 800)
+  await approveCompletion(admin, petition, 'Verified')
+  await dispatch(2)
+  const entries = await Promise.all(
+    (await receipts()).map(async row => {
+      const chargeId = row.receiptReference
+      if (!chargeId) throw new Error('Missing receipt reference')
+      const usdCents = row.charityId === charity ? 200 : 300
+      const grantId = await approvedGrant(chargeId, usdCents)
+      return {
+        kind: 'payout',
+        chargeId,
+        grantId,
+        usdCents,
+        eventReference: `payout-${row.charityId}`,
+      }
+    }),
+  )
+  expect(await recordDeduction(admin, file(...entries))).toMatchObject({ inserted: 2 })
+  expect((await paymentAccounting(petition))?.checks.matched).toBe(true)
+  // Simulate a historical one-cent allocation error in each direction.
+  const changed = await write(sql`/* seedGrantDiscrepancies */
+    UPDATE grant_requests SET usd_minor_units = CASE WHEN usd_minor_units=200 THEN 201 ELSE 299 END
+    WHERE id=ANY(${entries.map(entry => entry.grantId)}::uuid[])
+  `)
+  expect(changed.rowCount).toBe(2)
+  const report = await paymentAccounting(petition)
+  expect(report?.checks).toMatchObject({
+    matched: false,
+    linkedGrantCents: '500',
+    payoutsCents: '500',
+    grantMismatches: 2,
+    ledgerBalanceCents: '900',
+  })
+  expect(report?.charities).toMatchObject([
+    { grantMismatches: 1, linkedGrantCents: '201', payoutsCents: '200' },
+    { grantMismatches: 1, linkedGrantCents: '299', payoutsCents: '300' },
+  ])
 })

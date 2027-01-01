@@ -17,7 +17,7 @@
     allow:
       # Runs only at exactly 500 buffered rows. Await each full batch to bound
       # memory and concurrent PostgreSQL queries while streaming Braintree.
-      - { file: backend/services/payments/processor-report.mts, callee: comparePage, line: 105 }
+      - { file: backend/services/payments/processor-report.mts, callee: comparePage, line: 108 }
       # Each of four SES responses must persist immediately. A different email's
       # timeout must not lose a successful acknowledgement or cause a resend.
       - { file: backend/services/payments/notifications.mts, callee: deliver, line: 99 }
