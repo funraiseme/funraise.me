@@ -53,3 +53,27 @@ export const pledgeHistory = cache(async function pledgeHistory(cursor?: string,
     throw err
   }
 })
+
+type Withdrawals = {
+  items: {
+    id: string
+    title: string | null
+    charityName: string
+    pledgedCents: string
+    pledgedAt: string
+    withdrawnAt: string
+  }[]
+  nextCursor: string | null
+  hasNextPage: boolean
+}
+
+export const withdrawnPledges = cache(async function withdrawnPledges(cursor?: string) {
+  try {
+    return await serverApi.get<Withdrawals>('/api/v1/me/withdrawn-pledges', {
+      searchParams: { cursor },
+    })
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 422) notFound()
+    throw err
+  }
+})

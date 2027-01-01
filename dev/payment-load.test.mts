@@ -1,5 +1,6 @@
 import { withLoadDonors } from './load-donors.mts'
-import { expect, test } from 'bun:test'
+import { openPaymentDispatcher } from '../backend/queues/payments/enqueues.mts'
+import { expect, spyOn, test } from 'bun:test'
 import sql from 'sql-template-strings'
 import { write } from '../backend/data-stores/psql/index.mts'
 import { pledgeHistory } from '../backend/services/accounts/pledges.mts'
@@ -7,7 +8,7 @@ import { paymentAccounting } from '../backend/services/payments/accounting.mts'
 import { attachCard } from '../backend/services/payments/cards.mts'
 import { collectionFixture } from '../backend/services/payments/collection-fixture.mts'
 import { recordDeduction } from '../backend/services/payments/import.mts'
-import { approveCompletion } from '../backend/services/petitions/completion.mts'
+import { approveCompletion, requestCollection } from '../backend/services/petitions/completion.mts'
 import { pledgeCard, PledgeUnavailableError } from '../backend/services/petitions/pledge.mts'
 
 const { admin, owner, petition, charity, other, dispatch, cleanPetition, file } =
@@ -151,4 +152,32 @@ test('32 waves of overlapping writes and public reads keep 4,096 pledges distinc
     },
     32,
   )
+})
+
+test('overdue deliveries and new charges both make progress with two full batches waiting', async () => {
+  await burst(100, async count => {
+    await approveCompletion(admin, petition, 'Verified')
+    await requestCollection(admin, petition)
+    const { queue, dispatchCollections } = openPaymentDispatcher()
+    try {
+      // The queue accepted but lost the entire first batch before any claim.
+      using accepted = spyOn(queue, 'addBulk').mockResolvedValue([])
+      expect(await dispatchCollections()).toBe(100)
+      const overdue = new Set(accepted.mock.calls[0][0].map(job => job.data.chargeId))
+      await write(sql`/* ageLostBatch */
+        UPDATE payment_charges SET enqueued_at=now()-interval '6 minutes'
+        WHERE petition_id=${petition} AND enqueued_at IS NOT NULL
+      `)
+      expect(await dispatchCollections()).toBe(100)
+      const mixed = accepted.mock.calls[1][0].map(job => job.data.chargeId)
+      expect(mixed.some(id => overdue.has(id))).toBe(true)
+      expect(mixed.some(id => !overdue.has(id))).toBe(true)
+      expect(await dispatchCollections()).toBe(100)
+      const rest = accepted.mock.calls[2][0].map(job => job.data.chargeId)
+      expect(new Set([...mixed, ...rest]).size).toBe(count)
+      expect(await dispatchCollections()).toBe(0)
+    } finally {
+      await queue.close()
+    }
+  })
 })

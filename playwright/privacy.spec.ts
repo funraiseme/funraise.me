@@ -28,6 +28,26 @@ test('a member downloads private records, clears notifications and confirms dele
   await page.getByTestId('login-submit').click()
   await page.getByTestId('login-code').fill(await page.getByTestId('test-code').innerText())
   await page.getByTestId('login-submit').click()
+  const profile = page.getByTestId('my-public-profile')
+  await expect(profile).toHaveAccessibleName(/Mi perfil público/)
+  const title = `Amplía el sendero ${crypto.randomUUID()}`
+  const petition = await page.request.post('/api/v1/posts', {
+    data: {
+      type: 'petition',
+      title,
+      body: 'Publica las fechas del proyecto.',
+      topicId: '019d1100-0000-7000-8000-000000000008',
+      charityIds: ['019d1100-0000-7000-8000-000000000002'],
+    },
+  })
+  expect(petition.status()).toBe(201)
+  const { id } = await petition.json()
+  await profile.click()
+  await expect(page).toHaveURL(/\/people\/[a-f0-9-]+\?lang=es$/u)
+  await expect(page.getByRole('heading', { name: 'Marta' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Peticiones públicas' })).toContainText('0 / 1')
+  await expect(page.getByTestId('member-contribution')).toContainText(title)
+  await page.getByTestId('account').click()
   await page.getByTestId('account-privacy').click()
   await page.getByTestId('personal-export').press('Enter')
   await expect(page.getByTestId('personal-download')).toBeFocused()
@@ -47,6 +67,12 @@ test('a member downloads private records, clears notifications and confirms dele
   await page.getByTestId('confirm-deletion').click()
   await expect(page.getByTestId('login-name')).toBeVisible()
   await expect(page.getByTestId('account-privacy')).toHaveCount(0)
+  await expect(profile).toHaveCount(0)
+  // A previously shared petition stays readable after its creator closes the account.
+  await navigateTo(page, `/posts/${id}`)
+  await expect(page.getByRole('heading', { name: title })).toBeVisible()
+  await expect(page.getByText('Deleted member')).toBeVisible()
+  await expect(page.getByTestId('post-author')).toHaveCount(0)
 })
 
 test('a member signs out a second browser then ends all sessions', async ({ page, staffPage }) => {

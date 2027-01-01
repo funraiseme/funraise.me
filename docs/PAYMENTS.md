@@ -30,6 +30,7 @@ several signals appears once. Use the separate **Disputes** filter to see held d
 - Each minute the sandbox worker searches up to four uncertain orders claimed at least five
   minutes ago. It checks the exact order ID and accepts only a complete search with one
   matching USD sale, expected amount, recognized status and any previously recorded reference.
+  The search must list exactly one transaction ID and return that same sale.
   Searches time out after ten seconds. Duplicate gateway rejections, multiple results, missing
   sales and conflicting evidence stay uncertain. Check the original order in the gateway
   and escalate discrepancies to the processor. Never initiate a replacement transaction.
@@ -128,7 +129,9 @@ amount. Each credit must point back to the sale via `refundedTransactionId`, mat
 own transaction ID and contain a positive USD amount with two decimal places. Only
 settled credits count. A pending or failed credit never lowers the balance. Combined
 settled credits cannot exceed the original sale. Concurrent scans and CLI imports use
-the same charge lock and unique ledger reference.
+the same charge lock and unique ledger reference. A credit whose ID is reserved for a
+manual grant transfer leaves the sale on hold. Verify both references before attempting
+a release. Approval checks the reservation again before committing any credits.
 
 Connection failures are retried on the next visit. Missing transactions, mismatched
 evidence, duplicate IDs, more than eight credits, unsupported statuses or conflicting

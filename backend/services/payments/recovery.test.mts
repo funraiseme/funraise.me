@@ -1,3 +1,4 @@
+import { searchResults, reportResults } from './processor-fixture.mts'
 import { adminOverview } from '../admin/overview.mts'
 import { pledgeUpdates } from '../notifications/pledge-updates.mts'
 import { closeAccount } from '../accounts/closure.mts'
@@ -82,7 +83,7 @@ test('concurrent recovery looks up the original order, never charges it, and cre
           },
         }),
       })
-      return Readable.from([sale])
+      return searchResults([sale])
     },
   )
   using log = spyOn(console, 'info').mockImplementation(() => {})
@@ -117,14 +118,16 @@ test('incomplete or ambiguous search results stay frozen and generate sanitized 
   using log = spyOn(console, 'error').mockImplementation(() => {})
   using search = spyOn(api, 'search')
   const cases = [
-    [],
-    [sale, sale],
-    [{ ...sale, id: 'different' }],
-    [{ ...sale, amount: '2.00' }],
-    [{ ...sale, orderId: petition }],
-    [{ ...sale, status: 'gateway_rejected', gatewayRejectionReason: 'duplicate' }],
+    searchResults([]),
+    searchResults([sale, sale]),
+    searchResults([sale], [sale.id, 'missing']),
+    searchResults([sale], ['unexpected']),
+    searchResults([{ ...sale, id: 'different' }]),
+    searchResults([{ ...sale, amount: '2.00' }]),
+    searchResults([{ ...sale, orderId: petition }]),
+    searchResults([{ ...sale, status: 'gateway_rejected', gatewayRejectionReason: 'duplicate' }]),
   ]
-  for (const rows of cases) search.mockReturnValueOnce(Readable.from(rows))
+  for (const stream of cases) search.mockReturnValueOnce(stream)
   await Promise.all(cases.map(() => recoverPayments(null)))
   expect(search).toHaveBeenCalledTimes(cases.length)
   expect((await paymentAccounting(petition))?.charities[0].uncertainCents).toBe('107')
@@ -145,7 +148,7 @@ test('incomplete or ambiguous search results stay frozen and generate sanitized 
     'uncertain',
   ])
   const declined = { ...sale, status: 'processor_declined' }
-  search.mockReturnValueOnce(Readable.from([declined]))
+  search.mockReturnValueOnce(searchResults([declined]))
   using find = spyOn(api, 'find').mockResolvedValue(declined)
   await recoverPayments(null)
   await reconcileSubmitted(null)
@@ -194,16 +197,12 @@ test('scheduled processor checks flag unposted sales, refunds, mismatched amount
   const between = (start: Date, end: Date) => {
     windows.push(end.getTime() + 60_000 - start.getTime())
   }
-  let entries: unknown[] = [sale]
+  let entries: (typeof sale & { refundedTransactionId?: string })[] = [sale]
   let advertisedCount: number | undefined
   using search = spyOn(api, 'search').mockImplementation(
     (query: (builder: { settledAt: () => { between: typeof between } }) => void) => {
       query({ settledAt: () => ({ between }) })
-      const stream = Object.assign(Readable.from(entries), {
-        searchResponse: { length: () => advertisedCount ?? entries.length },
-      })
-      queueMicrotask(() => stream.emit('ready'))
-      return stream
+      return reportResults(entries, undefined, advertisedCount)
     },
   )
   using log = spyOn(console, 'error').mockImplementation(() => {})
@@ -226,6 +225,10 @@ test('scheduled processor checks flag unposted sales, refunds, mismatched amount
   await checkProcessorReport()
   expect(search).toHaveBeenCalledTimes(6)
   expect(windows).toEqual(Array.from({ length: 6 }, () => 86_400_000))
+  log.mockClear()
+  search.mockImplementationOnce(() => reportResults([sale], ['unexpected']))
+  await checkProcessorReport()
+  expect(log).toHaveBeenCalledWith('Processor report unavailable')
   log.mockClear()
   advertisedCount = 1
   await checkProcessorReport()

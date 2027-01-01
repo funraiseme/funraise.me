@@ -3,7 +3,8 @@ import { limitEmail } from '../../guard.mts'
 import type { Application } from '@jongleberry/api-server'
 import { normalizeLocale } from '@vouchington/localization'
 import { optionalUser, requireUser } from '../../auth.mts'
-import { uuid } from '../../response-helpers.mts'
+import { cursor, uuid } from '../../response-helpers.mts'
+import { withdrawnPledges } from '../../../services/accounts/withdrawn-pledges.mts'
 import { pledgeDashboard, pledgeHistory } from '../../../services/accounts/pledges.mts'
 import {
   revokeSession,
@@ -15,6 +16,11 @@ import { sendMessage, signInMessage } from '../../../services/accounts/email.mts
 export function registerAccounts(app: Application, preview: boolean) {
   registerPrivacy(app, preview)
   app.route('/api/v1/me').get(async ctx => ctx.json({ user: await optionalUser(ctx), preview }))
+  app.route('/api/v1/me/withdrawn-pledges').get(async ctx => {
+    const user = await requireUser(ctx)
+    ctx.set('Cache-Control', 'private, no-store')
+    return ctx.json(await withdrawnPledges(user.id, cursor(ctx)))
+  })
   app.route('/api/v1/me/pledges').get(async ctx => {
     const user = await requireUser(ctx)
     const value = ctx.query.cursor

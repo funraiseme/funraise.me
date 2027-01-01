@@ -49,13 +49,23 @@ test('a new default card only pays the specific decline the donor authorizes', a
     ['1000', '0'],
     ['1001', '0'],
   ])
+  const confirmation = page
+    .getByRole('status')
+    .filter({ hasText: 'You authorized another attempt' })
+  await expect(confirmation).toHaveCount(0)
   await pledge.getByTestId('authorize-replacement').click()
   await expect(pledge).toHaveCount(0)
+  await expect(confirmation).toContainText('$10.00 for Evergreen Trails')
+  await expect(confirmation).toContainText('Check My pledges for the result.')
   await expect.poll(states).toStrictEqual([
     ['0', '1000'],
     ['1001', '0'],
   ])
   await expect(page.getByTestId('replace-decline')).toHaveCount(1)
+  await page.getByTestId('pledge-filter').filter({ hasText: 'Canceled or replaced' }).click()
+  await expect(page).toHaveURL('/account?history=withdrawn')
+  await expect(page.getByText('No canceled or replaced pledges.')).toBeVisible()
+  await expect(confirmation).toHaveCount(0)
   const report = await page.request.get(`/api/v1/payments/accounting/${id}`)
   expect(await report.json()).toMatchObject({
     accounting: {

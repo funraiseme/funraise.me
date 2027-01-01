@@ -59,6 +59,12 @@ test('preview allows test addresses, consumes a code once and clears both cookie
     expect((await fetch(`${me}/pledges?cursor=invalid`, { headers })).status).toBe(422)
     expect((await fetch(`${me}/pledges?cursor=a&cursor=b`, { headers })).status).toBe(422)
     expect((await fetch(`${me}/pledges?history=unknown`, { headers })).status).toBe(422)
+    const withdrawn = `${me}/withdrawn-pledges`
+    expect((await fetch(withdrawn)).status).toBe(401)
+    expect((await fetch(`${withdrawn}?cursor=invalid`, { headers })).status).toBe(422)
+    const archive = await fetch(withdrawn, { headers })
+    expect(archive.headers.get('cache-control')).toBe('private, no-store')
+    expect(await archive.json()).toEqual({ items: [], nextCursor: null, hasNextPage: false })
     const dashboard = await fetch(`${me}/pledges?history=active&overview=1`, { headers })
     expect(dashboard.headers.get('cache-control')).toContain('no-store')
     expect(await dashboard.json()).toMatchObject({

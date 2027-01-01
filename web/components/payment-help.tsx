@@ -79,6 +79,7 @@ export function HistoryFilters({
         {[
           { value: undefined, label: es ? 'Todos' : 'All pledges' },
           { value: 'previous', label: es ? 'Tarjeta anterior' : 'Using a previous card' },
+          { value: 'withdrawn', label: es ? 'Cancelados o reemplazados' : 'Canceled or replaced' },
         ].map(({ value, label }) => (
           <Link
             key={value ?? 'all'}

@@ -213,6 +213,7 @@
     "refund_releases.pk_refund_releases",
     "refund_releases.uq_refund_releases__open",
     "revoked_pledges.idx_revoked_pledges__owner_user_id_card_id",
+    "revoked_pledges.idx_revoked_pledges__owner_user_id_id",
     "revoked_pledges.idx_revoked_pledges__petition_id_charity_id",
     "revoked_pledges.idx_revoked_pledges__petition_id_id",
     "revoked_pledges.idx_revoked_pledges__pledged_at_id",

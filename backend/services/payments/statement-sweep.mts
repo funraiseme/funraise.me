@@ -90,7 +90,7 @@ async function ledgerDigest(
 
 async function comparisons(cursor: string | null, through?: string) {
   await using tx = await beginTransaction()
-  await tx(sql`/* statementSnapshot */ SET TRANSACTION ISOLATION LEVEL REPEATABLE READ`)
+  await tx(sql`/* statementSnapshot */ SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`)
   const targets = await tx<Target>(sql`/* reconcileVerifiedStatements */
     WITH monitored AS (
       (SELECT post_id FROM verified_statements

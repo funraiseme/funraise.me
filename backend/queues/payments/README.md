@@ -10,6 +10,13 @@ recognizes a worker claim as proof of delivery. Missing charge rows and ready
 charges without a recorded enqueue keep the collection open for dispatch.
 Dispatch completion is independent of settlement and reconciliation.
 
+Each dispatch selects up to 100 jobs. It alternates new charges with ready
+charges whose last delivery was over five minutes ago, oldest first in each
+group. Either group can fill the batch when the other has fewer than 50 jobs.
+The worker also checks payment emails and deadline reminders independently
+every five seconds. It skips a tick only for a task still running and waits
+for all active tasks on shutdown.
+
 ## Check the worker
 
 The administrator overview shows waiting, active, delayed and retained failed

@@ -6,6 +6,7 @@ export type Query = {
   charity?: string
   month?: string
   history?: string
+  petition?: string
   id?: string
   lang?: string
   type?: string

@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test'
 import sql from 'sql-template-strings'
-import { beginTransaction } from '../../data-stores/psql/index.mts'
+import { beginTransaction, write } from '../../data-stores/psql/index.mts'
 import { pageSize } from '../social/pagination.mts'
+import { withdrawnPledges } from './withdrawn-pledges.mts'
 import { pledgeDashboard, pledgeHistory } from './pledges.mts'
 
 const supporter = crypto.randomUUID()
@@ -38,6 +39,9 @@ async function clearHistory() {
   await using tx = await beginTransaction()
   await tx(
     sql`/* clearHistoryPledges */ DELETE FROM card_pledges WHERE owner_user_id = ${supporter}`,
+  )
+  await tx(
+    sql`/* clearHistoryWithdrawals */ DELETE FROM revoked_pledges WHERE owner_user_id = ${supporter}`,
   )
   await tx(sql`/* clearHistoryPetitions */ DELETE FROM posts WHERE author_user_id = ${supporter}`)
   await tx(sql`/* clearHistoryCard */ DELETE FROM saved_cards WHERE owner_user_id = ${supporter}`)
@@ -99,6 +103,61 @@ test('dashboard covers every page and separates expired from expiring pledges', 
     const other = await pledgeDashboard(crypto.randomUUID())
     expect(other.overview.active).toEqual({ count: 0, cents: '0' })
   } finally {
+    await clearHistory()
+  }
+})
+
+test('withdrawn versions stay private and pageable across edits to the same open pledge', async () => {
+  await seedHistory(1)
+  try {
+    await write(sql`/* seedWithdrawnPledges */
+      INSERT INTO revoked_pledges (owner_user_id, card_id, petition_id, charity_id, usd_minor_units, pledged_at)
+      SELECT owner_user_id, card_id, petition_id, charity_id, amount, pledged_at
+      FROM card_pledges CROSS JOIN generate_series(1, ${pageSize + 1}) AS amounts(amount)
+      WHERE owner_user_id = ${supporter}
+    `)
+    const first = await withdrawnPledges(supporter)
+    expect(first.items).toHaveLength(pageSize)
+    expect(first.hasNextPage).toBe(true)
+    expect(first.items[0]).toEqual({
+      id: expect.any(String),
+      charityName: 'History fixture',
+      pledgedCents: expect.any(String),
+      title: 'History test',
+      pledgedAt: expect.any(Date),
+      withdrawnAt: expect.any(Date),
+    })
+    if (!first.nextCursor) throw new Error('Missing withdrawal cursor')
+    const [last, other, current] = await Promise.all([
+      withdrawnPledges(supporter, first.nextCursor),
+      withdrawnPledges(crypto.randomUUID(), first.nextCursor),
+      pledgeDashboard(supporter),
+    ])
+    expect(last).toMatchObject({ hasNextPage: false, nextCursor: null })
+    expect(last.items).toHaveLength(1)
+    expect(new Set([...first.items, ...last.items].map(row => row.pledgedCents))).toEqual(
+      new Set(Array.from({ length: pageSize + 1 }, (_, i) => String(i + 1))),
+    )
+    expect(other).toEqual({ items: [], nextCursor: null, hasNextPage: false })
+    expect(current.overview.active).toEqual({ count: 1, cents: '115' })
+    await write(sql`/* hideWithdrawnPetition */
+      WITH detail AS (
+        INSERT INTO post_details (post_id, topic_id, body)
+        VALUES (${current.pledges[0].petitionId}, ${charity}, 'Example') RETURNING post_id
+      ), report AS (
+        INSERT INTO content_reports (post_id, reporter_user_id, reason)
+        SELECT post_id, ${supporter}, 'Hidden' FROM detail RETURNING post_id, id
+      )
+      INSERT INTO hidden_posts (post_id, report_id) SELECT post_id, id FROM report
+    `)
+    const hidden = await withdrawnPledges(supporter, first.nextCursor)
+    expect(hidden.items).toEqual([{ ...last.items[0], title: null }])
+  } finally {
+    await write(sql`/* clearWithdrawnModeration */ DELETE FROM hidden_posts
+      WHERE report_id IN (SELECT id FROM content_reports WHERE reporter_user_id = ${supporter})`)
+    await write(
+      sql`/* clearWithdrawnReports */ DELETE FROM content_reports WHERE reporter_user_id = ${supporter}`,
+    )
     await clearHistory()
   }
 })

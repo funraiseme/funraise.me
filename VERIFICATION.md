@@ -210,7 +210,7 @@ changed paths for the local command inventory.
   join. The creator page walks pledges by petition and supporter. Public history
   seeks 31 statement events for one petition. The charity ledger and monthly balances seek entries
   by charge and entry so one charge may continue across a 5,000-row boundary.
-  The lock inventory covers twenty lock and wait-policy entries. Review alerts about unresolved
+  The lock inventory covers twenty-one lock and wait-policy entries. Review alerts about unresolved
   transaction helpers and procedural migration bodies manually.
 - Playwright uses monitored fixtures with separate Chromium, Firefox and WebKit CI jobs. Browser errors, missed routes,
   uncovered selectors and duplicate identifiers fail the run. Retries are disabled.
@@ -226,20 +226,33 @@ advisories on this link refer to an SVG icon and a translated text string.
 
 ## SQL advisory review
 
-The current scan leaves 97 SQL advisories visible. The UUID predicate, OFFSET and
+The current scan leaves 95 SQL advisories visible. The UUID predicate, OFFSET and
 SQL shape checks each flag the same eight procedural migration blocks for enum creation and
 a deferred foreign key, plus five concurrent index drops. The composite indexes
 created first cover the old prefix lookups. These blocks contain no transformed UUID predicates or
 OFFSET clauses or banned query shapes. Runtime pagination queries still fail
-closed on unresolved SQL. Eight helper calls have unresolved transaction membership and 43 transaction helper calls
-cannot be fully recovered. These calls pass the executor into functions that use
-tagged SQL or branch on database results. Review the callee and the transaction
-together. The pledge dashboard shares a read-only repeatable-read snapshot between
-history and totals. Transfer reservations and adjustment imports acquire charge
-and operator locks in the same order. A manual import then takes a shared table
-lock on grant transfers. A reference may be new and may belong to another
+closed on unresolved SQL. Eight lock sites have unresolved transaction membership.
+The lock checker also cannot fully recover 40 transaction helper calls. To review
+them, run `bunx --no-install no-mistakes check --format json` and group the
+`postgres-lock-written-rows-only` advisories containing `executed SQL cannot` by
+caller. A call can represent several statements. Check nested helpers as well.
+
+| Calls | Path                                                                                                       | What to verify                                                                                                        |
+| ----: | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+|     7 | Donor dashboard, petition activity, month totals and balances, global and charity ledgers, creator results | All pages use the caller's read-only repeatable-read snapshot. No page opens a second connection.                     |
+|     2 | Clear inbox and close account                                                                              | The cleanup callbacks use the same transaction. Batches of 500 roll back together if the drain limit is reached.      |
+|     4 | Card setup, new pledge, edit and decline replacement                                                       | Check account closure in a fresh statement after acquiring the user lock.                                             |
+|     9 | Petition lifecycle, card change, new pledge, edit, withdrawal and decline replacement                      | Take the parent lock before deciding eligibility. Shared and exclusive paths both use NOWAIT.                         |
+|     3 | Pledge insertion and withdrawal                                                                            | Keep the revision check, archival and replacement in one transaction. A failed edit must restore the original.        |
+|     1 | Duplicate petition lookup                                                                                  | Lock the topic before comparing the terms and sorted charity list.                                                    |
+|    14 | Disputes, grants, adjustment imports, refund holds and releases                                            | Check ordered charge and operator locks, recipient eligibility, reference conflicts and balance checks before commit. |
+
+Transfer reservations and adjustment imports acquire charge
+and operator locks in the same order. Manual imports, refund sweeps and refund
+approvals take a shared table lock on grant transfers before inserting adjustments.
+A reference may be new and may belong to another
 charge, so there is no existing row to lock. Other imports can proceed, while
-new reservations wait until the import commits or rolls back. Reservations check
+new reservations wait until the ledger transaction commits or rolls back. Reservations check
 for a conflicting entry in a fresh statement after inserting the reference.
 No external payment request runs under this lock.
 

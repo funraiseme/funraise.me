@@ -61,14 +61,23 @@ export function openPaymentDispatcher() {
   async function dispatchCollections() {
     await prepareCharges()
     const { rows } = await write<{ id: string; trace_parent: string | null }>(sql`/* readyCharges */
-    SELECT c.id, r.trace_parent FROM payment_charges AS c
-    LEFT JOIN collection_traces r USING (petition_id)
-    JOIN view_collectible_charges eligible ON eligible.charge_id = c.id
-    JOIN card_pledges AS p USING (owner_user_id, petition_id, charity_id)
-    JOIN payment_methods AS m USING (owner_user_id, card_id)
-    WHERE c.state = 'ready' AND m.provider = ${paymentProvider()}
-      AND (c.enqueued_at IS NULL OR c.enqueued_at < now() - interval '5 minutes')
-    ORDER BY c.enqueued_at NULLS FIRST, c.id LIMIT 100
+    WITH ready AS NOT MATERIALIZED (
+      SELECT c.id, c.enqueued_at, r.trace_parent FROM payment_charges AS c
+      LEFT JOIN collection_traces r USING (petition_id)
+      JOIN view_collectible_charges eligible ON eligible.charge_id = c.id
+      JOIN card_pledges AS p USING (owner_user_id, petition_id, charity_id)
+      JOIN payment_methods AS m USING (owner_user_id, card_id)
+      WHERE c.state = 'ready' AND m.provider = ${paymentProvider()}
+    ), candidates AS (
+      (SELECT id, enqueued_at, trace_parent FROM ready WHERE enqueued_at IS NULL
+        ORDER BY id LIMIT 100)
+      UNION ALL
+      (SELECT id, enqueued_at, trace_parent FROM ready WHERE enqueued_at < now() - interval '5 minutes'
+        ORDER BY enqueued_at NULLS FIRST, id LIMIT 100)
+    )
+    -- Alternate the two bounded lists. Either can borrow the other's unused slots.
+    SELECT id, trace_parent FROM candidates
+    ORDER BY row_number() OVER (PARTITION BY enqueued_at IS NULL ORDER BY enqueued_at, id), id LIMIT 100
   `)
     if (rows.length) {
       const ids = rows.map(row => row.id)

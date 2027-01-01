@@ -228,6 +228,11 @@ The account page requests `overview=1` on the private pledge history endpoint.
 The API reads the page and totals from one snapshot, scanning only that donor's
 pledges in batches of 500. Each charity on a petition counts separately.
 
+**Canceled or replaced** lists prior versions of the signed-in donor's pledges,
+30 at a time. Editing a pledge archives the previous version, just like canceling
+one. These versions were never charged and do not count toward current totals.
+The history omits hidden petition titles and card information.
+
 Members can download each settled receipt as a PDF in English or Spanish.
 The browser creates it locally from the private payment record. Sandbox receipts
 are not tax documents. Under **Active sessions**, members can end another session

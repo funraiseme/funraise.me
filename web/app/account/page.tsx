@@ -1,5 +1,6 @@
 import { pageMetadata } from '../discovery-metadata'
-import { words } from '../words'
+import Link from 'next/link'
+import { href, words, type SearchPage } from '../words'
 import { AnnualReport } from '../../components/annual-report'
 import { Sessions } from './sessions'
 import { Privacy } from './privacy'
@@ -10,13 +11,10 @@ import { AccountForm } from './form'
 export const dynamic = 'force-dynamic'
 export const generateMetadata = pageMetadata('myAccount')
 
-export default async function Account({
-  searchParams,
-}: {
-  searchParams: Promise<{ lang?: string; cursor?: string; history?: string }>
-}) {
+export default async function Account({ searchParams }: SearchPage) {
   const [state, params] = await Promise.all([accountState(), searchParams])
   const es = params.lang === 'es'
+  const { petition } = params
   return (
     <section
       key={state.user?.id ?? 'guest'}
@@ -24,6 +22,18 @@ export default async function Account({
       lang={es ? 'es' : 'en'}
     >
       <h1 className='page-title'>{words[es ? 'es' : 'en'].myAccount}</h1>
+      {state.user && (
+        <Link
+          data-pw='my-public-profile'
+          prefetch={false}
+          href={href(`/people/${state.user.id}`, es ? 'es' : 'en')}
+        >
+          {es
+            ? 'Mi perfil público y resultados de mis peticiones'
+            : 'My public profile and petition results'}{' '}
+          →
+        </Link>
+      )}
       {state.user?.cardReminder && (
         <p className='panel'>
           {es
@@ -38,6 +48,18 @@ export default async function Account({
         name={state.user?.name}
         saved={Boolean(state.user?.cardId)}
       />
+      {state.user?.cardId &&
+        typeof petition === 'string' &&
+        /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/iu.test(petition) && (
+          <Link
+            className='button'
+            data-pw='return-to-petition'
+            prefetch={false}
+            href={href(`/posts/${petition}`, es ? 'es' : 'en')}
+          >
+            {es ? 'Volver a la petición' : 'Return to petition'} →
+          </Link>
+        )}
       {state.user && (
         <MyPledges
           es={es}

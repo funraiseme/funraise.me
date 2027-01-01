@@ -6,24 +6,27 @@ import sql from 'sql-template-strings'
 import { type TransactionQuery, beginTransaction } from '../../data-stores/psql/index.mts'
 
 async function writeEntries(tx: TransactionQuery, json: string, adminId: string, digest: string) {
-  return tx<{ id: string; charge_id: string; kind: string }>(sql`/* recordDeductions */
+  return tx<{ id: string; charge_id: string; kind: string }>(
+    `/* recordDeductions */
     WITH inserted AS (
       INSERT INTO payment_entries (charge_id, kind, usd_minor_units, event_reference)
-      SELECT charge_id, kind, usd_minor_units, event_reference FROM jsonb_to_recordset(${json}::jsonb)
+      SELECT charge_id, kind, usd_minor_units, event_reference FROM jsonb_to_recordset($1::jsonb)
         AS rows(charge_id uuid, kind ledger_kinds, usd_minor_units bigint, event_reference text)
       ORDER BY event_reference
       ON CONFLICT (event_reference) DO NOTHING
       RETURNING id, charge_id, kind
     ), audited AS (
       INSERT INTO payment_imports (entry_id, administrator_user_id, source_sha256)
-      SELECT id, ${adminId}, ${digest} FROM inserted
+      SELECT id, $2, $3 FROM inserted
     ), recorded AS (
       INSERT INTO admin_decision_events (decision, operator_key, record_key)
-      SELECT 'import_adjustment', ${adminId}::uuid, id
+      SELECT 'import_adjustment', $2::uuid, id
       FROM inserted ORDER BY id
     )
     SELECT id, charge_id, kind FROM inserted
-  `)
+  `,
+    [json, adminId, digest],
+  )
 }
 
 async function verifyEntries(tx: TransactionQuery, json: string, count: number, payouts: string[]) {

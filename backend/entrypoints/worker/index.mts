@@ -1,3 +1,4 @@
+import { notificationSweeps, scheduledSweep } from './schedules.mts'
 import { sweepIntervals } from '../../services/payments/sweep-health.mts'
 import { runSweepPage } from '../../services/payments/sweep-cursor.mts'
 import { pruneReadNotifications } from '../../services/notifications/retention.mts'
@@ -6,10 +7,8 @@ import { checkCharityRegistry } from '../../services/admin/registry.mts'
 import { processVaultRemovals } from '../../services/payments/vault-removal.mts'
 import { reconcileStatements } from '../../services/payments/statement-sweep.mts'
 import { checkProcessorReport } from '../../services/payments/processor-report.mts'
-import { sendDeadlineNotices } from '../../services/notifications/deadlines.mts'
 import { recoverPayments } from '../../services/payments/recovery.mts'
 import { reconcileRefunds } from '../../services/payments/refunds.mts'
-import { sendPaymentNotices } from '../../services/payments/notifications.mts'
 import { reconcileSubmitted } from '../../services/payments/reconcile.mts'
 import { psql } from '../../data-stores/psql/index.mts'
 import { openPaymentDispatcher } from '../../queues/payments/enqueues.mts'
@@ -26,44 +25,6 @@ function shutdown() {
 }
 process.once('SIGINT', shutdown)
 process.once('SIGTERM', shutdown)
-
-let dispatch: Promise<void> | undefined
-function sweep() {
-  dispatch ??= dispatchCollections()
-    .then(() => undefined)
-    .catch(() => console.error('Payment dispatch failed'))
-    .finally(() => {
-      dispatch = undefined
-    })
-}
-
-let notifying: Promise<void> | undefined
-function notify() {
-  notifying ??= Promise.all([
-    sendPaymentNotices().catch(() => console.error('Payment notification sweep failed')),
-    sendDeadlineNotices().catch(() => console.error('Deadline notification sweep failed')),
-  ])
-    .then(() => undefined)
-    .finally(() => {
-      notifying = undefined
-    })
-}
-
-function scheduledSweep(run: () => Promise<void | null>, failure: string) {
-  let pending: Promise<void | null> | undefined
-  return {
-    start: () => {
-      pending ??= run()
-        .catch(() => console.error(failure))
-        .finally(() => {
-          pending = undefined
-        })
-    },
-    drain() {
-      return pending
-    },
-  }
-}
 
 async function reportQueue() {
   const { waiting, failed, active, delayed } = await queue.getJobCounts()
@@ -99,7 +60,11 @@ const retention = scheduledSweep(async () => {
   return null
 }, 'Read notification retention failed')
 
+const notices = notificationSweeps()
 const schedules = [
+  { task: scheduledSweep(dispatchCollections, 'Payment dispatch failed'), interval: 2000 },
+  { task: notices.payments, interval: 5000 },
+  { task: notices.deadlines, interval: 5000 },
   { task: retention, interval: 60_000 },
   { task: registry, interval: 6 * 60 * 60_000 },
   { task: telemetry, interval: 60_000 },
@@ -114,19 +79,13 @@ const schedules = [
 try {
   await worker.waitUntilReady()
   console.info('Payment worker ready')
-  sweep()
-  notify()
   const timers = schedules.map(({ task, interval }) => {
     task.start()
     return setInterval(task.start, interval)
   })
-  const notificationTimer = setInterval(notify, 5000)
-  const timer = setInterval(sweep, 2000)
   await stop.promise
   for (const handle of timers) clearInterval(handle)
-  clearInterval(notificationTimer)
-  clearInterval(timer)
-  await Promise.all([dispatch, notifying, ...schedules.map(({ task }) => task.drain())])
+  await Promise.all(schedules.map(({ task }) => task.drain()))
 } finally {
   await Promise.all([worker.close(), queue.close()])
   await psql.close()

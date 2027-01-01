@@ -10,7 +10,7 @@ type PostRow = {
   body: string
   topicId: string
   topicName: string
-  authorId: string
+  authorId: string | null
   authorName: string
   rating: number | null
   following: boolean
@@ -44,7 +44,10 @@ export async function listPosts(
   const { rows } = await write<PostRow>(sql`/* listPosts */
     WITH selected AS MATERIALIZED (
       SELECT p.id, p.type, p.title, d.body, d.rating, d.created_at AS "createdAt",
-             t.id AS "topicId", t.name AS "topicName", p.author_user_id AS "authorId",
+             t.id AS "topicId", t.name AS "topicName",
+             CASE WHEN NOT EXISTS (SELECT 1 FROM account_closures WHERE user_id = p.author_user_id)
+               AND NOT EXISTS (SELECT 1 FROM user_suspensions WHERE user_id = p.author_user_id)
+               THEN p.author_user_id END AS "authorId",
              profile.name AS "authorName", follow.followed_user_id IS NOT NULL AS following,
              EXISTS (SELECT 1 FROM post_images WHERE post_id = p.id) AS "hasImage",
              c.petition_id IS NOT NULL AS completed, deadline.expires_at AS "expiresAt",
@@ -92,7 +95,7 @@ export async function listPosts(
 type Reply = {
   id: string
   body: string
-  authorId: string
+  authorId: string | null
   authorName: string
   following: boolean
   createdAt: Date
@@ -102,7 +105,11 @@ export async function postThread(viewerId: string | null, id: string, cursor?: s
   const { posts } = await listPosts(viewerId, { id })
   if (!posts.length) return null
   const { rows } = await write<Reply>(sql`/* postReplies */
-    SELECT r.id, r.body, r.author_user_id AS "authorId", profile.name AS "authorName",
+    SELECT r.id, r.body,
+           CASE WHEN NOT EXISTS (SELECT 1 FROM account_closures WHERE user_id = r.author_user_id)
+             AND NOT EXISTS (SELECT 1 FROM user_suspensions WHERE user_id = r.author_user_id)
+             THEN r.author_user_id END AS "authorId",
+           profile.name AS "authorName",
            r.created_at AS "createdAt", follow.followed_user_id IS NOT NULL AS following
     FROM post_replies r
     JOIN user_profiles profile ON profile.user_id = r.author_user_id

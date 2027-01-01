@@ -1,5 +1,6 @@
+import { expectedTransactions } from './search-results.mts'
 import { once } from 'node:events'
-import { addAbortSignal, type Readable } from 'node:stream'
+import { addAbortSignal } from 'node:stream'
 import type braintree from 'braintree'
 import sql from 'sql-template-strings'
 import { write } from '../../data-stores/psql/index.mts'
@@ -37,28 +38,6 @@ function normalize(row: braintree.Transaction) {
 }
 
 const minute = 60_000
-const searchLimit = 50_000
-
-// The SDK exposes searchResponse on the ready event, before fetching details.
-// Its TypeScript declaration only describes the underlying Readable.
-function hasCount(value: unknown): value is { length: () => unknown } {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'length' in value &&
-    typeof value.length === 'function'
-  )
-}
-
-async function resultCount(stream: Readable, signal: AbortSignal) {
-  await once(stream, 'ready', { signal })
-  const response = 'searchResponse' in stream ? stream.searchResponse : null
-  if (!hasCount(response)) throw new Error('Missing result count')
-  const count: unknown = response.length()
-  if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0 || count > searchLimit)
-    throw new Error('Invalid result count')
-  return count
-}
 
 async function comparePage(entries: ReturnType<typeof normalize>[]) {
   const result = await write(sql`/* compareProcessorReport */
@@ -86,8 +65,9 @@ async function compareWindow(start: number, end: number, signal: AbortSignal): P
   const stream = sandbox().transaction.search(query =>
     query.settledAt().between(new Date(start), new Date(end - minute)),
   )
-  const count = await resultCount(stream, signal)
-  if (count === searchLimit) {
+  await once(stream, 'ready', { signal })
+  const expected = expectedTransactions(stream)
+  if (!expected) {
     stream.destroy()
     const middle = start + Math.floor((end - start) / (2 * minute)) * minute
     if (middle === start) throw new Error('Saturated settlement minute')
@@ -95,21 +75,19 @@ async function compareWindow(start: number, end: number, signal: AbortSignal): P
     return (await compareWindow(middle, end, signal)) && earlier
   }
 
-  const seen = new Set<string>()
   let page: ReturnType<typeof normalize>[] = []
   let matched = true
   for await (const item of addAbortSignal(signal, stream)) {
     const transaction: braintree.Transaction = item
     const entry = normalize(transaction)
-    if (seen.size >= count || seen.has(entry.reference)) throw new Error('Incomplete report')
-    seen.add(entry.reference)
+    if (!expected.delete(transaction.id)) throw new Error('Incomplete report')
     page.push(entry)
     if (page.length === 500) {
       if (!(await comparePage(page))) matched = false
       page = []
     }
   }
-  if (seen.size !== count) throw new Error('Incomplete report')
+  if (expected.size) throw new Error('Incomplete report')
   if (page.length && !(await comparePage(page))) matched = false
   signal.throwIfAborted()
   return matched

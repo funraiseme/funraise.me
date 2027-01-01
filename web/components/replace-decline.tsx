@@ -1,9 +1,52 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useState, useTransition } from 'react'
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useReducer,
+  useState,
+  useTransition,
+} from 'react'
 import { replaceDecline } from '../lib/api/client/pledges'
 import { Button } from './ui/button'
+
+type Notice = { id: string; text: string }
+const ConfirmRetry = createContext<((notice: Notice) => void) | null>(null)
+
+// A successful authorization removes the row from Payment issues. Keep its
+// acknowledgment with the list across refreshes, only for the current page.
+export function PledgeList({
+  es,
+  empty,
+  children,
+}: {
+  es: boolean
+  empty?: string
+  children: ReactNode
+}) {
+  const [notices, confirm] = useReducer((prior: Notice[], next: Notice) => [...prior, next], [])
+  const title = es ? 'Mis compromisos' : 'My pledges'
+  return (
+    <section
+      className='stack'
+      aria-label={title}
+    >
+      <h2>{title}</h2>
+      {notices.map(notice => (
+        <output
+          className='panel'
+          key={notice.id}
+        >
+          {notice.text}
+        </output>
+      ))}
+      <ConfirmRetry value={confirm}>{children}</ConfirmRetry>
+      {empty && !notices.length && <p className='muted'>{empty}</p>}
+    </section>
+  )
+}
 
 type Props = {
   es: boolean
@@ -15,6 +58,7 @@ type Props = {
 
 export function ReplaceDecline({ es, name, amount, petitionId, authorization }: Props) {
   const router = useRouter()
+  const confirm = useContext(ConfirmRetry)
   const [pending, start] = useTransition()
   const [failed, setFailed] = useState(false)
   function authorize() {
@@ -23,6 +67,12 @@ export function ReplaceDecline({ es, name, amount, petitionId, authorization }: 
       setFailed(false)
       try {
         await replaceDecline(petitionId, authorization)
+        confirm?.({
+          id: authorization.declinedId,
+          text: es
+            ? `Autorizaste otro intento de cobro de ${amount} para ${name}. Consulta el resultado en Mis compromisos.`
+            : `You authorized another attempt to charge ${amount} for ${name}. Check My pledges for the result.`,
+        })
       } catch {
         setFailed(true)
       }

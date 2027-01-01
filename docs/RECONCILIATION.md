@@ -104,7 +104,9 @@ A recurring mismatch creates a new case and preserves the previous resolution.
 When a search reaches [Braintree's 50,000 transaction limit](https://developer.paypal.com/braintree/docs/reference/general/searching/search-results/node/),
 the worker splits its time window and checks both halves using
 [minute boundaries](https://developer.paypal.com/braintree/docs/reference/general/searching/search-fields/node/).
-A mismatch triggers a discrepancy alert. A saturated minute, duplicate references
+Each completed window must return every transaction ID listed by the processor
+exactly once. A different sale with the same amount cannot replace a missing result.
+A ledger mismatch triggers a discrepancy alert. A saturated minute, duplicate references
 within a search, unsupported or incomplete results, or a 30-second timeout across
 the check trigger an unavailable report alert. Neither alert changes balances or
 retries a charge. Review the complete statement above for missing processor rows, older

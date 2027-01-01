@@ -1,4 +1,5 @@
-import { ReplaceDecline } from './replace-decline'
+import { WithdrawnPledges } from './withdrawn-pledges'
+import { PledgeList, ReplaceDecline } from './replace-decline'
 import { ReceiptDownload } from './receipt-download'
 import { HistoryFilters, PaymentHelp, PledgeState } from './payment-help'
 import { EditPledge } from './edit-pledge'
@@ -23,22 +24,28 @@ export async function MyPledges({
   cardId: string | null
 }) {
   const locale = es ? 'es' : 'en'
+  if (history === 'withdrawn')
+    return (
+      <WithdrawnPledges
+        locale={locale}
+        cursor={cursor}
+      />
+    )
   const { pledges, nextCursor, hasNextPage, overview } = await pledgeHistory(cursor, history)
   const money = formatUSD(locale)
   const date = calendar[locale].day
   return (
-    <section
-      className='stack'
-      aria-label={es ? 'Mis compromisos' : 'My pledges'}
+    <PledgeList
+      key={`${history ?? ''}:${cursor ?? ''}`}
+      es={es}
+      empty={!pledges.length && !hasNextPage ? words[locale].empty : undefined}
     >
-      <h2>{es ? 'Mis compromisos' : 'My pledges'}</h2>
       <p className='muted'>{words[locale].cancelPolicy}</p>
       <HistoryFilters
         overview={overview}
         es={es}
         history={history}
       />
-      {pledges.length === 0 && !hasNextPage && <p className='muted'>{words[locale].empty}</p>}
       {pledges.map(item => (
         <article
           className='panel'
@@ -184,6 +191,6 @@ export async function MyPledges({
           {words[locale].next} →
         </Link>
       )}
-    </section>
+    </PledgeList>
   )
 }

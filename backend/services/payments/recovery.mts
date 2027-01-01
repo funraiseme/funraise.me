@@ -1,3 +1,4 @@
+import { expectedTransactions } from './search-results.mts'
 import { addAbortSignal } from 'node:stream'
 import type braintree from 'braintree'
 import sql from 'sql-template-strings'
@@ -19,6 +20,10 @@ async function findSingleSale(row: Claim) {
     if (saleStatus(sale, row.id, sale.id, row.usd_minor_units) === 'uncertain') return null
     reference = sale.id
   }
+  const expected = expectedTransactions(stream)
+  if (!expected) throw new Error('Saturated order search')
+  if (reference === undefined ? expected.size > 0 : expected.size !== 1 || !expected.has(reference))
+    throw new Error('Incomplete order search')
   return reference
 }
 

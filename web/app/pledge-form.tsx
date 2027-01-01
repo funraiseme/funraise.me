@@ -158,7 +158,7 @@ export function PledgeForm({ id, locale, petition, preview, guest, needsCard }: 
             prefetch={false}
             className='button'
             data-pw='card-setup'
-            href={href('/account', locale)}
+            href={href('/account', locale, { petition: id })}
           >
             {guest ? labels.signedOut : labels.addCard}
           </Link>

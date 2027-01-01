@@ -71,6 +71,9 @@ export async function agreesWithLedger(
     )
     SELECT charge_id FROM payment_refund_reviews WHERE charge_id = ANY(${ids}::uuid[]) AND ${mode !== 'proposal'}
     UNION ALL
+    SELECT x.charge_id FROM expected x
+    JOIN grant_transfers tr ON tr.reference = substring(x.event_reference FROM 12)
+    UNION ALL
     SELECT x.charge_id FROM expected x JOIN payment_entries e USING (event_reference)
     WHERE e.charge_id <> x.charge_id OR e.kind <> 'refund' OR e.usd_minor_units <> x.usd_minor_units
     UNION ALL
@@ -94,6 +97,9 @@ export async function recordCredits(
   credits: RefundCredit[],
 ) {
   if (credits.length) {
+    // A different charge can reserve this reference. Check again in a fresh statement after waiting.
+    // lock-reason: prevents: a manual transfer taking the same credit reference; writer: startGrantTransfer.
+    await tx(sql`/* protectRefundReferences */ LOCK TABLE grant_transfers IN SHARE MODE`)
     await tx(sql`/* addVerifiedRefunds */
       INSERT INTO payment_entries (charge_id, kind, usd_minor_units, event_reference)
       SELECT ${row.id}, 'refund', usd_minor_units, event_reference

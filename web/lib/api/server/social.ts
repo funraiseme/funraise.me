@@ -35,7 +35,7 @@ export type PostType = (typeof postTypes)[number]
 export type Reply = {
   id: string
   body: string
-  authorId: string
+  authorId: string | null
   authorName: string
   following: boolean
   createdAt: string

@@ -13,7 +13,8 @@ import { requestGrant } from './grants.mts'
 import { decideRefundRelease, requestRefundRelease } from './refund-releases.mts'
 import { reconcileRefunds } from './refunds.mts'
 
-const { owner, admin, reviewer, charity, petition, dispatch, findCharge } = collectionFixture()
+const { owner, admin, reviewer, charity, petition, dispatch, findCharge, approvedGrant } =
+  collectionFixture()
 
 const credentials = ['BRAINTREE_MERCHANT_ID', 'BRAINTREE_PUBLIC_KEY', 'BRAINTREE_PRIVATE_KEY']
 const previous = new Map(credentials.map(name => [name, process.env[name]]))
@@ -223,4 +224,32 @@ test('a ledger conflict discovered during approval rolls back the decision and e
   expect((await heldCharge(id))?.refundRequest?.id).toBe(request)
   expect((await paymentAccounting(petition))?.charities[0].refundsCents).toBe('61')
   expect((await pledgeHistory(owner)).pledges[0].refundedCents).toBe('61')
+})
+
+test('automatic refunds cannot consume a reserved grant reference or post a partial batch', async () => {
+  const { id, sale, credit } = await settledSale()
+  const second = { ...credit, id: 'already-reserved' }
+  await approvedGrant(id, 250, second.id)
+  using log = spyOn(console, 'error').mockImplementation(() => {})
+  using find = spyOn(Object.getPrototypeOf(sandbox().transaction), 'find').mockImplementation(
+    (reference: string) =>
+      Promise.resolve(
+        reference === sale.id
+          ? { ...sale, refundIds: [credit.id, second.id] }
+          : reference === credit.id
+            ? credit
+            : second,
+      ),
+  )
+  await reconcileRefunds(null)
+  expect((await heldCharge(id))?.refundReview).toBe('ledger')
+  expect(log).toHaveBeenCalledWith('Sandbox refund requires review')
+  expect(find).toHaveBeenCalledWith(second.id)
+  expect(await requestRefundRelease(admin, id, 'verify-reservation')).toBeNull()
+  expect((await paymentAccounting(petition))?.charities[0]).toMatchObject({
+    balanceCents: '907',
+    refundsCents: '0',
+    payoutsCents: '0',
+  })
+  expect((await pledgeHistory(owner)).pledges[0].refundedCents).toBe('0')
 })

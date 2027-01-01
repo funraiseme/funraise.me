@@ -67,7 +67,7 @@ export default async function Page({ params, searchParams }: EntityPage) {
         >
           <div className='row'>
             <b>{reply.authorName}</b>
-            {viewer.user && viewer.user.id !== reply.authorId && (
+            {viewer.user && reply.authorId && viewer.user.id !== reply.authorId && (
               <Follow
                 locale={locale}
                 id={reply.authorId}
