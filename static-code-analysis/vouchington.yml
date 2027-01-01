@@ -1,4 +1,4 @@
-revision: 25db58eee51e03d27f7f0e7cb7fc58bc486cea13
+revision: be695a9d67e6bd20feba49147cdcc41025a36851
 advisory:
   [
     postgres-grouping-not-aggregation,
@@ -814,7 +814,7 @@ reviews:
       postgres-lock-written-rows-only:
         [dFgN9fKm2VKVKj5KjP7696eozTKfb_GKiQAcj8aMtd0, 0hQqEF-udevZoHdI1IlOjD6zf-UtpGfhQ3nNnbqtp14]
       query-reached-per-item:
-        [_Qnd2nFuycSsA0vI888EnH6u8HmaOEfqn2IKrMS6VWs, jmZ7BKiKyBhJpXkAf7o7YwIqVsPsAGMJRgIZgS9Sbqw]
+        [L7R4GVjTyTh8iarUjK7OkMi2JtU3SpkQerMaBOa08ko, RQYpYKMWn3f_ozuDq3h6_m7lJ7uAhimPAaHycsyOAkg]
   - reason: The catalog contains petition and charity tables, a processor ledger and a private image key. Foreign-key and schema rules have their own reviewed exceptions.
     rules:
       postgres-array-columns:
@@ -822,7 +822,7 @@ reviews:
       postgres-column-check-constraints:
         [SO2ZkZf9AkQvxzsyi2AZtEFLPM0lCg3fxZCenhr4R8Y, L2JvnD0fkm7hJbl8A83fDb5F3ebUPzXu4Z3P8sjOKmA]
       postgres-column-naming:
-        [g-jsQoXWWR0fAi3TLCvqci_CTUZn7zolIteibwIOUoQ, 1FL_4p3DKZmR6xA0XXP0qdj4SFXgWm7F9W0SqFqU9pQ]
+        [g-jsQoXWWR0fAi3TLCvqci_CTUZn7zolIteibwIOUoQ, eeMUyJQrDmrOsQcAf_w_EjtqcyQ5XB4gM78jHPpLxTk]
       postgres-column-requires-trigger:
         [zZgztQBfbKPEoVuNvnz8UpD_ENvgacnb5Ba1hLRfOzU, 7xOaN9grqfYBSevB4oY4F8pi4eJvSUzC4oO_yqcM8Vc]
       postgres-finite-text-columns:
@@ -840,7 +840,7 @@ reviews:
       postgres-redundant-index:
         [s5tSbNKLAfH2Iy29bXK58xC62oP3v6TkM8O33wOBvV8, s5tSbNKLAfH2Iy29bXK58xC62oP3v6TkM8O33wOBvV8]
       postgres-relational-storage:
-        [z2JBbNFIbwxK3JUOVmJ2PouQQePmSqkvz33XoPESSw0, ZSAZkUXV3BoPnlvO8dgWcexppGiP57RYRQG39Fz4fmc]
+        [z2JBbNFIbwxK3JUOVmJ2PouQQePmSqkvz33XoPESSw0, --WBFj2QV-GKH1yHt9salAjwPeV-j-AO0V4MroFQXLI]
       postgres-require-fk-on-delete:
         [f-kPTjSv9hnj2_DjkeuwQwdinm6s49P4Q9urHOBzcDs, XseQKxgOxpKErFW6JSq1LI_7E6Hi63TIsm_-9hDAShM]
       postgres-required-comments:
