@@ -1,7 +1,7 @@
 - rule: server-route-client-boundary
   scope: repository
   projects: [backend]
-  exclude: ['**/*.test.*']
+  exclude: ['**/*.test.*', '**/*-fixture.mts']
 - rule: no-single-enqueue-in-loop
   scope: repository
   include: ['backend/**/*.mts']
