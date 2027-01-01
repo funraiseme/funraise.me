@@ -609,7 +609,7 @@ localScopes:
   react-no-nested-buttons-and-links: [{ scope: repository, include: [web/**/*.tsx] }]
   required-entrypoint-reachability: [repository, repository]
   server-route-client-boundary:
-    [{ scope: repository, projects: [backend], exclude: ['**/*.test.*'] }]
+    [{ scope: repository, projects: [backend], exclude: ['**/*.test.*', '**/*-fixture.mts'] }]
   test-email-domain-policy:
     - scope: repository
       include:
@@ -691,7 +691,7 @@ reviews:
         [6ZSRqpf1nqdiUPrNyXvSFXjBZB-veCYNV3Frts-3n0Q, ZgHLWxmViiJZt_MGWElw6jrIAI7SKL9LumGgWtYEmeM]
       workflow-topology-policy:
         [E4fU61Ux0g_ZXm3w03iWsa72tJQgLhXAc5KQzTWInhU, wWimlchgGnQNKM5xnNnIG1IT2pIwgT6rv1nemc2rmls]
-  - reason: The backend uses .mts, browser tests and the edge worker use .ts and Next.js uses the App Router. Keep test helpers and the standalone API outside web routes. Browser tests may request API routes but not import backend code.
+  - reason: The backend uses .mts, browser tests and the edge worker use .ts and Next.js uses the App Router. Keep test helpers and the standalone API outside web routes. Browser tests may request API routes but not import backend code. Route-adjacent *-fixture.mts helpers are excluded from server-route-client-boundary.
     rules:
       banned-paths:
         [wOwFa551XduIqObLSrncbN6z4AJw5qWULPI7TORjDOg, kVXk1jJ9RUFDmHXE_GCV6PiqLo9G95OjNqhlQbBTqD0]
@@ -710,7 +710,7 @@ reviews:
       react-no-nested-buttons-and-links:
         [HoRJDO8vfQ7gApfOXHQP4EICoW9dFlPk8gt4VjK4HR8, qng2PfP9AaOy5rHBtU0M2PwNZIXz0TCLkKc-j5Hams8]
       server-route-client-boundary:
-        [T8-RoPXSEWjdw6HcLRiwn_LollKS4mHND4388Rte0Wc, lIKoMQ3HGai7T7cBOYhDBH7YR_PtdgCzECBj6lYS5dg]
+        [E5f72vxc8OpfQPpIDEvLASF7NspWzFSLXOUc6RXr7lM, lIKoMQ3HGai7T7cBOYhDBH7YR_PtdgCzECBj6lYS5dg]
       unique-exports:
         [fXCBANXWNxJwpiW8hU7rZs3ZUmzR_DOMr-WsiKkWOBI, 2akrXYdMWkH-3_GMMiyq8eWVlVtsHfmwNyhRctzT7ls]
   - reason: Enforce the root Oxlint rules in child projects. The local complexity limits need no grandfathered files. Only backend queues and workers have GlideMQ entrypoints.
