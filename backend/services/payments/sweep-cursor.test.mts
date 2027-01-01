@@ -29,6 +29,17 @@ async function addReports(count: number) {
   return rows.map(row => row.post_id).toSorted()
 }
 
+// Preview petitions may already sort above the fixed collection fixture.
+async function newestReport() {
+  const [id] = await addReports(1)
+  return {
+    id,
+    async [Symbol.asyncDispose]() {
+      await write(sql`/* clearNewestReport */ DELETE FROM posts WHERE id=${id}`)
+    },
+  }
+}
+
 async function position() {
   const { rows } = await write(sql`/* readSweepPosition */
     SELECT cursor_record_key, sweep_upper_bound_record_key FROM payment_sweep_cursors WHERE sweep_name='statements'
@@ -93,13 +104,14 @@ test('a new statement sweep resumes the committed page, then wraps before later 
 })
 
 test('a slow worker cannot rewind a competing worker after it finishes a complete pass', async () => {
+  await using report = await newestReport()
   await runSweepPage('statements', async (cursor, through) => {
     expect(cursor).toBeNull()
-    expect(through).toBe(petition)
+    expect(through).toBe(report.id)
     await runSweepPage('statements', async () => owner)
     await runSweepPage('statements', async after => {
       expect(after).toBe(owner)
-      return petition
+      return report.id
     })
     return owner
   })
@@ -136,6 +148,7 @@ test('payment cursors use charge IDs and never advance the statement sweep', asy
 })
 
 test('a failed activity report leaves the completed page committed for the next worker', async () => {
+  await using report = await newestReport()
   using signal = spyOn(console, 'error').mockImplementation(() => {})
   using unavailable = spyOn(sessionValkeyClient, 'set').mockRejectedValueOnce(
     new Error('private detail'),
@@ -146,7 +159,7 @@ test('a failed activity report leaves the completed page committed for the next 
     expect(signal.mock.calls).toEqual([['Payment scan activity report unavailable']])
     expect(await position()).toEqual({
       cursor_record_key: owner,
-      sweep_upper_bound_record_key: petition,
+      sweep_upper_bound_record_key: report.id,
     })
   } finally {
     await runSweepPage('statements', async () => null)
