@@ -21,11 +21,19 @@ import { recoverPayments } from './recovery.mts'
 const { admin, owner, charity, petition, dispatch, findCharge } = collectionFixture()
 const keys = ['BRAINTREE_MERCHANT_ID', 'BRAINTREE_PUBLIC_KEY', 'BRAINTREE_PRIVATE_KEY']
 const saved = keys.map(key => ({ key, value: process.env[key] }))
-afterEach(() => {
+afterEach(async () => {
   for (const { key, value } of saved) {
     if (value === undefined) Reflect.deleteProperty(process.env, key)
     else process.env[key] = value
   }
+  // Sandbox coverage persists independently of the donor and its charges.
+  // Leave the next suite free to start its own settlement timeline.
+  await write(sql`/* resetRecoveryReport */
+    WITH cleared AS (
+      DELETE FROM processor_discrepancies WHERE event_reference IN ('settlement:found-1','adjustment:credit')
+    )
+    DELETE FROM processor_report_checkpoints WHERE provider='braintree_sandbox'
+  `)
 })
 
 async function uncertain() {
