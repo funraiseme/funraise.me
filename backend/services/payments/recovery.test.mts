@@ -118,6 +118,7 @@ test('incomplete or ambiguous search results stay frozen and generate sanitized 
   using log = spyOn(console, 'error').mockImplementation(() => {})
   using search = spyOn(api, 'search')
   const cases = [
+    Readable.from([sale]),
     searchResults([]),
     searchResults([sale, sale]),
     searchResults([sale], [sale.id, 'missing']),
