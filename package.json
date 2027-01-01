@@ -42,7 +42,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1197.0",
     "@aws-sdk/client-ses": "^3.1197.0",
-    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist": "^6.0.0",
     "@jongleberry/api-server": "^3.1.2",
     "@valkey/valkey-glide": "^2.7.0",
     "@vouchington/api-client": "^0.3.1",
