@@ -62,6 +62,12 @@ async function seedCampaign(donors: string[]) {
   const card = await attachCard(owner, 'fake-valid-nonce')
   await pledgeCard(owner, card, petition, charity, 100)
   await pledgeCard(owner, card, petition, other, 200)
+  const [global, allocation] = await Promise.all([
+    ledgerIndex(),
+    charityAccounting(charity, undefined, false),
+  ])
+  expect(global.accounting).toMatchObject({ pledgedCents: '15000000', balanceCents: '0' })
+  expect(allocation?.totals).toMatchObject({ pledgedCents: '5000000', balanceCents: '0' })
   await approveCompletion(admin, petition, 'Verified')
   await requestCollection(admin, petition)
   const seeded = await write(sql`/* seedCampaignSettlements */

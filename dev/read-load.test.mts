@@ -1,3 +1,4 @@
+import { ledgerIndex } from '../backend/services/petitions/accounting.mts'
 import { charityAccounting } from '../backend/services/petitions/charity-accounting.mts'
 import { approveCompletion, requestCollection } from '../backend/services/petitions/completion.mts'
 import { expect, test } from 'bun:test'
@@ -71,7 +72,11 @@ async function seedEntries() {
   expect(seeded.rowCount).toBe(size + 1)
 }
 test('5001 movements give identical monthly and petition balances under concurrent reads', async () => {
+  const before = (await ledgerIndex()).accounting
   await seedEntries()
+  const after = (await ledgerIndex()).accounting
+  expect(BigInt(after.balanceCents) - BigInt(before.balanceCents)).toBe(5000n)
+  expect(BigInt(after.feesCents) - BigInt(before.feesCents)).toBe(5000n)
   // The next page starts within the same charge, not at the next charge.
   const allocation = await charityAccounting(charity, undefined, false)
   expect(allocation?.petitions.find(row => row.id === petition)).toMatchObject({

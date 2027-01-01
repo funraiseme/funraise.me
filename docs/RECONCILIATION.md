@@ -4,8 +4,9 @@
 
 The global index reads its totals and displayed petitions from the same PostgreSQL
 snapshot. Charity reports apply the active filter to the list and keep all-time totals.
-Both sum pages of at most 5,000 source rows and retain individual amounts only for
-the 30 displayed petitions. Pages use stable keys so a donation with many deductions
+Each round trip sums up to 5,000 pledges and 5,000 ledger rows. The two cursors
+advance independently until both sources are exhausted. Only the 30 displayed
+petitions retain individual totals. Pages use stable keys so a donation with many deductions
 can span multiple pages. Full totals still require processing the entire matching
 history. The public pages do not use cached or estimated balances.
 
@@ -71,7 +72,20 @@ the configured SNS topic when it enters alarm.
 
 Every 15 minutes the worker compares settled Braintree sandbox sales and linked
 credits against the ledger. It checks a rolling 24-hour window ending 15 minutes
-ago to allow time for posting. PostgreSQL compares up to 500 entries at a time.
+ago to allow time for posting. The first sandbox run saves the start of that
+window in PostgreSQL before it contacts Braintree. After downtime, each run also
+checks up to 24 hours of the oldest uncovered interval, ending no later than
+the start of the rolling window. Both searches share the 30-second timeout.
+PostgreSQL compares up to 500 entries at a time.
+
+The worker resumes from `processor_report_checkpoints.next_start_at`. An incomplete
+search leaves its interval open even if a later window succeeds. Overlapping
+workers may repeat a comparison, but a stale result cannot rewind progress.
+A fully compared window advances coverage even when a mismatch is reported.
+Coverage measures which settlements were checked, not whether they agreed.
+Investigate discrepancy alerts separately. Use verified statements for history
+before the first saved boundary or when changing merchant accounts.
+
 When a search reaches [Braintree's 50,000 transaction limit](https://developer.paypal.com/braintree/docs/reference/general/searching/search-results/node/),
 the worker splits its time window and checks both halves using
 [minute boundaries](https://developer.paypal.com/braintree/docs/reference/general/searching/search-fields/node/).
@@ -92,7 +106,10 @@ the source statement for reconciliation.
 **Staff → Grants** groups proposed, approved unpaid and paid amounts by
 charity. Open outstanding requests to review them. Check unmatched transfers
 against historical reports before acting. Monthly public exports show 30 charity
-balances per page. Follow `nextCursor` until null.
+balances per page. Follow `nextCursor` until null. Each monthly report uses a
+single read-only snapshot. It reads active pledges, withdrawn pledges and ledger
+movements in batches of up to 5,000 rows, breaking timestamp ties by primary key.
+Opening balances include prior months, so the cost grows with the history scanned.
 
 Provision two distinct administrator accounts. In local preview use `admin@example.test`
 and `reviewer@example.test`. Keep the CLI and API on the same release. Retire any

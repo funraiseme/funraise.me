@@ -4,6 +4,7 @@ import sql from 'sql-template-strings'
 import { createPetition } from '../petitions/create.mts'
 import { beginTransaction, write } from '../../data-stores/psql/index.mts'
 import { approveCompletion, requestCollection } from '../petitions/completion.mts'
+import { paymentAccounting } from './accounting.mts'
 import { attachCard } from './cards.mts'
 import { collectionFixture } from './collection-fixture.mts'
 import { monthlyAccounting, monthlyCharities } from './monthly.mts'
@@ -108,6 +109,57 @@ test('monthly totals preserve canceled pledges, separate later deductions and ex
     await write(
       sql`/* cleanHistoricalPledges */ DELETE FROM revoked_pledges WHERE petition_id = ${second}`,
     )
+    await cleanPetition(second)
+  }
+})
+
+test('monthly totals reconcile across page boundaries inside one timestamp and charge', async () => {
+  const second = Bun.randomUUIDv7()
+  try {
+    await seedHistory(second)
+    await seedSettlement()
+    const adjustments = await write(sql`/* monthlyTiedHistory */
+      WITH promises AS (
+        INSERT INTO revoked_pledges (owner_user_id,card_id,petition_id,charity_id,usd_minor_units,pledged_at,revoked_at)
+        SELECT owner_user_id,card_id,petition_id,charity_id,100,'2000-02-29 23:59:59.000123Z','2000-03-01 00:00:00.000123Z'
+        FROM revoked_pledges CROSS JOIN generate_series(1,5001) WHERE petition_id=${second}
+      )
+      INSERT INTO payment_entries (charge_id,kind,usd_minor_units,event_reference,recorded_at)
+      SELECT id,'fee',1,'adjustment:monthly-tie-'||n,'2000-03-01 00:00:00.000123Z'
+      FROM payment_charges CROSS JOIN generate_series(1,5001) n WHERE petition_id=${petition}
+    `)
+    expect(adjustments.rowCount).toBe(5001)
+    const [february, march, before, during, after, ledger] = await Promise.all([
+      monthlyAccounting('2000-02'),
+      monthlyAccounting('2000-03'),
+      monthlyCharities('2000-02'),
+      monthlyCharities('2000-03'),
+      monthlyCharities('2000-04'),
+      paymentAccounting(petition),
+    ])
+    expect(february?.totals.newPledgesCents).toBe('501300')
+    expect(march?.totals).toMatchObject({
+      canceledPledgesCents: '500800',
+      feesCents: '5024',
+      netChangeCents: '-5024',
+    })
+    expect(before?.charities).toMatchObject([{ closingCents: '500', feesCents: '0' }])
+    expect(during?.charities).toMatchObject([
+      {
+        charityId: charity,
+        openingCents: '500',
+        closingCents: '-4524',
+        feesCents: march?.totals.feesCents,
+        netChangeCents: march?.totals.netChangeCents,
+      },
+    ])
+    expect(after?.charities).toMatchObject([
+      {
+        openingCents: '-4524',
+        closingCents: ledger?.charities[0].balanceCents,
+      },
+    ])
+  } finally {
     await cleanPetition(second)
   }
 })

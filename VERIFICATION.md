@@ -204,7 +204,7 @@ changed paths for the local command inventory.
 - Database changes require reviewing the schema catalog and SQL inventories. The
   feed materializes one bounded page before aggregating beneficiaries with a lateral
   join. The creator page walks pledges by petition and supporter. Public history
-  seeks 31 statement events for one petition. The charity ledger seeks entries
+  seeks 31 statement events for one petition. The charity ledger and monthly balances seek entries
   by charge and entry so one charge may continue across a 5,000-row boundary.
   The lock inventory covers eighteen lock and wait-policy entries. Review alerts about unresolved
   transaction helpers and procedural migration bodies manually.
@@ -214,14 +214,17 @@ changed paths for the local command inventory.
 Rules specific to pnpm workspaces, Vitest projects, Storybook, native clients and
 Vouchington-only services are outside this repository's current build.
 
+The repository scan advisory in `dev/check-standards.mts` covers the parity checker.
+It reads rule files from the supplied checkout or a test fixture.
+
 ## SQL advisory review
 
-The current scan leaves 82 SQL advisories visible. The UUID predicate, OFFSET and
+The current scan leaves 93 SQL advisories visible. The UUID predicate, OFFSET and
 SQL shape checks each flag the same eight procedural migration blocks for enum creation and
-a deferred foreign key, plus two concurrent index drops. The composite indexes
+a deferred foreign key, plus five concurrent index drops. The composite indexes
 created first cover the old prefix lookups. These blocks contain no transformed UUID predicates or
 OFFSET clauses or banned query shapes. Runtime pagination queries still fail
-closed on unresolved SQL. Eight helper calls have unresolved transaction membership and 39 queries
+closed on unresolved SQL. Eight helper calls have unresolved transaction membership and 41 queries
 cannot be fully recovered. The closure and administrator checks cross transaction boundaries the analyzer
 cannot fully trace. The suspension lock and write share one SQL statement.
 Autocommit releases the lock only after that statement finishes.

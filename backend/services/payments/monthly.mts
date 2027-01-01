@@ -1,17 +1,6 @@
-import { pageSize } from '../social/pagination.mts'
 import sql from 'sql-template-strings'
-import { read } from '../../data-stores/psql/index.mts'
-
-type MonthTotals = {
-  newPledgesCents: string
-  canceledPledgesCents: string
-  settledCents: string
-  feesCents: string
-  refundsCents: string
-  disputesCents: string
-  payoutsCents: string
-  netChangeCents: string
-}
+import { beginTransaction, type TransactionQuery } from '../../data-stores/psql/index.mts'
+import { monthlyBalances } from './monthly-balances.mts'
 
 export function currentMonth() {
   return new Date().toISOString().slice(0, 7)
@@ -27,95 +16,152 @@ function monthWindow(month: string) {
   return { from, until, current }
 }
 
-// A cancellation moves a pledge to revoked_pledges. Count its original promise
-// in its original month and its cancellation separately in the withdrawal month.
-// One statement keeps both sides of that transfer on the same snapshot.
-export async function monthlyAccounting(month: string) {
-  const period = monthWindow(month)
-  if (!period) return null
-  const { from, until, current } = period
-  const { rows } = await read<MonthTotals>(sql`/* monthlyAccounting */
-    SELECT (
-      (SELECT COALESCE(SUM(usd_minor_units), 0) FROM card_pledges
-        WHERE pledged_at >= ${from} AND pledged_at < ${until}) +
-      (SELECT COALESCE(SUM(usd_minor_units), 0) FROM revoked_pledges
-        WHERE pledged_at >= ${from} AND pledged_at < ${until})
-    )::text AS "newPledgesCents",
-    (SELECT COALESCE(SUM(usd_minor_units), 0)::text FROM revoked_pledges
-      WHERE revoked_at >= ${from} AND revoked_at < ${until}) AS "canceledPledgesCents",
-    COALESCE(SUM(usd_minor_units) FILTER (WHERE kind = 'settlement'), 0)::text AS "settledCents",
-    COALESCE(SUM(usd_minor_units) FILTER (WHERE kind = 'fee'), 0)::text AS "feesCents",
-    COALESCE(SUM(usd_minor_units) FILTER (WHERE kind = 'refund'), 0)::text AS "refundsCents",
-    COALESCE(SUM(usd_minor_units) FILTER (WHERE kind = 'dispute'), 0)::text AS "disputesCents",
-    COALESCE(SUM(usd_minor_units) FILTER (WHERE kind = 'payout'), 0)::text AS "payoutsCents",
-    COALESCE(SUM(CASE WHEN kind = 'settlement' THEN usd_minor_units ELSE -usd_minor_units END), 0)::text AS "netChangeCents"
-    FROM payment_entries WHERE recorded_at >= ${from} AND recorded_at < ${until}
+type Period = { from: string; until: string }
+type Boundary = { instant: string; id: string; size: number }
+type Active = Boundary & { petition: string; charity: string; cents: string }
+type Archived = Boundary & { cents: string }
+
+// Keep the timestamp at PostgreSQL precision. Millisecond Date conversion could replay a page.
+async function active(tx: TransactionQuery, period: Period, key?: Active): Promise<bigint> {
+  const { rows } = await tx<Active>(sql`/* monthlyActivePledges */
+    WITH slice AS (
+      SELECT pledged_at,owner_user_id,petition_id,charity_id,usd_minor_units
+      FROM card_pledges WHERE pledged_at>=${period.from} AND pledged_at<${period.until}
+        AND (${key?.instant ?? null}::timestamptz IS NULL OR (pledged_at,owner_user_id,petition_id,charity_id)>
+          (${key?.instant ?? null},${key?.id ?? null},${key?.petition ?? null},${key?.charity ?? null}))
+      ORDER BY pledged_at,owner_user_id,petition_id,charity_id LIMIT 5000
+    )
+    SELECT b.pledged_at::text AS instant,b.owner_user_id AS id,b.petition_id AS petition,b.charity_id AS charity,
+      (SELECT COUNT(*)::int FROM slice) AS size,(SELECT SUM(usd_minor_units)::text FROM slice) AS cents
+    FROM slice b ORDER BY b.pledged_at DESC,b.owner_user_id DESC,b.petition_id DESC,b.charity_id DESC LIMIT 1
   `)
+  const row = rows[0]
+  const rest = row?.size === 5000 ? await active(tx, period, row) : 0n
+  return BigInt(row?.cents ?? 0) + rest
+}
+
+async function archived(
+  tx: TransactionQuery,
+  period: Period,
+  withdrawals: boolean,
+  key?: Archived,
+): Promise<bigint> {
+  const { rows } = withdrawals
+    ? await tx<Archived>(sql`/* monthlyWithdrawals */
+    WITH slice AS (
+      SELECT revoked_at,id,usd_minor_units FROM revoked_pledges
+      WHERE revoked_at>=${period.from} AND revoked_at<${period.until}
+        AND (${key?.instant ?? null}::timestamptz IS NULL OR (revoked_at,id)>(${key?.instant ?? null},${key?.id ?? null}))
+      ORDER BY revoked_at,id LIMIT 5000
+    )
+    SELECT revoked_at::text AS instant,id,(SELECT COUNT(*)::int FROM slice) AS size,
+      (SELECT SUM(usd_minor_units)::text FROM slice) AS cents FROM slice ORDER BY revoked_at DESC,id DESC LIMIT 1
+  `)
+    : await tx<Archived>(sql`/* monthlyOriginalPromises */
+    WITH slice AS (
+      SELECT pledged_at,id,usd_minor_units FROM revoked_pledges
+      WHERE pledged_at>=${period.from} AND pledged_at<${period.until}
+        AND (${key?.instant ?? null}::timestamptz IS NULL OR (pledged_at,id)>(${key?.instant ?? null},${key?.id ?? null}))
+      ORDER BY pledged_at,id LIMIT 5000
+    )
+    SELECT pledged_at::text AS instant,id,(SELECT COUNT(*)::int FROM slice) AS size,
+      (SELECT SUM(usd_minor_units)::text FROM slice) AS cents FROM slice ORDER BY pledged_at DESC,id DESC LIMIT 1
+  `)
+  const row = rows[0]
+  const rest = row?.size === 5000 ? await archived(tx, period, withdrawals, row) : 0n
+  return BigInt(row?.cents ?? 0) + rest
+}
+
+const fields = {
+  settlement: 'settledCents',
+  fee: 'feesCents',
+  refund: 'refundsCents',
+  dispute: 'disputesCents',
+  payout: 'payoutsCents',
+} as const
+type Movement = Boundary & { kind: keyof typeof fields; cents: string }
+type Amounts = Record<(typeof fields)[keyof typeof fields], bigint>
+async function movements(
+  tx: TransactionQuery,
+  period: Period,
+  amounts: Amounts,
+  key?: Movement,
+): Promise<void> {
+  const { rows } = await tx<Movement>(sql`/* monthlyMovements */
+    WITH slice AS (
+      SELECT recorded_at,id,kind,usd_minor_units FROM payment_entries
+      WHERE recorded_at>=${period.from} AND recorded_at<${period.until}
+        AND (${key?.instant ?? null}::timestamptz IS NULL OR (recorded_at,id)>(${key?.instant ?? null},${key?.id ?? null}))
+      ORDER BY recorded_at,id LIMIT 5000
+    ), boundary AS (
+      SELECT recorded_at::text AS instant,id,(SELECT COUNT(*)::int FROM slice) AS size
+      FROM slice ORDER BY recorded_at DESC,id DESC LIMIT 1
+    )
+    SELECT s.kind,SUM(s.usd_minor_units)::text AS cents,b.instant,b.id,b.size
+    FROM slice s CROSS JOIN boundary b GROUP BY s.kind,b.instant,b.id,b.size
+  `)
+  for (const row of rows) amounts[fields[row.kind]] += BigInt(row.cents)
+  if (rows[0]?.size === 5000) await movements(tx, period, amounts, rows[0])
+}
+
+async function promises(tx: TransactionQuery, period: Period) {
+  const pledged = await active(tx, period)
+  const previous = await archived(tx, period, false)
   return {
-    month,
-    currentMonth: current,
-    timeZone: 'UTC',
-    inProgress: month === current,
-    currency: 'USD',
-    totals: rows[0],
+    newPledgesCents: String(pledged + previous),
+    canceledPledgesCents: String(await archived(tx, period, true)),
   }
 }
 
-type Balance = {
-  charityId: string
-  charityName: string
-  openingCents: string
-  closingCents: string
-  netChangeCents: string
-  settledCents: string
-  feesCents: string
-  refundsCents: string
-  disputesCents: string
-  payoutsCents: string
+// A cancellation transfers the original pledge between tables. All pages must
+// observe the same snapshot or a concurrent transfer could count twice.
+export async function monthlyAccounting(month: string) {
+  const period = monthWindow(month)
+  if (!period) return null
+  await using tx = await beginTransaction()
+  await tx(sql`/* monthlySnapshot */ SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`)
+  const pledges = await promises(tx, period)
+  const amounts = {
+    settledCents: 0n,
+    feesCents: 0n,
+    refundsCents: 0n,
+    disputesCents: 0n,
+    payoutsCents: 0n,
+  }
+  await movements(tx, period, amounts)
+  await tx.commit()
+  const { settledCents, feesCents, refundsCents, disputesCents, payoutsCents } = amounts
+  return {
+    month,
+    currentMonth: period.current,
+    timeZone: 'UTC',
+    inProgress: month === period.current,
+    currency: 'USD',
+    totals: {
+      ...pledges,
+      settledCents: String(settledCents),
+      feesCents: String(feesCents),
+      refundsCents: String(refundsCents),
+      disputesCents: String(disputesCents),
+      payoutsCents: String(payoutsCents),
+      netChangeCents: String(
+        settledCents - feesCents - refundsCents - disputesCents - payoutsCents,
+      ),
+    },
+  }
 }
 
-// Include dormant balances. Entries at midnight belong to the next month.
-// Select the beneficiaries first so older pages never aggregate earlier pages.
 export async function monthlyCharities(month: string, cursor?: string) {
   const period = monthWindow(month)
   if (!period) return null
-  const { from, until, current } = period
-  const { rows } = await read<Balance>(sql`/* monthlyCharities */
-    WITH beneficiaries AS (
-      SELECT t.id, t.name FROM topics t
-      WHERE t.type = 'charity' AND (${cursor ?? null}::uuid IS NULL OR t.id < ${cursor ?? null})
-        AND EXISTS (
-          SELECT 1 FROM payment_charges c JOIN payment_entries e ON e.charge_id=c.id
-          WHERE c.charity_id=t.id AND e.recorded_at < ${until}
-        )
-      ORDER BY t.id DESC LIMIT ${pageSize + 1}
-    ), movements AS (
-      SELECT b.id,b.name,e.kind,e.recorded_at >= ${from} AS included,e.usd_minor_units AS cents,
-        CASE WHEN e.kind='settlement' THEN e.usd_minor_units ELSE -e.usd_minor_units END AS change
-      FROM beneficiaries b JOIN payment_charges c ON c.charity_id=b.id
-      JOIN payment_entries e ON e.charge_id=c.id WHERE e.recorded_at < ${until}
-    )
-    SELECT id AS "charityId",name AS "charityName",
-      COALESCE(SUM(change) FILTER (WHERE NOT included),0)::text AS "openingCents",
-      COALESCE(SUM(cents) FILTER (WHERE included AND kind='settlement'),0)::text AS "settledCents",
-      COALESCE(SUM(cents) FILTER (WHERE included AND kind='fee'),0)::text AS "feesCents",
-      COALESCE(SUM(cents) FILTER (WHERE included AND kind='refund'),0)::text AS "refundsCents",
-      COALESCE(SUM(cents) FILTER (WHERE included AND kind='dispute'),0)::text AS "disputesCents",
-      COALESCE(SUM(cents) FILTER (WHERE included AND kind='payout'),0)::text AS "payoutsCents",
-      COALESCE(SUM(change) FILTER (WHERE included),0)::text AS "netChangeCents",
-      SUM(change)::text AS "closingCents"
-    FROM movements GROUP BY id,name ORDER BY id DESC LIMIT ${pageSize + 1}
-  `)
-  const nextCursor = rows.length > pageSize ? rows[pageSize - 1].charityId : null
   return {
     scope: 'charityBalances',
     currency: 'USD',
     timeZone: 'UTC',
     testLedger: true,
     month,
-    inProgress: month === current,
+    inProgress: month === period.current,
     cursor: cursor ?? null,
-    nextCursor,
-    charities: rows.slice(0, pageSize),
+    ...(await monthlyBalances(period.from, period.until, cursor)),
   }
 }

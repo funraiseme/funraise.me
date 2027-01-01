@@ -2,8 +2,9 @@
   "materialized": ["backend/services/social/feed.mts:39#1"],
   "lateral": [
     "backend/services/admin/payments.mts:60#1",
+    "backend/services/payments/monthly-balances.mts:51#1@446027c766e0",
     "backend/services/payments/statement-history.mts:16#1@78a253277716",
-    "backend/services/petitions/ledger-pages.mts:113#1@042823adafd0",
+    "backend/services/petitions/ledger-pages.mts:108#2@5d48a55f0d15",
     "backend/services/social/creator.mts:30#1@90385e7c4cbf",
     "backend/services/social/feed.mts:39#1"
   ]

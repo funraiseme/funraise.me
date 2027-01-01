@@ -112,14 +112,58 @@ async function compareWindow(start: number, end: number, signal: AbortSignal): P
   return matched
 }
 
-// A processor discrepancy is evidence for review, never permission to retry a sale.
+const day = 1440 * minute
+
+async function firstUnchecked(start: number) {
+  // Persist the initial boundary before contacting Braintree. A failed first scan
+  // must remain recoverable even if the next worker starts days later.
+  await write(sql`/* initializeProcessorCoverage */
+    INSERT INTO processor_report_checkpoints(provider,next_start_at)
+    VALUES ('braintree_sandbox',${new Date(start)}) ON CONFLICT (provider) DO NOTHING
+  `)
+  const { rows } = await write<{ next_start_at: Date }>(sql`/* processorCoverage */
+    SELECT next_start_at FROM processor_report_checkpoints WHERE provider='braintree_sandbox'
+  `)
+  return rows[0].next_start_at.getTime()
+}
+
+async function inspectWindow(start: number, end: number, signal: AbortSignal) {
+  try {
+    // A complete comparison may disagree. Report it without blocking review
+    // of later days or authorizing any charge.
+    if (!(await compareWindow(start, end, signal))) console.error('Processor report discrepancy')
+    return true
+  } catch {
+    console.error('Processor report unavailable')
+    return false
+  }
+}
+
 export async function checkProcessorReport() {
   if (paymentProvider() !== 'braintree_sandbox') return null
   try {
     // Allow settlement and refund workers to post fresh movements first.
     const end = (Math.floor(Date.now() / minute) - 15) * minute
-    if (!(await compareWindow(end - 1440 * minute, end, AbortSignal.timeout(30_000))))
-      console.error('Processor report discrepancy')
+    const start = end - day
+    const next = await firstUnchecked(start)
+    const gapEnd = Math.min(next + day, start)
+    const signal = AbortSignal.timeout(30_000)
+    // Keep checking recent settlements while working through at most one
+    // older day per run. Never jump past an incomplete window.
+    const [current, older] = await Promise.all([
+      inspectWindow(start, end, signal),
+      next < start ? inspectWindow(next, gapEnd, signal) : true,
+    ])
+    const through = current && gapEnd === start ? end : gapEnd
+    // Compare and advance in one statement. A failed rolling window may
+    // leave gapEnd behind next, and a faster worker may already have advanced.
+    if (older) {
+      await write(sql`/* advanceProcessorCoverage */
+        UPDATE processor_report_checkpoints SET next_start_at=${new Date(through)}
+        WHERE provider='braintree_sandbox' AND next_start_at=${new Date(next)}
+          AND next_start_at<${new Date(through)}
+      `)
+    }
   } catch {
     console.error('Processor report unavailable')
   }
