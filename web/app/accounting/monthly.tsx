@@ -1,3 +1,5 @@
+import { downloadUrl } from './report'
+import { ledgerCsv } from '../../components/ledger-csv'
 import { More } from '../feed'
 import Link from 'next/link'
 import { type allPledges, monthLedger } from '../../lib/api/server/accounting'
@@ -22,34 +24,28 @@ const monthlyFields = [
 const lifetimeFields = ['pledgedCents', ...movements, 'balanceCents'] as const
 type Summary = Awaited<ReturnType<typeof allPledges>>['accounting']
 
-function downloadUrl<T extends string>(
-  fields: readonly T[],
-  totals: Record<T, string>,
-  period: string,
-  inProgress: boolean,
-) {
-  const data = {
-    scope: 'allPetitions',
-    currency: 'USD',
-    testLedger: true,
-    period,
-    timeZone: 'UTC',
-    inProgress,
-    totals: Object.fromEntries(fields.map(key => [key, totals[key]])),
-  }
-  return `data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(data, null, 2))}`
-}
-
 export function GlobalDownload({ locale, totals }: { locale: Locale; totals: Summary }) {
   return (
-    <a
-      data-pw='global-report'
-      className='quiet'
-      download='funraise-all.json'
-      href={downloadUrl(lifetimeFields, totals, 'lifetime', true)}
-    >
-      {locale === 'es' ? 'Descargar totales históricos (JSON)' : 'Download all-time totals (JSON)'}
-    </a>
+    <>
+      <a
+        data-pw='global-report'
+        className='quiet'
+        download='funraise-all.json'
+        href={downloadUrl(lifetimeFields, totals, 'lifetime', true)}
+      >
+        {locale === 'es'
+          ? 'Descargar totales históricos (JSON)'
+          : 'Download all-time totals (JSON)'}
+      </a>
+      <a
+        className='quiet'
+        data-pw='global-csv'
+        download='funraise-all.csv'
+        href={ledgerCsv({ period: 'lifetime' }, lifetimeFields, [totals])}
+      >
+        {locale === 'es' ? 'Descargar totales históricos (CSV)' : 'Download all-time totals (CSV)'}
+      </a>
+    </>
   )
 }
 
@@ -64,6 +60,7 @@ export async function MonthlyReport({
 }) {
   const report = await monthLedger(month, cursor)
   const { balances } = report
+  const period = { month, timeZone: 'UTC', inProgress: report.inProgress }
   const es = locale === 'es'
   const text = {
     ...labels[locale],
@@ -112,6 +109,14 @@ export async function MonthlyReport({
       >
         {es ? 'Descargar informe mensual (JSON)' : 'Download monthly report (JSON)'}
       </a>
+      <a
+        className='quiet'
+        data-pw='month-csv'
+        download={`funraise-${month}.csv`}
+        href={ledgerCsv(period, monthlyFields, [report.totals])}
+      >
+        {es ? 'Descargar informe mensual (CSV)' : 'Download monthly report (CSV)'}
+      </a>
       <h2>{es ? 'Saldos por organización' : 'Balances by charity'}</h2>
       <p>
         {es
@@ -125,6 +130,25 @@ export async function MonthlyReport({
         href={`data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(balances, null, 2))}`}
       >
         {es ? 'Descargar saldos de esta página (JSON)' : 'Download balances on this page (JSON)'}
+      </a>
+      <a
+        className='quiet'
+        data-pw='balances-csv'
+        download={`funraise-charities-${month}${cursor ? `-${cursor}` : ''}.csv`}
+        href={ledgerCsv(
+          period,
+          [
+            'charityId',
+            'charityName',
+            'openingCents',
+            ...movements,
+            'netChangeCents',
+            'closingCents',
+          ],
+          balances.charities,
+        )}
+      >
+        {es ? 'Descargar saldos de esta página (CSV)' : 'Download balances on this page (CSV)'}
       </a>
       {balances.charities.length === 0 && <p>{es ? 'Sin saldos.' : 'No balances.'}</p>}
       {balances.charities.map(row => (

@@ -53,7 +53,7 @@ async function prepareReport(path: string) {
   const chargeId = await findCharge()
   const payout = {
     chargeId,
-    grantId: await approvedGrant(chargeId, 1700),
+    grantId: await approvedGrant(chargeId, 1700, 'preview-payout'),
     kind: 'payout',
     usdCents: 1700,
     eventReference: 'preview-payout',

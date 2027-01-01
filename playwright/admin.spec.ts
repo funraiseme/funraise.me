@@ -62,6 +62,18 @@ test('only authorized staff approve evidence and an admin collects each benefici
   await expect(page.getByTestId('work-queue').filter({ hasText: 'Open reports' })).toContainText(
     /[1-9]/,
   )
+  await expect(page.getByText('Backlog before the latest 24 hours')).toBeVisible()
+  const queues = page.getByTestId('work-queue')
+  await expect(queues.filter({ hasText: 'Open processor discrepancies' })).toHaveAttribute(
+    'href',
+    '/admin?tab=processor',
+  )
+  await expect(queues.filter({ hasText: 'Unconfirmed payment emails' })).toHaveAttribute(
+    'href',
+    '/admin?tab=payments&state=review',
+  )
+  await expect(queues.filter({ hasText: 'Approved grants awaiting transfer' })).toBeVisible()
+  await expect(queues.filter({ hasText: 'Transfers awaiting confirmation' })).toBeVisible()
   await page.getByTestId('work-queue').filter({ hasText: 'Awaiting collection' }).click()
   await expect(page).toHaveURL('/admin?tab=petitions')
   const petition = page.getByTestId('staff-petition').filter({ hasText: title })
@@ -221,6 +233,10 @@ test('another administrator must release each payment hold and review the grant'
     .filter({
       has: page.locator(`a[href="/accounting?id=${id}"]`),
     })
+  await grant.getByTestId('grant-amount').fill('1.50')
+  await grant.getByTestId('grant-verification').fill('verification-6')
+  await grant.getByTestId('grant-request').click()
+  await grant.getByTestId('grant-cancel').click()
   await grant.getByTestId('grant-amount').fill('2.50')
   await grant.getByTestId('grant-verification').fill('verification-7')
   await grant.getByTestId('grant-request').click()
@@ -259,8 +275,12 @@ test('another administrator must release each payment hold and review the grant'
   await summary.getByTestId('review-allocations').click()
   await expect(reviewed.getByTestId('grant-approved')).toBeVisible()
   await expect(held).toHaveCount(0)
-  await reviewed.getByTestId('grant-cancel').click()
-  await expect(reviewed).toHaveCount(0)
+  const reference = `transfer-${grantId}`
+  await reviewed.getByTestId('grant-reference').fill(reference)
+  await reviewed.getByTestId('grant-start').click()
+  await expect(reviewed.getByTestId('grant-transfer')).toHaveText(reference)
+  await expect(reviewed.getByTestId('grant-cancel')).toHaveCount(0)
+  await expect(reviewed.getByTestId('grant-start')).toHaveCount(0)
 })
 
 async function investigate(staffPage: Page, title: string) {

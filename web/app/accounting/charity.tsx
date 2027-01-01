@@ -1,3 +1,4 @@
+import { ledgerCsv } from '../../components/ledger-csv'
 import Link from 'next/link'
 import { charityLedger } from '../../lib/api/server/accounting'
 import { accountState } from '../../lib/api/server/account'
@@ -76,6 +77,23 @@ export async function CharityReport({ charity, locale, active, cursor }: Props) 
           data-pw='charity-download'
         >
           {es ? 'Descargar totales históricos (JSON)' : 'Download all-time totals (JSON)'}
+        </a>
+        <a
+          className='quiet'
+          data-pw='charity-csv'
+          download={`funraise-charity-${charity}.csv`}
+          href={ledgerCsv(
+            {
+              period: 'lifetime',
+              charityId: report.charityId,
+              charityName: report.charityName,
+              petitionCount: report.petitionCount,
+            },
+            fields,
+            [report.totals],
+          )}
+        >
+          {es ? 'Descargar totales históricos (CSV)' : 'Download all-time totals (CSV)'}
         </a>
       </section>
       <nav

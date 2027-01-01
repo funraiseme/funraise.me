@@ -1,4 +1,4 @@
-import { json } from 'node:stream/consumers'
+import { json, text } from 'node:stream/consumers'
 import { expect } from '@playwright/test'
 import { test } from './helpers/test'
 import { navigateTo } from './helpers/hydration'
@@ -25,6 +25,9 @@ test('charity profiles connect beneficiary petitions with public reports and loc
   await expect(page.getByTestId('beneficiary-all')).toHaveAttribute('aria-current', 'page')
   await page.getByTestId('language').click()
   await expect(page.getByRole('heading', { name: 'Totales históricos' })).toBeVisible()
+  const csv = page.waitForEvent('download')
+  await page.getByTestId('charity-csv').click()
+  expect(await text(await (await csv).createReadStream())).toContain(',Repair Together,')
   const ready = page.waitForEvent('download')
   await page.getByTestId('charity-download').click()
   const report = await ready

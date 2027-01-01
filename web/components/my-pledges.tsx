@@ -23,7 +23,7 @@ export async function MyPledges({
   cardId: string | null
 }) {
   const locale = es ? 'es' : 'en'
-  const { pledges, nextCursor, hasNextPage } = await pledgeHistory(cursor, history)
+  const { pledges, nextCursor, hasNextPage, overview } = await pledgeHistory(cursor, history)
   const money = formatUSD(locale)
   const date = calendar[locale].day
   return (
@@ -34,6 +34,7 @@ export async function MyPledges({
       <h2>{es ? 'Mis compromisos' : 'My pledges'}</h2>
       <p className='muted'>{words[locale].cancelPolicy}</p>
       <HistoryFilters
+        overview={overview}
         es={es}
         history={history}
       />

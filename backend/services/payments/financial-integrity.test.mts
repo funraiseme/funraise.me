@@ -139,7 +139,7 @@ test('equal petition totals do not hide opposite grant discrepancies for two cha
       const chargeId = row.receiptReference
       if (!chargeId) throw new Error('Missing receipt reference')
       const usdCents = row.charityId === charity ? 200 : 300
-      const grantId = await approvedGrant(chargeId, usdCents)
+      const grantId = await approvedGrant(chargeId, usdCents, `payout-${row.charityId}`)
       return {
         kind: 'payout',
         chargeId,

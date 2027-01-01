@@ -18,3 +18,4 @@
 {"key":"47d08c0fbe7c2fac6a67322419b888b4#1","file":"backend/services/admin/index.mts","category":"for-share"}
 {"key":"02147545f5338d75c3868bd638493596#1","file":"backend/services/payments/grants.mts","category":"for-share"}
 {"key":"46db4e721bd72eb965abc5e88fb25226#1","file":"backend/services/payments/processor-health.mts","category":"for-share"}
+{"key":"74f4c55eb65ab10594eafc0dbb54e4b4#1","file":"backend/services/payments/import.mts","category":"lock-table"}

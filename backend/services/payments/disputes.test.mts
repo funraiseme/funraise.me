@@ -117,7 +117,7 @@ test('a verified dispute stops grants while refunds still reach the public balan
 test('a malformed dispute hold survives a rejected mixed import and blocks an already approved payout', async () => {
   const sale = await settledDonation()
   const chargeId = sale.orderId
-  const grantId = await approvedGrant(chargeId, 400)
+  const grantId = await approvedGrant(chargeId, 400, 'transfer-2')
   using find = spyOn(Object.getPrototypeOf(sandbox().transaction), 'find')
     .mockRejectedValue(new Error('Unexpected provider request'))
     .mockResolvedValueOnce({ ...sale, disputes: null, refundIds: ['credit-2'] })

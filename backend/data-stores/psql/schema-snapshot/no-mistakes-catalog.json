@@ -42,7 +42,8 @@
         "bootstrap_admin",
         "grant_admin",
         "revoke_admin",
-        "resolve_processor_issue"
+        "resolve_processor_issue",
+        "start_grant_transfer"
       ]
     },
     "charge_states": {
@@ -4350,6 +4351,145 @@
             "entry_id"
           ],
           "definition": "UNIQUE (entry_id)"
+        }
+      },
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "grant_transfers": {
+      "checkConstraints": {
+        "ck_grant_transfers__reference": {
+          "definition": "CHECK ((reference ~ '^[a-zA-Z0-9][a-zA-Z0-9:._-]{0,127}$'::text))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "grant_request_id": {
+          "collation": null,
+          "comment": "Grant whose approval is committed to this transfer.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "reference": {
+          "collation": null,
+          "comment": "Private external transfer reference required for the payout import.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        },
+        "started_at": {
+          "collation": null,
+          "comment": "Time the operator reserved the transfer before sending funds.",
+          "dataType": "timestamp with time zone",
+          "defaultExpression": "statement_timestamp()",
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        }
+      },
+      "comment": "Manual disbursements reserved by an administrator. Only a linked payout confirms payment.",
+      "foreignKeys": {
+        "fk_grant_transfers__grant_request_id": {
+          "columns": [
+            "grant_request_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (grant_request_id) REFERENCES grant_requests(id) ON DELETE CASCADE",
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "grant_requests",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "pk_grant_transfers": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_grant_transfers ON public.grant_transfers USING btree (grant_request_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "grant_request_id",
+              "descending": false,
+              "expression": "grant_request_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        },
+        "uq_grant_transfers__reference": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX uq_grant_transfers__reference ON public.grant_transfers USING btree (reference)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": "pg_catalog.\"default\"",
+              "column": "reference",
+              "descending": false,
+              "expression": "reference",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.text_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "grant_request_id"
+        ],
+        "definition": "PRIMARY KEY (grant_request_id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {},
+      "uniqueConstraints": {
+        "uq_grant_transfers__reference": {
+          "columns": [
+            "reference"
+          ],
+          "definition": "UNIQUE (reference)"
         }
       },
       "varcharComparisonCompetitors": [],

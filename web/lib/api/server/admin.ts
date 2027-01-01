@@ -63,6 +63,8 @@ export type Charge = {
   grant: {
     id: string
     cents: string
+    transferReference: string | null
+    startedAt: string | null
     verificationReference: string
     requestedBy: string
     approved: boolean
@@ -111,6 +113,7 @@ type Allocation = {
   outstanding: number
   proposedCents: string
   approvedCents: string
+  pendingCents: string
   payoutsCents: string
   unmatched: number
 }
@@ -148,48 +151,4 @@ export function verifiedCharities(cursor?: string, due = false) {
   return serverApi.get<Page & { items: Eligibility[] }>('/api/v1/admin/eligibility', {
     searchParams: { cursor, due: String(due) },
   })
-}
-
-type ReviewCounts = Record<
-  | 'fulfillment'
-  | 'reports'
-  | 'charities'
-  | 'collection'
-  | 'grants'
-  | 'reviews'
-  | 'removals'
-  | 'removalsDue'
-  | 'removalsWaiting'
-  | 'uncertain'
-  | 'submitted'
-  | 'pendingDispatch',
-  number
->
-type StatementStatus = {
-  petitionId: string
-  checkedAt: string | null
-  stale: boolean
-  mismatch: boolean
-}
-export function overview(cursor?: string) {
-  return serverApi.get<
-    Page & {
-      counts: ReviewCounts
-      health: {
-        waiting: number
-        delayed: number
-        active: number
-        failed: number
-        lastFailedAt: string | null
-        observedAt: string
-      } | null
-      sweeps: {
-        name: 'settlements' | 'refunds' | 'statements' | 'recovery'
-        scanSeconds: number | null
-        checkpointSeconds: number | null
-        stalled: boolean
-      }[]
-      statements: StatementStatus[]
-    }
-  >('/api/v1/admin/overview', { searchParams: { cursor } })
 }

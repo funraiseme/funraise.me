@@ -27,7 +27,7 @@ postgres_tool() {
         if [[ $failure == table && $* == *voucha-tmp-restore-* ]]; then echo altered; fi
         return 0
       fi
-      printf '%s\n' charges entries grants disputes refunds reviews decisions
+      printf '%s\n' charges entries grant_transfers grants disputes refunds reviews decisions
       if [[ $failure == mismatch && $* == *voucha-tmp-restore-* ]]; then echo changed
       elif [[ $failure != incomplete ]]; then echo deliveries; fi ;;
     pg_restore)

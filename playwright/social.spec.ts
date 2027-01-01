@@ -1,18 +1,7 @@
+import { signIn } from './helpers/sign-in'
 import { navigateTo, reloadPage } from './helpers/hydration'
 import { test } from './helpers/test'
-import { expect, type Page } from '@playwright/test'
-
-async function signIn(page: Page, name: string, email = `${crypto.randomUUID()}@example.test`) {
-  const challenge = await page.request.post('/api/v1/auth/challenges', {
-    data: { name, email, locale: 'en' },
-  })
-  expect(challenge.status()).toBe(200)
-  const { challengeId, previewCode } = await challenge.json()
-  const login = await page.request.post('/api/v1/auth/sessions', {
-    data: { challengeId, code: previewCode },
-  })
-  expect(login.status()).toBe(200)
-}
+import { expect } from '@playwright/test'
 
 test('signed-out readers can browse topics and see how to join the conversation', async ({
   page,
@@ -47,7 +36,7 @@ test('a supporter publishes a petition and another user follows their pledge act
   const name = `Taylor ${crypto.randomUUID()}`
   const title = `Open the trails ${crypto.randomUUID()}`
   const email = `${crypto.randomUUID()}@example.test`
-  await signIn(page, name, email)
+  await signIn(page, email, name)
   await navigateTo(page, '/create')
   await expect(page.getByTestId('suggest-link')).toHaveAttribute('href', '/topics')
   await page.getByTestId('post-type').selectOption('petition')
@@ -96,11 +85,18 @@ test('a supporter publishes a petition and another user follows their pledge act
   await page.getByTestId('account').click()
   await expect(page.getByTestId('my-petition')).toHaveText(title)
   await expect(deadlineLabel).toContainText('UTC')
+  const expiring = page
+    .getByTestId('pledge-total')
+    .filter({ hasText: 'Expiring within 30 days (1)' })
+  await expect(expiring).toContainText('$6.72')
+  await expiring.click()
+  await expect(expiring).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByTestId('my-petition')).toHaveText(title)
   await expect(page.getByRole('region', { name: 'My pledges' })).toContainText('$6.72')
   await expect(page.getByTestId('more-pledges')).toHaveCount(0)
   await page.getByTestId('my-accounting').click()
   await expect(page).toHaveURL(/\/accounting\?id=/)
-  await signIn(reader, 'New reader')
+  await signIn(reader, undefined, 'New reader')
   const history = await reader.request.get('/api/v1/me/pledges')
   expect(await history.json()).toStrictEqual({ pledges: [], hasNextPage: false, nextCursor: null })
   await navigateTo(reader, '/people')
@@ -135,6 +131,22 @@ test('a supporter publishes a petition and another user follows their pledge act
   await expect(post.getByText('Sent to staff for review.')).toBeVisible()
   await reader.getByTestId('people').click()
   await expect(reader).toHaveURL('/people')
+  await author.click()
+  const results = reader.getByRole('region', { name: 'Across public petitions' })
+  await expect(results).toContainText(/Pledges settled\s*0 \/ 1 · 0%/)
+  await expect(results.getByTestId('creator-charity')).toHaveText('Repair Together')
+  await results.getByText('Pledges over the last 12 months').click()
+  await expect(results.getByText('1 · $6.72 · $0.00', { exact: true })).toHaveCount(2)
+  await expect(results.getByTestId('creator-more-charities')).toHaveCount(0)
+  const profile = new URL(reader.url()).pathname
+  await navigateTo(reader, `${profile}?lang=es&charity=00000000-0000-0000-0000-000000000000`)
+  const spanish = reader.getByRole('region', { name: 'Peticiones públicas' })
+  await expect(spanish.getByTestId('creator-charity')).toHaveCount(0)
+  await spanish.getByTestId('creator-first-charities').click()
+  await expect(reader).toHaveURL(`${profile}?lang=es`)
+  await expect(spanish).toContainText('Compromisos liquidados')
+  await spanish.getByTestId('creator-charity').click()
+  await expect(reader.getByRole('heading', { name: 'Repair Together' })).toBeVisible()
   await navigateTo(page, '/')
   await page.getByTestId('inbox').click()
   await expect(page).toHaveURL('/notifications')
@@ -151,7 +163,7 @@ test('a supporter publishes a petition and another user follows their pledge act
 test('private people cannot be reviewed while eligible brands accept reviews and discussions', async ({
   page,
 }) => {
-  await signIn(page, 'Reviewer')
+  await signIn(page, undefined, 'Reviewer')
   await navigateTo(page, '/topics')
   await page.getByTestId('topic-suggest').click()
   await page.getByTestId('topic-type').selectOption('person')
@@ -210,7 +222,7 @@ test('private people cannot be reviewed while eligible brands accept reviews and
 })
 
 test('members can keep or cancel a single pledge before staff confirmation', async ({ page }) => {
-  await signIn(page, 'Trail supporter')
+  await signIn(page, undefined, 'Trail supporter')
   const card = await page.request.post('/api/v1/payments/cards', {
     data: { nonce: 'fake-valid-nonce' },
   })

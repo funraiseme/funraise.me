@@ -7,8 +7,10 @@ import { approveCompletion, requestCollection } from '../petitions/completion.mt
 import { pledgeCard } from '../petitions/pledge.mts'
 import { attachCard } from '../payments/cards.mts'
 import { collectionFixture } from '../payments/collection-fixture.mts'
-import { requestGrant, decideGrant } from '../payments/grants.mts'
+import { requestGrant, decideGrant, startGrantTransfer } from '../payments/grants.mts'
 import { recordDeduction } from '../payments/import.mts'
+import { decisions } from './audit.mts'
+import { adminOverview } from './overview.mts'
 import { grantAllocations } from './allocations.mts'
 import { paymentOperations } from './payments.mts'
 
@@ -38,12 +40,20 @@ test('proposals, outstanding approvals and paid grants reconcile by charity with
     charityName: 'Water',
     proposedCents: '250',
     approvedCents: '0',
+    pendingCents: '0',
     payoutsCents: '0',
     outstanding: 1,
     unmatched: 0,
   }
   expect((await grantAllocations()).items).toEqual([initial])
+  const { approvedGrants, transfers } = (await adminOverview()).counts
+  const transfer = 'private-transfer'
+  expect(await startGrantTransfer(admin, chargeId, id, transfer)).toBe(false)
   expect(await decideGrant(reviewer, chargeId, id, 'approve')).toBe(true)
+  expect((await adminOverview()).counts).toMatchObject({
+    approvedGrants: approvedGrants + 1,
+    transfers,
+  })
   expect((await grantAllocations()).items).toEqual([
     { ...initial, proposedCents: '0', approvedCents: '250' },
   ])
@@ -51,21 +61,54 @@ test('proposals, outstanding approvals and paid grants reconcile by charity with
     { id: chargeId, grant: { id } },
   ])
   expect((await paymentOperations('grants', undefined, other)).items).toEqual([])
-  await recordDeduction(
-    admin,
-    file({
-      chargeId,
-      kind: 'payout',
-      usdCents: 250,
-      grantId: id,
-      eventReference: 'private-transfer',
-    }),
+  const payout = { chargeId, kind: 'payout', usdCents: 250, grantId: id, eventReference: transfer }
+  await expect(recordDeduction(admin, file(payout))).rejects.toThrow('Unapproved grant allocation')
+  expect(await startGrantTransfer(owner, chargeId, id, transfer)).toBe(false)
+  expect(await startGrantTransfer(admin, chargeId, id, 'invalid reference')).toBe(false)
+  const starts = await Promise.all([
+    startGrantTransfer(admin, chargeId, id, transfer),
+    startGrantTransfer(reviewer, chargeId, id, transfer),
+  ])
+  expect(starts.filter(Boolean)).toHaveLength(1)
+  const events = (await decisions()).items.filter(
+    event => event.subject === id && event.decision === 'start_grant_transfer',
   )
+  expect(events).toMatchObject([{ actor: starts[0] ? admin : reviewer }])
+  expect(JSON.stringify(events)).not.toContain(transfer)
+  expect((await adminOverview()).counts).toMatchObject({ approvedGrants, transfers: transfers + 1 })
+  expect(await startGrantTransfer(admin, chargeId, id, 'second-attempt')).toBe(false)
+  expect(await decideGrant(admin, chargeId, id, 'cancel')).toBe(false)
+  expect((await paymentOperations('grants', undefined, charity)).items).toMatchObject([
+    {
+      id: chargeId,
+      availableCents: '1000',
+      grant: { id, transferReference: transfer, startedAt: expect.any(String) },
+    },
+  ])
+  expect((await grantAllocations()).items).toEqual([
+    { ...initial, proposedCents: '0', pendingCents: '250' },
+  ])
+  await expect(
+    recordDeduction(admin, file({ ...payout, eventReference: 'other' })),
+  ).rejects.toThrow('Unapproved grant allocation')
+  await expect(
+    recordDeduction(admin, file({ chargeId, kind: 'fee', usdCents: 10, eventReference: transfer })),
+  ).rejects.toThrow('Adjustment reference conflict')
+  expect(await recordDeduction(admin, file(payout))).toMatchObject({ inserted: 1 })
+  expect(await recordDeduction(admin, file(payout))).toMatchObject({ duplicates: 1 })
   expect((await paymentOperations('grants', undefined, charity)).items).toEqual([])
+  expect((await adminOverview()).counts).toMatchObject({ approvedGrants, transfers })
   const paid = { ...initial, proposedCents: '0', outstanding: 0, payoutsCents: '250' }
   expect((await grantAllocations()).items).toEqual([paid])
   const next = await requestGrant(admin, chargeId, 100, 'second')
   if (!next) throw new Error('Expected another proposal')
+  expect(await decideGrant(reviewer, chargeId, next, 'approve')).toBe(true)
+  expect(await startGrantTransfer(admin, chargeId, next, transfer)).toBe(false)
+  await recordDeduction(
+    admin,
+    file({ chargeId, kind: 'fee', usdCents: 10, eventReference: 'used' }),
+  )
+  expect(await startGrantTransfer(admin, chargeId, next, 'used')).toBe(false)
   expect(await decideGrant(admin, chargeId, next, 'cancel')).toBe(true)
   expect((await grantAllocations()).items).toEqual([paid])
   await write(sql`/* seedUnlinkedPayout */

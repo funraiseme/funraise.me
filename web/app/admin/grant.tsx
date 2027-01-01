@@ -1,5 +1,6 @@
 'use client'
 
+import { GrantActions } from './grant-actions'
 import { grantLabels } from './grant-labels'
 import { ApiError } from '@vouchington/api-client'
 import { useRouter } from 'next/navigation'
@@ -64,12 +65,12 @@ export function Grant({ chargeId, es, grant, own, held, availableCents }: Props)
     )
   }
 
-  function decide(action: 'approve' | 'cancel') {
+  function decide(action: 'approve' | 'cancel' | 'start', reference?: string) {
     if (!grant) return
     save(() =>
       clientApi.post(
         `/api/v1/admin/payments/${encodeURIComponent(chargeId)}/grants/${encodeURIComponent(grant.id)}`,
-        { action },
+        { action, reference },
       ),
     )
   }
@@ -89,7 +90,9 @@ export function Grant({ chargeId, es, grant, own, held, availableCents }: Props)
       {grant ? (
         <>
           <p>
-            {grant.stale ? (
+            {grant.transferReference ? (
+              <strong>{labels.pending}</strong>
+            ) : grant.stale ? (
               labels.expired
             ) : grant.approved ? (
               <strong data-pw='grant-approved'>{labels.approved}</strong>
@@ -118,27 +121,14 @@ export function Grant({ chargeId, es, grant, own, held, availableCents }: Props)
                 : 'Another administrator must approve this request.'}
             </p>
           )}
-          {grant.stale ? <p>{labels.reapply}</p> : <small>{labels.record}</small>}
-          <div className='row'>
-            {!grant.approved && !own && eligible && (
-              <Button
-                data-pw='grant-approve'
-                type='button'
-                className='compact'
-                label={labels.approve}
-                busy={busy}
-                onClick={() => decide('approve')}
-              />
-            )}
-            <Button
-              data-pw='grant-cancel'
-              type='button'
-              className='compact quiet'
-              label={labels.cancel}
-              busy={busy}
-              onClick={() => decide('cancel')}
-            />
-          </div>
+          <GrantActions
+            grant={grant}
+            locale={locale}
+            eligible={eligible}
+            busy={busy}
+            own={own}
+            decide={decide}
+          />
         </>
       ) : (
         eligible && (

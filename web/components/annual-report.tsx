@@ -2,12 +2,13 @@
 
 import { useState, useTransition } from 'react'
 import { annualReport } from '../lib/api/client/annual'
+import { ledgerCsv } from './ledger-csv'
 import { Button } from './ui/button'
 
 export function AnnualReport({ es, petitionId }: { es: boolean; petitionId?: string }) {
   const [busy, start] = useTransition()
   const [year, setYear] = useState(() => new Date().toISOString().slice(0, 4))
-  const [result, setResult] = useState<string | null>()
+  const [result, setResult] = useState<Awaited<ReturnType<typeof annualReport>> | null>()
   const title = petitionId
     ? es
       ? 'Conciliación anual de subvenciones'
@@ -19,10 +20,7 @@ export function AnnualReport({ es, petitionId }: { es: boolean; petitionId?: str
     setResult(undefined)
     start(async () => {
       try {
-        const data = await annualReport(year, petitionId)
-        setResult(
-          `data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(data, null, 2))}`,
-        )
+        setResult(await annualReport(year, petitionId))
       } catch {
         setResult(null)
       }
@@ -85,10 +83,34 @@ export function AnnualReport({ es, petitionId }: { es: boolean; petitionId?: str
         <a
           data-pw='annual-download'
           className='quiet'
-          href={result}
+          href={`data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(result, null, 2))}`}
           download={`funraise-${petitionId ? `grants-${petitionId}` : 'payments'}-${year}.json`}
         >
           {`${es ? 'Descargar' : 'Download'} · ${year} (JSON)`}
+        </a>
+      )}
+      {result?.scope === 'grants' && (
+        <a
+          className='quiet'
+          data-pw='annual-csv'
+          download={`funraise-grants-${result.petitionId}-${year}.csv`}
+          href={ledgerCsv(
+            { petitionId: result.petitionId, year, timeZone: 'UTC', inProgress: result.inProgress },
+            [
+              'charityId',
+              'charityName',
+              'openingCents',
+              'settledCents',
+              'feesCents',
+              'refundsCents',
+              'disputesCents',
+              'payoutsCents',
+              'closingCents',
+            ],
+            result.charities,
+          )}
+        >
+          {`${es ? 'Descargar' : 'Download'} · ${year} (CSV)`}
         </a>
       )}
     </details>

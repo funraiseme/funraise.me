@@ -7,7 +7,15 @@ export const grantLabels = {
     amount: 'Grant amount (USD)',
     expired: 'Authorization expired',
     reapply: 'Permissions changed. Cancel this request and submit a new one.',
-    record: 'Approval does not transfer funds. Record the payment separately using the grant ID.',
+    record: 'Approval does not transfer funds.',
+    reference: 'Unique external transfer reference',
+    start: 'Reserve transfer',
+    confirm:
+      'Reserve once before sending manually. This cannot be cancelled. Never enter bank details.',
+    pending: 'Transfer pending',
+    reconcile:
+      'Do not send twice. Match the completed payment to this reference and grant ID before recording it.',
+    hold: 'Stop and investigate before sending or recording any payment.',
     approve: 'Approve grant',
     cancel: 'Cancel grant',
     request: 'Request grant',
@@ -23,8 +31,15 @@ export const grantLabels = {
     amount: 'Importe de la subvención (USD)',
     expired: 'Autorización caducada',
     reapply: 'Los permisos cambiaron. Cancela la solicitud y crea una nueva.',
-    record:
-      'La aprobación no transfiere dinero. Registra el pago por separado con el ID de subvención.',
+    record: 'La aprobación no transfiere dinero.',
+    reference: 'Referencia externa única de transferencia',
+    start: 'Reservar transferencia',
+    confirm:
+      'Reserva una vez antes de enviar manualmente. No se puede cancelar. Nunca incluyas datos bancarios.',
+    pending: 'Transferencia pendiente',
+    reconcile:
+      'No envíes dos veces. Antes de registrar el pago completado, comprueba la referencia y el ID de subvención.',
+    hold: 'Detente e investiga antes de enviar o registrar cualquier pago.',
     approve: 'Aprobar subvención',
     cancel: 'Cancelar subvención',
     request: 'Solicitar subvención',

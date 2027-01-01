@@ -127,7 +127,7 @@ from these internal consistency checks.
 
 ## Review grant allocations
 
-**Staff → Grants** groups proposed, approved unpaid and paid amounts by
+**Staff → Grants** groups proposed, approved, pending transfer and paid amounts by
 charity. Open outstanding requests to review them. Check unmatched transfers
 against historical reports before acting. Monthly public exports show 30 charity
 balances per page. Follow `nextCursor` until null. Each monthly report uses a
@@ -142,7 +142,7 @@ older copies of the import tool before processing grants.
 Grant approvals and refund and dispute releases require two distinct active
 administrators at decision time. If the requester loses access, an active
 administrator can cancel the pending request and arrange a fresh review.
-Confirm no transfer is in progress before cancelling a grant. A blocked
+Cancellation is disabled once an operator reserves a transfer. A blocked
 approval leaves the ledger and any holds unchanged.
 
 1. In **Staff → Payments → Settled**, confirm the charity and its bank destination
@@ -152,14 +152,18 @@ approval leaves the ledger and any holds unchanged.
 2. A different administrator checks the record, beneficiary, amount and available
    funds before approving. Requests and approvals leave public balances unchanged.
    A revocation, new verification, unresolved refund or insufficient balance blocks
-   payment recording. Cancel stale requests and start again after review.
-3. Confirm approval and current eligibility immediately before any external transfer.
-   Coordinate with the operator so a sent or pending transfer is never cancelled or
-   repeated. Neither the console nor the import tool initiates a transfer. If funds
-   moved but the import fails, investigate the discrepancy before taking further action.
+   payment recording. Only cancel stale requests after checking that no transfer started.
+3. Before sending funds manually, confirm eligibility and choose **Reserve transfer**
+   with a unique external reference. Use the same reference for the actual transfer.
+   Only the operator who successfully reserved it should send it, exactly once.
+   Neither the console nor the import tool sends funds. Pending transfers cannot be
+   cancelled or restarted, even after a hold or role change. If a reservation or
+   transfer outcome is uncertain, stop and reconcile with the bank before acting.
+   For transfers initiated before this release, reconcile the bank record and
+   reserve the existing reference before import. Never send them again.
 4. Match the completed transfer evidence against the approved allocation. Include
    `grantId` from the console for each new `payout` and supply the exact charge and
-   approved amount. Keep the original transfer reference stable across retries.
+   approved amount. Use the reserved reference as `eventReference` on every attempt.
    A replay of a historical payout predating approvals retains its original format.
    Other adjustment kinds must omit `grantId`.
 

@@ -25,12 +25,20 @@ export const discover = cache(async function discover(
   })
 })
 
-export type CreatorResults = {
+type PledgeTotals = {
+  pledges: number
+  settledPledges: number
+  pledgedCents: string
+  settledCents: string
+}
+
+export type CreatorResults = PledgeTotals & {
   petitions: number
   fulfilled: number
   supporters: number
-  pledgedCents: string
-  settledCents: string
+  months: (PledgeTotals & { month: string })[]
+  charities: (PledgeTotals & { id: string; name: string })[]
+  nextCharityCursor: string | null
 }
 
 type MemberActivity = {
@@ -44,10 +52,11 @@ export const memberActivity = cache(async function memberActivity(
   id: string,
   view: string,
   cursor?: string,
+  charityCursor?: string,
 ) {
   try {
     return await serverApi.get<MemberActivity>(`/api/v1/users/${encodeURIComponent(id)}`, {
-      searchParams: { view, cursor },
+      searchParams: { view, cursor, charityCursor },
     })
   } catch (err) {
     if (err instanceof ApiError && (err.status === 404 || err.status === 422)) notFound()

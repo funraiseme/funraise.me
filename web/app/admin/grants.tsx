@@ -8,6 +8,7 @@ export async function Grants({ es, cursor }: { es: boolean; cursor?: string }) {
   const money = formatUSD(es ? 'es' : 'en')
   const labels = {
     proposedCents: es ? 'Por aprobar' : 'Awaiting approval',
+    pendingCents: es ? 'Transferencia pendiente' : 'Transfer pending',
     approvedCents: es ? 'Aprobado sin pago registrado' : 'Approved without a recorded payout',
     payoutsCents: es ? 'Pagos registrados' : 'Recorded payouts',
   }
@@ -27,12 +28,14 @@ export async function Grants({ es, cursor }: { es: boolean; cursor?: string }) {
         >
           <h3>{item.charityName}</h3>
           <dl className='ledger'>
-            {(['proposedCents', 'approvedCents', 'payoutsCents'] as const).map(field => (
-              <div key={field}>
-                <dt>{labels[field]}</dt>
-                <dd>{money(item[field])}</dd>
-              </div>
-            ))}
+            {(['proposedCents', 'approvedCents', 'pendingCents', 'payoutsCents'] as const).map(
+              field => (
+                <div key={field}>
+                  <dt>{labels[field]}</dt>
+                  <dd>{money(item[field])}</dd>
+                </div>
+              ),
+            )}
           </dl>
           {item.unmatched > 0 && (
             <strong>

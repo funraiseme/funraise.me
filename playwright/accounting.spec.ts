@@ -1,9 +1,17 @@
-import { json } from 'node:stream/consumers'
+import { json, text } from 'node:stream/consumers'
 import { navigateTo } from './helpers/hydration'
 import { test } from './helpers/test'
-import { expect } from '@playwright/test'
+import { expect, type Page, type Locator } from '@playwright/test'
 
 const api = 'http://127.0.0.1:3200/api/v1'
+
+async function readCsv(page: Page, link: Locator, filename: string) {
+  const ready = page.waitForEvent('download')
+  await link.click()
+  const download = await ready
+  expect(download.suggestedFilename()).toBe(filename)
+  return (await text(await download.createReadStream())).split('\r\n')
+}
 
 test('public accounts break out both beneficiaries without personal pledge data', async ({
   request,
@@ -92,11 +100,30 @@ test('the public ledger itemizes payments for each charity without donor identit
     taxReceipt: false,
     petitionId,
   })
+  const annual = await readCsv(
+    page,
+    page.getByTestId('annual-csv'),
+    `funraise-grants-${petitionId}-2001.csv`,
+  )
+  expect(annual).toHaveLength(4)
+  expect(annual[1]).toContain(`USD,true,${petitionId},2001,UTC,false,`)
+  expect(annual[2]).toContain('Repair Together,0,0,0,0,0,0,0')
   const ready = page.waitForEvent('download')
   await downloadLink.click()
   const download = await ready
   expect(download.suggestedFilename()).toBe(`funraise-${petitionId}.json`)
   const report = await json(await download.createReadStream())
+  const rows = await readCsv(page, page.getByTestId('petition-csv'), `funraise-${petitionId}.csv`)
+  expect(rows).toStrictEqual([
+    'currency,testLedger,petitionId,charityId,charityName,pledges,pledgedCents,pendingCents,declinedCents,uncertainCents,settledCents,feesCents,refundsCents,disputesCents,payoutsCents,balanceCents,linkedGrantCents,grantMismatches',
+    expect.stringMatching(
+      /^USD,true,[a-f0-9-]+,019d1100-0000-7000-8000-000000000002,Evergreen Trails,\d+,\d+(?:,0){11}$/u,
+    ),
+    expect.stringMatching(
+      /^USD,true,[a-f0-9-]+,019d1100-0000-7000-8000-000000000003,Repair Together,\d+,\d+(?:,0){11}$/u,
+    ),
+    '',
+  ])
   const amounts = {
     pledgedCents: expect.stringMatching(/^\d+$/u),
     pendingCents: '0',
@@ -168,6 +195,8 @@ test('all-petition reports export aggregate amounts and preserve the selected UT
   page,
 }) => {
   await navigateTo(page, '/accounting')
+  const lifetimeCsv = await readCsv(page, page.getByTestId('global-csv'), 'funraise-all.csv')
+  expect(lifetimeCsv[1]).toMatch(/^USD,true,lifetime,\d+,/u)
   const lifetimeReady = page.waitForEvent('download')
   await page.getByTestId('global-report').click()
   const lifetime = await lifetimeReady
@@ -219,6 +248,17 @@ test('all-petition reports export aggregate amounts and preserve the selected UT
       netChangeCents: '0',
     },
   })
+  const monthCsv = await readCsv(page, page.getByTestId('month-csv'), 'funraise-2001-04.csv')
+  expect(monthCsv[1]).toBe('USD,true,2001-04,UTC,false,0,0,0,0,0,0,0,0')
+  const balancesCsv = await readCsv(
+    page,
+    page.getByTestId('balances-csv'),
+    'funraise-charities-2001-04.csv',
+  )
+  expect(balancesCsv).toStrictEqual([
+    'currency,testLedger,month,timeZone,inProgress,charityId,charityName,openingCents,settledCents,feesCents,refundsCents,disputesCents,payoutsCents,netChangeCents,closingCents',
+    '',
+  ])
   const balancesReady = page.waitForEvent('download')
   await page.getByTestId('download-charity-balances').click()
   const balances = await balancesReady

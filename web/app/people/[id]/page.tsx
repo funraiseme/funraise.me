@@ -15,8 +15,14 @@ async function details({ params, searchParams }: EntityPage) {
   const [{ id }, query] = await Promise.all([params, searchParams])
   if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/iu.test(id)) notFound()
   const view = query.view === 'discussion' || query.view === 'replies' ? query.view : 'petition'
-  const activity = await memberActivity(id, view, query.cursor)
-  return { view, locale: language(query), ...activity }
+  const activity = await memberActivity(id, view, query.cursor, query.charity)
+  return {
+    view,
+    cursor: query.cursor,
+    charity: query.charity,
+    locale: language(query),
+    ...activity,
+  }
 }
 
 export async function generateMetadata(props: EntityPage) {
@@ -25,8 +31,10 @@ export async function generateMetadata(props: EntityPage) {
 }
 
 export default async function Member(props: EntityPage) {
-  const [{ profile, creator, view, locale, items, nextCursor }, { user, preview }] =
-    await Promise.all([details(props), accountState()])
+  const [
+    { profile, creator, view, locale, cursor, charity, items, nextCursor },
+    { user, preview },
+  ] = await Promise.all([details(props), accountState()])
   const labels = {
     petition: copy[locale].petitions,
     discussion: copy[locale].discussions,
@@ -67,6 +75,9 @@ export default async function Member(props: EntityPage) {
       </nav>
       {creator && creator.petitions > 0 && (
         <CreatorSummary
+          path={path}
+          cursor={cursor}
+          charity={charity}
           results={creator}
           locale={locale}
         />
@@ -114,7 +125,7 @@ export default async function Member(props: EntityPage) {
       <More
         path={path}
         locale={locale}
-        query={{ view }}
+        query={{ view, charity }}
         cursor={nextCursor}
       />
     </div>

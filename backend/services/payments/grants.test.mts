@@ -10,7 +10,7 @@ import { pledgeCard } from '../petitions/pledge.mts'
 import { paymentAccounting } from './accounting.mts'
 import { attachCard } from './cards.mts'
 import { collectionFixture } from './collection-fixture.mts'
-import { decideGrant, lockSettledCharges, requestGrant } from './grants.mts'
+import { decideGrant, lockSettledCharges, requestGrant, startGrantTransfer } from './grants.mts'
 import { recordDeduction } from './import.mts'
 
 const {
@@ -45,10 +45,8 @@ test('a grant requires two active administrators and stays out of the public led
   expect(await requestGrant(admin, charge, 400, 'invalid reference')).toBeNull()
   expect(await requestGrant(admin, charge, 0, verification)).toBeNull()
   expect(await requestGrant(admin, charge, 1001, verification)).toBeNull()
-  const requests = await Promise.all([
-    requestGrant(admin, charge, 400, verification),
-    requestGrant(admin, charge, 400, verification),
-  ])
+  const propose = () => requestGrant(admin, charge, 400, verification)
+  const requests = await Promise.all([propose(), propose()])
   expect(requests.filter(Boolean)).toHaveLength(1)
   const grantId = requests.find(Boolean)
   if (!grantId) throw new Error('Expected one grant')
@@ -79,7 +77,7 @@ test('a grant requires two active administrators and stays out of the public led
   expect(await decideGrant(owner, charge, grantId, 'cancel')).toBe(false)
   expect(await decideGrant(admin, charge, grantId, 'cancel')).toBe(true)
   expect(await decideGrant(reviewer, charge, grantId, 'approve')).toBe(false)
-  const replacement = await approvedGrant(charge, 400)
+  const replacement = await approvedGrant(charge, 400, 'grant-transfer')
   await expect(recordDeduction(admin, report)).rejects.toThrow()
   await expect(recordDeduction(admin, file(payment(charge)))).rejects.toThrow()
   await expect(
@@ -152,6 +150,7 @@ test('a revoked proposer blocks approval but a remaining administrator can cance
   expect(await decideGrant(admin, charge, replacement, 'approve')).toBe(false)
   expect(await bootstrapAdmin({ ...change, operation: 'grant' })).toBe(true)
   expect(await decideGrant(admin, charge, replacement, 'approve')).toBe(true)
+  expect(await startGrantTransfer(admin, charge, replacement, 'grant-transfer')).toBe(true)
   const report = file({ ...payment(charge), grantId: replacement })
   expect(await bootstrapAdmin({ ...change, operation: 'revoke' })).toBe(true)
   await expect(recordDeduction(reviewer, report)).rejects.toThrow('Unapproved grant allocation')
@@ -164,13 +163,13 @@ test('a revoked proposer blocks approval but a remaining administrator can cance
   expect((await grantAllocations()).items).toContainEqual(
     expect.objectContaining({ id: charity, approvedCents: '0', outstanding: 1 }),
   )
-  expect(await decideGrant(reviewer, charge, replacement, 'cancel')).toBe(true)
+  expect(await decideGrant(reviewer, charge, replacement, 'cancel')).toBe(false)
   expect((await paymentAccounting(petition))?.charities[0].balanceCents).toBe('1000')
 })
 
 test('one approval cannot pay two transfers even when the charge covers both', async () => {
   const charge = await settledCharge()
-  const grantId = await approvedGrant(charge, 400)
+  const grantId = await approvedGrant(charge, 400, 'grant-transfer')
   const entry = { ...payment(charge), grantId }
   await expect(
     recordDeduction(admin, file(entry, { ...entry, eventReference: 'same-batch-payout' })),
@@ -195,12 +194,12 @@ test('revoking a charity stops even a previously approved payout', async () => {
   await write(
     sql`/* revokeGrantBeneficiary */ DELETE FROM verified_charities WHERE charity_id = ${charity}`,
   )
-  await expect(recordDeduction(admin, file({ ...payment(charge), grantId }))).rejects.toThrow()
+  expect(await startGrantTransfer(admin, charge, grantId, 'transfer')).toBe(false)
   await write(sql`/* renewGrantBeneficiary */
     INSERT INTO verified_charities (charity_id,verified_by_id,verified_at)
     VALUES (${charity},${admin},now() + interval '1 second')
   `)
-  await expect(recordDeduction(admin, file({ ...payment(charge), grantId }))).rejects.toThrow()
+  expect(await startGrantTransfer(admin, charge, grantId, 'transfer')).toBe(false)
   expect(await decideGrant(admin, charge, grantId, 'cancel')).toBe(true)
   expect((await paymentAccounting(petition))?.charities[0].balanceCents).toBe('1000')
 })
@@ -211,7 +210,7 @@ test('unresolved refund evidence freezes a grant without spending funds', async 
   await write(
     sql`/* holdGrantCharge */ INSERT INTO payment_refund_reviews (charge_id, reason) VALUES (${charge},'ledger')`,
   )
-  await expect(recordDeduction(admin, file({ ...payment(charge), grantId }))).rejects.toThrow()
+  expect(await startGrantTransfer(admin, charge, grantId, 'transfer')).toBe(false)
   expect(await decideGrant(admin, charge, grantId, 'cancel')).toBe(true)
   expect(await requestGrant(admin, charge, 400, 'recheck')).toBeNull()
   expect((await paymentAccounting(petition))?.charities[0].balanceCents).toBe('1000')
@@ -227,7 +226,7 @@ test('legacy payout references can replay but cannot authorize a new payout', as
     inserted: 0,
     duplicates: 1,
   })
-  const grantId = await approvedGrant(charge, 400)
+  const grantId = await approvedGrant(charge, 400, 'new-reservation')
   const unapproved = { ...payment(charge), eventReference: 'legacy-copy' }
   await expect(recordDeduction(admin, file(unapproved))).rejects.toThrow()
   await expect(
@@ -277,7 +276,7 @@ test('a fee between request and approval reduces the available amount before rev
   expect(await recordDeduction(admin, file(fee))).toMatchObject({ inserted: 1 })
   expect(await decideGrant(reviewer, chargeId, id, 'approve')).toBe(false)
   expect(await decideGrant(reviewer, chargeId, id, 'cancel')).toBe(true)
-  const grantId = await approvedGrant(chargeId, 975)
+  const grantId = await approvedGrant(chargeId, 975, 'grant-transfer')
   const entry = { ...payment(chargeId), grantId, usdCents: 975 }
   expect(await recordDeduction(admin, file(entry))).toMatchObject({ inserted: 1 })
   const report = await paymentAccounting(petition)

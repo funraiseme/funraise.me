@@ -22,7 +22,7 @@ test('progress counts each supporter once and private financial notices reflect 
   await approveCompletion(admin, petition, 'Verified')
   await dispatch(2)
   const chargeId = await findCharge()
-  const grantId = await approvedGrant(chargeId, 100)
+  const grantId = await approvedGrant(chargeId, 100, 'payout-1')
   await recordDeduction(
     admin,
     file(

@@ -33,6 +33,9 @@ async function verifyEntries(tx: TransactionQuery, json: string, count: number, 
     JOIN payment_entries AS e USING (event_reference, charge_id, kind, usd_minor_units)
     LEFT JOIN grant_requests g ON g.entry_id = e.id
     WHERE g.id IS NOT DISTINCT FROM rows.grant_id
+      AND (e.kind = 'payout' OR NOT EXISTS (
+        SELECT 1 FROM grant_transfers tr WHERE tr.reference = substring(e.event_reference FROM 12)
+      ))
   `)
   if (matches.rowCount !== count) throw new Error('Adjustment reference conflict')
   if (!payouts.length) return
@@ -58,6 +61,8 @@ export async function recordDeduction(adminId: string, bytes: Uint8Array, dryRun
   await using tx = await beginTransaction()
   if (!(await lockSettledCharges(tx, chargeIds, adminId)))
     throw new Error('Unauthorized operator or unsettled charge')
+  // lock-reason: prevents: a concurrent reservation reusing an adjustment reference on another charge; writer: startGrantTransfer.
+  await tx(sql`/* protectGrantReferences */ LOCK TABLE grant_transfers IN SHARE MODE`)
   const { rows } = await writeEntries(tx, json, adminId, digest)
   const payouts = rows.filter(entry => entry.kind === 'payout')
   const ids = payouts.map(entry => entry.charge_id)

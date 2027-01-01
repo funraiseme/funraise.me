@@ -47,7 +47,7 @@ test('public reports separate beneficiaries, grants and all-time totals from the
   await approveCompletion(admin, petition, 'Verified')
   await dispatch(2)
   const chargeId = await findCharge()
-  const grantId = await approvedGrant(chargeId, 300)
+  const grantId = await approvedGrant(chargeId, 300, 'private-transfer')
   await recordDeduction(
     admin,
     file(

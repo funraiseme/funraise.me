@@ -20,7 +20,7 @@ type Issue = {
   note: string | null
 }
 
-export async function processorHealth(cursor?: string, resolved = false) {
+export async function processorCoverage() {
   const {
     rows: [checkpoint],
   } = await write<Health>(sql`/* processorHealth */
@@ -28,14 +28,6 @@ export async function processorHealth(cursor?: string, resolved = false) {
       last_checked_at AS "lastCheckedAt",is_complete AS "lastAttemptComplete"
     FROM processor_report_checkpoints LEFT JOIN processor_report_statuses ON checkpoint_provider=provider WHERE provider='braintree_sandbox'
   `)
-  const { rows } = await write<Issue>(sql`/* processorIssues */
-    SELECT id,event_reference AS reference,kind,expected_minor_units::text AS "expectedCents",
-      first_seen_at AS "firstSeenAt",last_seen_at AS "lastSeenAt",resolved_at AS "resolvedAt",note
-    FROM processor_discrepancies WHERE (resolved_at IS NOT NULL)=${resolved}
-      AND id<coalesce(${cursor ?? null}::uuid,'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid)
-    ORDER BY id DESC LIMIT ${pageSize + 1}
-  `)
-  const { items, nextCursor } = page(rows)
   const rollingStart = Math.floor(Date.now() / 60_000) - 15 - 1440
   return {
     nextStartAt: checkpoint?.nextStartAt.toISOString() ?? null,
@@ -45,6 +37,21 @@ export async function processorHealth(cursor?: string, resolved = false) {
     backlogMinutes: checkpoint
       ? Math.max(0, rollingStart - checkpoint.nextStartAt.getTime() / 60_000)
       : null,
+  }
+}
+
+export async function processorHealth(cursor?: string, resolved = false) {
+  const coverage = await processorCoverage()
+  const { rows } = await write<Issue>(sql`/* processorIssues */
+    SELECT id,event_reference AS reference,kind,expected_minor_units::text AS "expectedCents",
+      first_seen_at AS "firstSeenAt",last_seen_at AS "lastSeenAt",resolved_at AS "resolvedAt",note
+    FROM processor_discrepancies WHERE (resolved_at IS NOT NULL)=${resolved}
+      AND id<coalesce(${cursor ?? null}::uuid,'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid)
+    ORDER BY id DESC LIMIT ${pageSize + 1}
+  `)
+  const { items, nextCursor } = page(rows)
+  return {
+    ...coverage,
     items: items.map(row => ({
       id: row.id,
       reference: row.reference,

@@ -6,7 +6,7 @@ import { openPaymentWorker } from '../../workers/payments/workers.mts'
 import { requestCollection } from '../petitions/completion.mts'
 import { createPetition } from '../petitions/create.mts'
 import { paymentProvider } from './gateway.mts'
-import { decideGrant, requestGrant } from './grants.mts'
+import { decideGrant, requestGrant, startGrantTransfer } from './grants.mts'
 
 function rejectOnFailure(
   worker: ReturnType<typeof openPaymentWorker>,
@@ -103,10 +103,11 @@ export function collectionFixture() {
     return result.rows[0].id
   }
 
-  async function approvedGrant(chargeId: string, cents: number) {
+  async function approvedGrant(chargeId: string, cents: number, transfer?: string) {
     const id = await requestGrant(reviewer, chargeId, cents, 'bank-check-1')
     if (!id) throw new Error('Grant request unavailable')
     expect(await decideGrant(admin, chargeId, id, 'approve')).toBe(true)
+    if (transfer) expect(await startGrantTransfer(admin, chargeId, id, transfer)).toBe(true)
     return id
   }
 

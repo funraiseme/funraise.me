@@ -55,7 +55,7 @@ test('GlideMQ charges the original card once per beneficiary only after admin di
   const fee = { chargeId: id, kind: 'fee', usdCents: 15, eventReference: 'test-fee' }
   const payout = {
     chargeId: id,
-    grantId: await approvedGrant(id, 880),
+    grantId: await approvedGrant(id, 880, 'test-payout'),
     kind: 'payout',
     usdCents: 880,
     eventReference: 'test-payout',

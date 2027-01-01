@@ -1,3 +1,4 @@
+import { text } from 'node:stream/consumers'
 import { seedRegistryCheck } from './helpers/registry'
 import { checkAdminAccessibility } from './helpers/accessibility'
 import { signIn as authenticate } from './helpers/sign-in'
@@ -10,7 +11,7 @@ test('charity applicants can correct a rejection and admins can withdraw approva
   staffPage: page,
 }) => {
   const applicant = `${crypto.randomUUID()}@example.test`
-  const name = `Coast club ${crypto.randomUUID()}`
+  const name = `+Coast, "club" ${crypto.randomUUID()}`
   const evidence = 'Private supporting reference'
   await authenticate(page, applicant)
   const created = await page.request.post('/api/v1/topics', { data: { name, type: 'charity' } })
@@ -87,6 +88,12 @@ test('charity applicants can correct a rejection and admins can withdraw approva
   })
   expect(publish.status()).toBe(201)
   const petition = await publish.json()
+  await navigateTo(page, `/accounting?id=${petition.id}`)
+  const ready = page.waitForEvent('download')
+  await page.getByTestId('petition-csv').click()
+  const csv = await text(await (await ready).createReadStream())
+  expect(csv).toContain(`,"'+Coast, ""club"" `)
+  expect(csv).not.toContain(evidence)
   const card = await page.request.post('/api/v1/payments/cards', {
     data: { nonce: 'fake-expiring-nonce' },
   })

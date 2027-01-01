@@ -38,7 +38,11 @@ Public member profiles show authored petitions, discussions and visible replies.
 The petitions tab totals all visible petitions by the creator, including those beyond
 the current page. Fulfillment counts staff-approved completions. Each supporter counts
 once across current pledges to any of those petitions. Settled donations are gross,
-before fees, refunds, disputes and grants. The summary uses one PostgreSQL snapshot
+before fees, refunds, disputes and grants. Settlement conversion counts current
+pledges with a settlement divided by all current pledges, including pending ones.
+A pledge to each of two charities counts twice. The last 12 UTC calendar months
+group these pledges by pledge date, including the current month. All-time charity
+totals page independently in groups of 30. The summary uses one PostgreSQL snapshot
 and reads 5,000 rows per page. Total work grows with the creator's public history.
 
 Search can filter by topic category and order posts by newest or trending. Trending
@@ -217,6 +221,13 @@ and reminder until the donor confirms a change.
 The private inbox lists replies and new followers. Unfollowing removes the notification,
 and moderation hides affected content from the inbox. Members can mark individual items
 as read. **My pledges** shows amounts, deadlines, settlement receipts and recorded refunds.
+Select a total to filter all pages by open commitment, upcoming or past deadline,
+approved payment in progress, payment issue or receipt. Upcoming deadlines cover
+the next 30 days and count toward open commitments. Receipt totals are gross.
+The account page requests `overview=1` on the private pledge history endpoint.
+The API reads the page and totals from one snapshot, scanning only that donor's
+pledges in batches of 500. Each charity on a petition counts separately.
+
 Members can download each settled receipt as a PDF in English or Spanish.
 The browser creates it locally from the private payment record. Sandbox receipts
 are not tax documents. Under **Active sessions**, members can end another session
@@ -254,8 +265,16 @@ The public grant report shows movements and opening and closing balances per
 beneficiary for one petition. Both use UTC calendar years. Preview data is synthetic,
 current years are incomplete and these files are unsuitable for tax reporting.
 
+Public accounting pages offer CSV alongside JSON for lifetime totals, petition and
+charity breakdowns, annual grants, monthly movements and the current page of
+charity balances. CSV uses stable English column names and integer USD cents.
+The JSON report retains nested reconciliation details and pagination metadata.
+
 The administrator overview links to outstanding evidence, moderation, charity,
-collection, grant and payment review queues. It lists statement discrepancies
+collection, grant and payment review queues. It separates approved grants awaiting transfer from transfers awaiting
+confirmation. It shows processor scan lag, open discrepancies and payment emails
+unconfirmed for over 15 minutes. These emails also appear in payment review alerts.
+Counts display 100+ above 100. The overview lists statement discrepancies
 and flags statements older than 24 hours. Settled petitions without a registered statement are flagged for review.
 
 Administrators can page through an append-only decision log covering moderation,

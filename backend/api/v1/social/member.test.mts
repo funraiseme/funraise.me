@@ -59,15 +59,35 @@ test('creator totals deduplicate supporters and ignore hidden petitions even bef
   await pledgeCard(owner, card, first.id, a, 300)
   await pledgeCard(owner, card, first.id, b, 401)
   await pledgeCard(owner, card, second.id, b, 502)
+  await write(sql`/* creatorPriorMonth */
+    UPDATE card_pledges SET pledged_at=(date_trunc('month',now() AT TIME ZONE 'UTC') - interval '1 month') AT TIME ZONE 'UTC'
+    WHERE petition_id=${first.id} AND charity_id=${a}
+  `)
   const path = `/users/${actors[1].id}`
   const result = await call(path)
+  expect(result.creator.months).toHaveLength(12)
+  const pending = { settledCents: '0', settledPledges: 0 }
+  expect(result.creator.months[0]).toMatchObject({ ...pending, pledges: 2, pledgedCents: '903' })
+  expect(result.creator.months[1]).toMatchObject({ ...pending, pledges: 1, pledgedCents: '300' })
+  const trees = { ...pending, id: a, name: 'Trees', pledges: 1, pledgedCents: '300' }
+  const park = { ...pending, id: b, name: 'Park', pledges: 2, pledgedCents: '903' }
   expect(result.creator).toEqual({
+    ...pending,
+    pledges: 3,
+    months: result.creator.months,
+    charities: [park, trees],
+    nextCharityCursor: null,
     petitions: 3,
     fulfilled: 0,
     supporters: 1,
     pledgedCents: '1203',
-    settledCents: '0',
   })
+  expect(JSON.stringify(result.creator)).not.toContain(owner)
+  expect((await call(`${path}?charityCursor=${b}`)).creator).toEqual({
+    ...result.creator,
+    charities: [trees],
+  })
+  await call(`${path}?charityCursor=nope`, undefined, undefined, 422)
   expect((await call(`${path}?cursor=${first.id}`)).creator).toEqual(result.creator)
   expect((await call(`${path}?view=discussion`)).creator).toBeUndefined()
   const report = await call(
@@ -77,8 +97,12 @@ test('creator totals deduplicate supporters and ignore hidden petitions even bef
     201,
   )
   await call(`/reports/${report.id}`, 0, { action: 'hide' })
-  expect((await call(path)).creator).toEqual({
-    ...result.creator,
+  const visible = (await call(path)).creator
+  expect(visible.months[1]).toMatchObject({ pledges: 0, pledgedCents: '0' })
+  expect(visible).toMatchObject({
+    supporters: 1,
+    pledges: 1,
+    charities: [{ ...park, pledges: 1, pledgedCents: '502' }],
     petitions: 2,
     pledgedCents: '502',
   })

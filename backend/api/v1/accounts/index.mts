@@ -4,7 +4,7 @@ import type { Application } from '@jongleberry/api-server'
 import { normalizeLocale } from '@vouchington/localization'
 import { optionalUser, requireUser } from '../../auth.mts'
 import { uuid } from '../../response-helpers.mts'
-import { pledgeHistory } from '../../../services/accounts/pledges.mts'
+import { pledgeDashboard, pledgeHistory } from '../../../services/accounts/pledges.mts'
 import {
   revokeSession,
   startChallenge,
@@ -28,11 +28,17 @@ export function registerAccounts(app: Application, preview: boolean) {
     const history = ctx.query.history
     if (
       history !== undefined &&
+      history !== 'active' &&
+      history !== 'expiring' &&
+      history !== 'expired' &&
+      history !== 'processing' &&
       history !== 'receipts' &&
       history !== 'problems' &&
       history !== 'previous'
     )
       return ctx.throw(422, 'Invalid history filter')
+    ctx.set('Cache-Control', 'private, no-store')
+    if (ctx.query.overview === '1') return ctx.json(await pledgeDashboard(user.id, value, history))
     return ctx.json(await pledgeHistory(user.id, value, history))
   })
   app.route('/api/v1/auth/challenges').post(async ctx => {

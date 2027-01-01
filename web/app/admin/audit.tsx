@@ -32,6 +32,7 @@ const labels: Record<string, [string, string]> = {
   disable_reviews: ['Reviews disabled', 'Reseñas desactivadas'],
   request_grant: ['Grant requested', 'Subvención solicitada'],
   approve_grant: ['Grant approved', 'Subvención aprobada'],
+  start_grant_transfer: ['Grant transfer started', 'Transferencia de subvención iniciada'],
   cancel_grant: ['Grant cancelled', 'Subvención cancelada'],
   request_refund_release: ['Refund hold release requested', 'Liberación de reembolso solicitada'],
   approve_refund_release: ['Refund hold release approved', 'Liberación de reembolso aprobada'],

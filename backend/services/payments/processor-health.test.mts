@@ -1,3 +1,4 @@
+import { adminOverview } from '../admin/overview.mts'
 import { afterEach, expect, spyOn, test } from 'bun:test'
 import { processor, type Query, type Reply } from './processor-fixture.mts'
 import sql from 'sql-template-strings'
@@ -72,6 +73,10 @@ test('interrupted 801-credit scan survives a month offline, deduplicates replay 
     SELECT COUNT(*)::int AS count FROM processor_discrepancies WHERE event_reference LIKE 'adjustment:outage-%'
   `)
   expect(rows[0].count).toBe(801)
+  const dashboard = await adminOverview()
+  expect(dashboard.counts.discrepancies).toBe(101)
+  expect(dashboard.processor.backlogMinutes).toBe(29 * 1440)
+  expect(JSON.stringify(dashboard)).not.toContain('adjustment:outage-')
   const id = partial.items[0].id
   expect(await resolveProcessorIssue(owner, id, 'unauthorized')).toBe(false)
   expect(await resolveProcessorIssue(admin, id, '  ')).toBe(false)

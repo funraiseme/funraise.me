@@ -1,3 +1,4 @@
+import { processorCoverage } from '../payments/processor-health.mts'
 import { sweepHealth } from '../payments/sweep-health.mts'
 import sql from 'sql-template-strings'
 import { write } from '../../data-stores/psql/index.mts'
@@ -12,6 +13,10 @@ type Counts = {
   reports: number
   charities: number
   grants: number
+  approvedGrants: number
+  transfers: number
+  discrepancies: number
+  notices: number
   reviews: number
   removals: number
   removalsDue: number
@@ -37,7 +42,20 @@ async function queueCounts() {
       (SELECT count(*)::int FROM (SELECT id FROM charity_applications
         WHERE approved_at IS NULL AND rejected_at IS NULL AND revoked_at IS NULL LIMIT 101) pending) AS charities,
       (SELECT count(*)::int FROM (SELECT id FROM view_pending_grants
-        WHERE approved_at IS NULL OR stale LIMIT 101) pending) AS grants,
+        WHERE (approved_at IS NULL OR stale)
+          AND NOT EXISTS (SELECT 1 FROM grant_transfers WHERE grant_request_id=view_pending_grants.id)
+        LIMIT 101) pending) AS grants,
+      (SELECT count(*)::int FROM (SELECT id FROM view_pending_grants
+        WHERE approved_at IS NOT NULL AND NOT stale
+          AND NOT EXISTS (SELECT 1 FROM grant_transfers WHERE grant_request_id=view_pending_grants.id)
+        LIMIT 101) ready) AS "approvedGrants",
+      (SELECT count(*)::int FROM (SELECT id FROM view_pending_grants
+        JOIN grant_transfers ON grant_request_id=id LIMIT 101) started) AS transfers,
+      (SELECT count(*)::int FROM (SELECT id FROM processor_discrepancies
+        WHERE resolved_at IS NULL LIMIT 101) unresolved) AS discrepancies,
+      (SELECT count(*)::int FROM (SELECT charge_id FROM payment_notification_deliveries
+        WHERE sent_at IS NULL AND claimed_at < CURRENT_TIMESTAMP - INTERVAL '15 minutes'
+        LIMIT 101) unconfirmed) AS notices,
       (SELECT count(*)::int FROM (SELECT charge_id FROM view_payment_reviews LIMIT 101) pending) AS reviews,
       (SELECT count(*)::int FROM (SELECT id FROM vault_removals LIMIT 101) pending) AS removals,
       (SELECT count(*)::int FROM (SELECT id FROM vault_removals
@@ -58,13 +76,15 @@ async function queueCounts() {
 }
 
 export async function adminOverview(cursor?: string) {
-  const [counts, health, checks, sweeps] = await Promise.all([
+  const [counts, health, checks, sweeps, processor] = await Promise.all([
     queueCounts(),
     queueHealth(),
     statementChecks(cursor ?? null),
     sweepHealth(),
+    processorCoverage(),
   ])
   return {
+    processor,
     counts,
     sweeps,
     health,

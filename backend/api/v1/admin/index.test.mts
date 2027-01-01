@@ -124,6 +124,9 @@ test('grant writes require administrator access, exact amounts and a settled cha
   const decision = `${path}/${charityId}`
   await request(decision, reviewer, 403, { action: 'approve' })
   await request(decision, admin, 422, { action: 'pay' })
+  await request(decision, reviewer, 403, { action: 'start', reference: 'external-1' })
+  await request(decision, admin, 422, { action: 'start', reference: 'invalid reference' })
+  await request(decision, admin, 409, { action: 'start', reference: 'external-1' })
   await request(decision, admin, 409, { action: 'cancel' })
 })
 

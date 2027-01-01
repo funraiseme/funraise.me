@@ -1,11 +1,9 @@
 import Link from 'next/link'
-import { processorHealth } from '../../lib/api/server/processor'
+import { processorHealth, type ProcessorCoverage } from '../../lib/api/server/processor'
 import { calendar } from '../dates'
 import { formatUSD } from '../money'
 import { AdminMore } from './more'
 import { Control } from './control'
-
-type Health = Awaited<ReturnType<typeof processorHealth>>
 
 function activity(complete: boolean | null, es: boolean) {
   if (complete === null) return es ? 'Sin datos' : 'No data'
@@ -13,7 +11,7 @@ function activity(complete: boolean | null, es: boolean) {
   return es ? 'Incompleto' : 'Incomplete'
 }
 
-function Coverage({ es, report }: { es: boolean; report: Health }) {
+export function Coverage({ es, report }: { es: boolean; report: ProcessorCoverage }) {
   const clock = calendar[es ? 'es' : 'en'].minute
   function stamp(value: string | null) {
     return value ? `${clock.format(new Date(value))} UTC` : es ? 'Sin datos' : 'No data'

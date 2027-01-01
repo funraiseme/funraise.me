@@ -161,7 +161,31 @@ test('100000 pledges reconcile across both charities after concurrent delivery',
   expect(allocation?.petitions).toContainEqual(
     expect.objectContaining({ id: petition, ...allocation?.totals }),
   )
-  expect(await creatorResults(owner)).toEqual({
+  const creator = await creatorResults(owner)
+  expect(creator.months.reduce((sum, m) => sum + BigInt(m.settledCents), 0n)).toBe(15000000n)
+  expect(creator).toEqual({
+    months: creator.months,
+    pledges: 100000,
+    settledPledges: 100000,
+    nextCharityCursor: null,
+    charities: [
+      {
+        id: other,
+        name: 'Shelter',
+        pledges: 50000,
+        settledPledges: 50000,
+        pledgedCents: '10000000',
+        settledCents: '10000000',
+      },
+      {
+        id: charity,
+        name: 'Water',
+        pledges: 50000,
+        settledPledges: 50000,
+        pledgedCents: '5000000',
+        settledCents: '5000000',
+      },
+    ],
     petitions: 1,
     fulfilled: 1,
     supporters: 50000,

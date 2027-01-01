@@ -24,7 +24,7 @@ async function settle() {
 
 test('a statement matches exact settlement and adjustment references and reports differences in both directions', async () => {
   const chargeId = await settle()
-  const grantId = await approvedGrant(chargeId, 100)
+  const grantId = await approvedGrant(chargeId, 100, 'payout-1')
   const adjustments = [
     { chargeId, kind: 'refund', usdCents: 200, eventReference: 'credit-1' },
     { chargeId, kind: 'fee', usdCents: 50, eventReference: 'fee-1' },

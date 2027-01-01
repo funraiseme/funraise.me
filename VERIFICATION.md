@@ -66,8 +66,12 @@ after each role change, including bootstrap. A rehearsal leaves sessions intact.
 Cancel and recreate unpaid grant requests and unresolved refund or dispute
 release requests made before migration 0480. They lack a recorded role version.
 Revoking a proposer or grant approver also invalidates their outstanding
-decisions, even after a new grant of the same role. These requests stay
-visible for cancellation and do not contribute to approved amounts.
+decisions, even after a new grant of the same role. Outstanding requests
+without a transfer stay visible for cancellation and do not contribute to
+approved amounts. Before using migration 0580 reservations, drain older APIs
+and import tools. A reserved transfer remains pending after a role change.
+Stop and reconcile with the bank if the change blocks payment recording.
+Never cancel or repeat a transfer to work around a blocked import.
 Completed transfers and released holds keep their original audit records.
 
 ## Retention and offline release checks
@@ -206,7 +210,7 @@ changed paths for the local command inventory.
   join. The creator page walks pledges by petition and supporter. Public history
   seeks 31 statement events for one petition. The charity ledger and monthly balances seek entries
   by charge and entry so one charge may continue across a 5,000-row boundary.
-  The lock inventory covers nineteen lock and wait-policy entries. Review alerts about unresolved
+  The lock inventory covers twenty lock and wait-policy entries. Review alerts about unresolved
   transaction helpers and procedural migration bodies manually.
 - Playwright uses monitored fixtures with separate Chromium, Firefox and WebKit CI jobs. Browser errors, missed routes,
   uncovered selectors and duplicate identifiers fail the run. Retries are disabled.
@@ -217,17 +221,29 @@ Vouchington-only services are outside this repository's current build.
 The repository scan advisory in `dev/check-standards.mts` covers the parity checker.
 It reads rule files from the supplied checkout or a test fixture.
 
+The native language link loads a localized document. The two nested-control
+advisories on this link refer to an SVG icon and a translated text string.
+
 ## SQL advisory review
 
-The current scan leaves 94 SQL advisories visible. The UUID predicate, OFFSET and
+The current scan leaves 97 SQL advisories visible. The UUID predicate, OFFSET and
 SQL shape checks each flag the same eight procedural migration blocks for enum creation and
 a deferred foreign key, plus five concurrent index drops. The composite indexes
 created first cover the old prefix lookups. These blocks contain no transformed UUID predicates or
 OFFSET clauses or banned query shapes. Runtime pagination queries still fail
-closed on unresolved SQL. Eight helper calls have unresolved transaction membership and 41 transaction helper calls
+closed on unresolved SQL. Eight helper calls have unresolved transaction membership and 43 transaction helper calls
 cannot be fully recovered. These calls pass the executor into functions that use
 tagged SQL or branch on database results. Review the callee and the transaction
-together. The processor resolution statement locks the administrator for share
+together. The pledge dashboard shares a read-only repeatable-read snapshot between
+history and totals. Transfer reservations and adjustment imports acquire charge
+and operator locks in the same order. A manual import then takes a shared table
+lock on grant transfers. A reference may be new and may belong to another
+charge, so there is no existing row to lock. Other imports can proceed, while
+new reservations wait until the import commits or rolls back. Reservations check
+for a conflicting entry in a fresh statement after inserting the reference.
+No external payment request runs under this lock.
+
+The processor resolution statement locks the administrator for share
 before updating one open case. This conflicts with role revocation until the
 resolution and its audit record commit. The worker never locks an administrator
 when it records a mismatch. The closure and administrator checks cross transaction boundaries the analyzer

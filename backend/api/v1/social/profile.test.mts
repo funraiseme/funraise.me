@@ -18,7 +18,18 @@ test('public profiles separate authored posts and replies and hide moderated con
   const reader = `/users/${actors[2].id}`
   expect(await call(author)).toEqual({
     profile: { id: actors[1].id, name: 'Author', following: false },
-    creator: { petitions: 0, fulfilled: 0, supporters: 0, pledgedCents: '0', settledCents: '0' },
+    creator: {
+      months: [],
+      charities: [],
+      nextCharityCursor: null,
+      pledges: 0,
+      settledPledges: 0,
+      petitions: 0,
+      fulfilled: 0,
+      supporters: 0,
+      pledgedCents: '0',
+      settledCents: '0',
+    },
     items: [],
     nextCursor: null,
   })

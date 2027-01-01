@@ -5,7 +5,7 @@ import { AnnualReport } from '../../components/annual-report'
 import { labels } from './labels'
 import { MonthPicker } from './month-picker'
 import { MonthlyReport, GlobalDownload } from './monthly'
-import { reportUrl } from './report'
+import { PetitionDownloads } from './downloads'
 import Link from 'next/link'
 import { allPledges, petitionLedger } from '../../lib/api/server/accounting'
 import { accountState } from '../../lib/api/server/account'
@@ -49,14 +49,11 @@ async function Detail({ id, locale }: { id: string; locale: Locale }) {
       </Link>
       <div className='row between'>
         <h1 className='page-title'>{text.detail}</h1>
-        <a
-          className='quiet'
-          data-pw='download-accounting'
-          download={`funraise-${id}.json`}
-          href={reportUrl(id, ledger)}
-        >
-          {locale === 'es' ? 'Descargar informe (JSON)' : 'Download report (JSON)'}
-        </a>
+        <PetitionDownloads
+          id={id}
+          locale={locale}
+          ledger={ledger}
+        />
       </div>
       <Link
         prefetch={false}

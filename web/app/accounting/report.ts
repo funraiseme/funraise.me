@@ -59,3 +59,21 @@ export function reportUrl(petitionId: string, ledger: Ledger) {
   }
   return `data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(report, null, 2))}`
 }
+
+export function downloadUrl<T extends string>(
+  fields: readonly T[],
+  totals: Record<T, string>,
+  period: string,
+  inProgress: boolean,
+) {
+  const data = {
+    scope: 'allPetitions',
+    currency: 'USD',
+    testLedger: true,
+    period,
+    timeZone: 'UTC',
+    inProgress,
+    totals: Object.fromEntries(fields.map(key => [key, totals[key]])),
+  }
+  return `data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(data, null, 2))}`
+}

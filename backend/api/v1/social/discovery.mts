@@ -27,13 +27,15 @@ export function registerDiscovery(app: Application) {
     if (view !== 'petition' && view !== 'discussion' && view !== 'replies')
       return ctx.throw(422, 'Invalid view')
     const after = cursor(ctx)
+    const charityCursor =
+      ctx.query.charityCursor === undefined ? undefined : uuid(ctx, ctx.query.charityCursor)
     const [profile] = (await users(await optionalViewerId(ctx), undefined, author)).users
     if (!profile) return ctx.throw(404, 'Member unavailable')
     const [results, creator] = await Promise.all([
       view === 'replies'
         ? publicReplies(author, after)
         : discoverPosts(view, { author, cursor: after }),
-      view === 'petition' ? creatorResults(author) : undefined,
+      view === 'petition' ? creatorResults(author, charityCursor) : undefined,
     ])
     return ctx.json({ profile, creator, ...results })
   })

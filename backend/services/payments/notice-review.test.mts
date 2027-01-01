@@ -1,3 +1,4 @@
+import { adminOverview } from '../admin/overview.mts'
 import { SESClient } from '@aws-sdk/client-ses'
 import { expect, spyOn, test } from 'bun:test'
 import sql from 'sql-template-strings'
@@ -45,7 +46,9 @@ test('only an administrator can resolve the stale matching attempt, including ac
   const { id } = await notice('fake-processor-declined-visa-nonce')
   const fresh = await claim(id, 5, 1)
   expect(await resolvePaymentNotice(admin, id, 5, fresh, 'accepted', 'ses-1')).toBe(false)
+  const baseline = (await adminOverview()).counts.notices
   const at = await claim(id, 5, 16)
+  expect((await adminOverview()).counts.notices).toBe(baseline + 1)
   expect(await resolvePaymentNotice(admin, id, 5, 'invalid', 'accepted', 'ses-1')).toBe(false)
   expect(await resolvePaymentNotice(admin, id, 5, at, 'retry', 'ses-1')).toBe(false)
   expect(await resolvePaymentNotice(owner, id, 5, at, 'accepted', 'ses-1')).toBe(false)
@@ -59,6 +62,7 @@ test('only an administrator can resolve the stale matching attempt, including ac
   const accept = () => resolvePaymentNotice(admin, id, 5, at, 'accepted', 'ses-1')
   expect((await Promise.all([accept(), accept()])).filter(Boolean)).toHaveLength(1)
   expect(await accept()).toBe(false)
+  expect((await adminOverview()).counts.notices).toBe(baseline)
   expect(await delivery(id)).toEqual({ attempts: 5, claimed: true, accepted: true })
   expect((await paymentOperations('review')).items.some(row => row.id === id)).toBe(false)
   const audit = await write(sql`/* acceptedDeliveryAudit */

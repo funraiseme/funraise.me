@@ -95,6 +95,7 @@ export async function decideGrant(
       ? await tx(sql`/* cancelGrant */
     UPDATE grant_requests SET cancelled_at = now(), cancelled_by_user_id = ${adminId}
     WHERE id = ${grantId} AND charge_id = ${chargeId} AND entry_id IS NULL AND cancelled_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM grant_transfers WHERE grant_request_id = ${grantId})
   `)
       : await tx(sql`/* approveGrant */
     UPDATE grant_requests g SET approved_at = now(), approved_by_user_id = ${adminId}
@@ -114,6 +115,40 @@ export async function decideGrant(
   return true
 }
 
+export async function startGrantTransfer(
+  adminId: string,
+  chargeId: string,
+  grantId: string,
+  reference: string,
+) {
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9:._-]{0,127}$/u.test(reference)) return false
+  await using tx = await beginTransaction()
+  if (!(await lockSettledCharges(tx, [chargeId], adminId)) || !(await eligible(tx, [chargeId])))
+    return false
+  const started = await tx(sql`/* reserveGrantTransfer */
+    INSERT INTO grant_transfers (grant_request_id, reference)
+    SELECT g.id, ${reference} FROM view_pending_grants g
+    JOIN payment_charges c ON c.id = g.charge_id
+    JOIN verified_charities v ON v.charity_id = c.charity_id
+    JOIN view_grant_balances b ON b.charge_id = c.id
+    WHERE g.id = ${grantId} AND g.charge_id = ${chargeId}
+      AND g.approved_at IS NOT NULL AND NOT g.stale AND v.verified_at = g.charity_verified_at
+      AND b.available_minor_units >= g.usd_minor_units
+      AND NOT EXISTS (SELECT 1 FROM grant_transfers WHERE grant_request_id = g.id)
+    ON CONFLICT (reference) DO NOTHING
+  `)
+  if (!started.rowCount) return false
+  // Read after taking the insert lock, so an import that finished while we waited is visible.
+  const audited = await tx(sql`/* auditGrantTransfer */
+    INSERT INTO admin_decision_events (decision, operator_key, record_key)
+    SELECT 'start_grant_transfer', ${adminId}::uuid, ${grantId}::uuid
+    WHERE NOT EXISTS (SELECT 1 FROM payment_entries WHERE event_reference = ${`adjustment:${reference}`})
+  `)
+  if (!audited.rowCount) return false
+  await tx.commit()
+  return true
+}
+
 export async function linkGrants(
   tx: TransactionQuery,
   json: string,
@@ -125,6 +160,7 @@ export async function linkGrants(
     UPDATE grant_requests g SET entry_id = e.id
     FROM jsonb_to_recordset(${json}::jsonb) AS allocation(grant_id uuid, event_reference text)
     JOIN payment_entries e USING (event_reference)
+    JOIN grant_transfers tr ON tr.grant_request_id = allocation.grant_id AND e.event_reference = 'adjustment:' || tr.reference
     JOIN payment_charges c ON c.id = e.charge_id
     JOIN verified_charities v ON v.charity_id = c.charity_id
     WHERE g.id = allocation.grant_id AND g.charge_id = ANY(${ids}::uuid[])

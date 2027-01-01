@@ -1,4 +1,4 @@
-import type { overview } from '../../lib/api/server/admin'
+import type { overview } from '../../lib/api/server/overview'
 
 type Sweeps = Awaited<ReturnType<typeof overview>>['sweeps']
 const titles = {

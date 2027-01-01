@@ -1,6 +1,7 @@
+import { Coverage } from './processor'
 import { SweepStatus } from './sweeps'
 import Link from 'next/link'
-import { overview } from '../../lib/api/server/admin'
+import { overview } from '../../lib/api/server/overview'
 import { calendar } from '../dates'
 import { AdminMore } from './more'
 
@@ -10,6 +11,25 @@ const queues = [
   ['charities', 'charity', 'Charity applications', 'Solicitudes de organizaciones'],
   ['collection', 'petitions', 'Awaiting collection', 'Pendientes de cobro'],
   ['grants', 'payments&state=settled', 'Grant approvals', 'Aprobaciones de subvenciones'],
+  [
+    'approvedGrants',
+    'grants',
+    'Approved grants awaiting transfer',
+    'Subvenciones aprobadas por transferir',
+  ],
+  ['transfers', 'grants', 'Transfers awaiting confirmation', 'Transferencias por confirmar'],
+  [
+    'discrepancies',
+    'processor',
+    'Open processor discrepancies',
+    'Discrepancias pendientes del procesador',
+  ],
+  [
+    'notices',
+    'payments&state=review',
+    'Unconfirmed payment emails',
+    'Correos de pago sin confirmar',
+  ],
   ['reviews', 'payments&state=review', 'Payment review alerts', 'Alertas de revisión de pagos'],
 ] as const
 
@@ -18,7 +38,7 @@ function count(n: number) {
 }
 
 export async function Overview({ es, cursor }: { es: boolean; cursor?: string }) {
-  const { counts, health, sweeps, statements, nextCursor } = await overview(cursor)
+  const { counts, health, sweeps, processor, statements, nextCursor } = await overview(cursor)
   const language = es ? '&lang=es' : ''
   return (
     <>
@@ -89,6 +109,10 @@ export async function Overview({ es, cursor }: { es: boolean; cursor?: string })
           </p>
         )}
       </section>
+      <Coverage
+        es={es}
+        report={processor}
+      />
       <SweepStatus
         es={es}
         sweeps={sweeps}

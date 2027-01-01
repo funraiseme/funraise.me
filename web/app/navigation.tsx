@@ -85,9 +85,8 @@ export function Navigation({ staff, signedIn, preview }: Props) {
         closeMenu={closeMenu}
       />
 
-      <Link
-        prefetch={false}
-        onNavigate={closeMenu}
+      {/* Hydrate the header, results and footer from the same localized document. */}
+      <a
         href={languagePath}
         data-pw='language'
         lang={alternate}
@@ -98,7 +97,7 @@ export function Navigation({ staff, signedIn, preview }: Props) {
           aria-hidden='true'
         />
         {copy[locale].language}
-      </Link>
+      </a>
       <div className='row top-actions'>
         <Link
           prefetch={false}

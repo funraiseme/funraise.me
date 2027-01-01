@@ -5,7 +5,11 @@ import { decisions } from '../../../services/admin/audit.mts'
 import { registerStatementRoute } from './statement.mts'
 import { registerNoticeRoute } from './notice.mts'
 import { registerReleaseRoutes } from './releases.mts'
-import { requestGrant, decideGrant } from '../../../services/payments/grants.mts'
+import {
+  requestGrant,
+  decideGrant,
+  startGrantTransfer,
+} from '../../../services/payments/grants.mts'
 import { grantAllocations } from '../../../services/admin/allocations.mts'
 import { paymentOperations } from '../../../services/admin/payments.mts'
 import { petitionError } from '../../petition-error.mts'
@@ -106,7 +110,14 @@ export function registerAdminRoutes(app: Application) {
     const user = await requireStaff(ctx, true)
     const chargeId = uuid(ctx, ctx.params.id)
     const grantId = uuid(ctx, ctx.params.grantId)
-    const { action } = await json(ctx)
+    const { action, reference } = await json(ctx)
+    if (action === 'start') {
+      if (typeof reference !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9:._-]{0,127}$/u.test(reference))
+        return ctx.throw(422, 'Invalid transfer reference')
+      if (!(await startGrantTransfer(user.id, chargeId, grantId, reference)))
+        return ctx.throw(409, 'Transfer unavailable')
+      return ctx.json({ ok: true })
+    }
     if (action !== 'approve' && action !== 'cancel') return ctx.throw(422, 'Invalid decision')
     if (!(await decideGrant(user.id, chargeId, grantId, action)))
       return ctx.throw(409, 'Grant unchanged')

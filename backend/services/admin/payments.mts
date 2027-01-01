@@ -15,6 +15,8 @@ type Charge = {
   grant: {
     id: string
     cents: string
+    transferReference: string | null
+    startedAt: string | null
     verificationReference: string
     requestedBy: string
     approved: boolean
@@ -64,6 +66,7 @@ export async function paymentOperations(state?: string, cursor?: string, charity
         WHERE b.charge_id = c.id), 0)::text AS "availableCents",
       v.charity_id IS NOT NULL AND (g.id IS NULL OR g.charity_verified_at = v.verified_at) AS verified,
       CASE WHEN g.id IS NOT NULL THEN jsonb_build_object(
+        'transferReference', tr.reference, 'startedAt', tr.started_at,
         'id', g.id, 'cents', g.usd_minor_units::text, 'verificationReference', g.verification_reference,
         'requestedBy', g.requested_by_user_id, 'stale', g.stale,'approved', g.approved_at IS NOT NULL AND NOT g.stale) END AS grant,
       d.charge_id IS NOT NULL AS "disputeHeld",
@@ -103,6 +106,7 @@ export async function paymentOperations(state?: string, cursor?: string, charity
     JOIN collection_requests o ON o.petition_id = c.petition_id
     LEFT JOIN verified_charities v ON v.charity_id = c.charity_id
     LEFT JOIN view_pending_grants g ON g.charge_id = c.id
+    LEFT JOIN grant_transfers tr ON tr.grant_request_id = g.id
     LEFT JOIN payment_dispute_reviews d ON d.charge_id = c.id
     LEFT JOIN dispute_observations obs ON obs.charge_id = d.charge_id
     LEFT JOIN dispute_releases dr ON dr.charge_id = d.charge_id AND dr.cancelled_at IS NULL AND dr.approved_at IS NULL

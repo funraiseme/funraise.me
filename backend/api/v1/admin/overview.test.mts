@@ -31,6 +31,13 @@ test('only admins see independently registered statement discrepancies, freshnes
     mismatch: true,
     stale: false,
   })
+  expect(Object.keys(page.processor).toSorted()).toEqual([
+    'backlogMinutes',
+    'lastAttemptAt',
+    'lastAttemptComplete',
+    'lastCheckedAt',
+    'nextStartAt',
+  ])
   expect(page.sweeps).toHaveLength(4)
   expect(page.sweeps).toContainEqual({
     name: 'statements',
@@ -49,6 +56,10 @@ test('only admins see independently registered statement discrepancies, freshnes
     pendingDispatch: expect.any(Number),
     reports: expect.any(Number),
     grants: expect.any(Number),
+    approvedGrants: expect.any(Number),
+    transfers: expect.any(Number),
+    discrepancies: expect.any(Number),
+    notices: expect.any(Number),
     reviews: expect.any(Number),
   })
   expect(JSON.stringify(page)).not.toContain(admin.id)

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import sql from 'sql-template-strings'
 import { write } from '../../data-stores/psql/index.mts'
-import { pledgeHistory } from '../accounts/pledges.mts'
+import { pledgeDashboard, pledgeHistory } from '../accounts/pledges.mts'
 import { charityAccounting } from '../petitions/charity-accounting.mts'
 import { approveCompletion } from '../petitions/completion.mts'
 import { pledgeCard, PledgeUnavailableError } from '../petitions/pledge.mts'
@@ -23,7 +23,11 @@ test('competing confirmations create one new order, isolating late messages and 
   const unknown = await attachCard(owner, 'fake-uncertain-nonce')
   await pledgeCard(owner, unknown, petition, other, 500)
   await approveCompletion(admin, petition, 'Verified')
+  const processing = await pledgeDashboard(owner, undefined, 'processing')
+  expect(processing.pledges).toHaveLength(2)
+  expect(processing.overview.processing).toEqual({ count: 2, cents: '1120' })
   await dispatch(2)
+  expect((await pledgeDashboard(owner)).overview.problems).toEqual({ count: 2, cents: '1120' })
   const declinedId = await findCharge()
   const cardId = await attachCard(owner, 'fake-valid-nonce')
   const authorization = {
@@ -104,7 +108,13 @@ test('competing confirmations create one new order, isolating late messages and 
     settledCents: '620',
     pledgedCents: '620',
   })
-  expect((await pledgeHistory(owner)).pledges).toHaveLength(2)
+  const dashboard = await pledgeDashboard(owner)
+  expect(dashboard.pledges).toHaveLength(2)
+  expect(dashboard.overview).toMatchObject({
+    problems: { count: 1, cents: '500' },
+    receipts: { count: 1, cents: '620' },
+    processing: { count: 0, cents: '0' },
+  })
   expect((await pledgeHistory(owner, undefined, 'receipts')).pledges).toMatchObject([
     { receiptReference: fresh, pledgedCents: '620', currentCard: true },
   ])
