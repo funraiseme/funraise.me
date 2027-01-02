@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useTransition, type SubmitEvent } from 'react'
-import { useRouter } from 'next/navigation'
 import { Button } from '../../components/ui/button'
 import { clientApi } from '../../lib/api/client/instance'
 
@@ -10,7 +9,6 @@ type Props = { es: boolean; reminders: boolean; expirations: boolean }
 export function Preferences({ es, reminders, expirations }: Props) {
   const [pending, start] = useTransition()
   const [result, setResult] = useState<'saved' | 'failed' | null>(null)
-  const router = useRouter()
   function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending) return
@@ -23,7 +21,6 @@ export function Preferences({ es, reminders, expirations }: Props) {
           expirations: selections.has('expirations'),
         })
         setResult('saved')
-        router.refresh()
       } catch {
         setResult('failed')
       }
