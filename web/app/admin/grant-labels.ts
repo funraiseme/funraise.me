@@ -11,7 +11,9 @@ export const grantLabels = {
     reference: 'Unique external transfer reference',
     start: 'Reserve transfer',
     confirm:
-      'Reserve once before sending manually. This cannot be cancelled. Never enter bank details.',
+      'Reserve once before sending manually. Release requires bank proof that no money moved. Never enter bank details.',
+    unconfirmed:
+      'Reservation not confirmed. Do not send funds. Check the current grant and transfer reference.',
     pending: 'Transfer pending',
     reconcile:
       'Do not send twice. Match the completed payment to this reference and grant ID before recording it.',
@@ -35,7 +37,9 @@ export const grantLabels = {
     reference: 'Referencia externa única de transferencia',
     start: 'Reservar transferencia',
     confirm:
-      'Reserva una vez antes de enviar manualmente. No se puede cancelar. Nunca incluyas datos bancarios.',
+      'Reserva una vez antes de enviar manualmente. Para liberar la reserva, el banco debe confirmar por escrito que no se movió dinero. Nunca incluyas datos bancarios.',
+    unconfirmed:
+      'Reserva sin confirmar. No envíes dinero. Comprueba la subvención y la referencia actuales.',
     pending: 'Transferencia pendiente',
     reconcile:
       'No envíes dos veces. Antes de registrar el pago completado, comprueba la referencia y el ID de subvención.',

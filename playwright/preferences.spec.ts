@@ -38,7 +38,7 @@ test('deadline emails require explicit consent and can be disabled across langua
 
 async function editPledge(page: Page) {
   const card = await page.request.post('/api/v1/payments/cards', {
-    data: { nonce: 'fake-valid-nonce' },
+    data: { nonce: 'fake-expiring-nonce' },
   })
   expect(card.ok()).toBe(true)
   // Other journeys cancel and change cards on the demo petition under a NOWAIT lock.
@@ -54,7 +54,19 @@ async function editPledge(page: Page) {
   })
   expect(created.status()).toBe(201)
   const { id } = await created.json()
-  await navigateTo(page, `/posts/${id}`)
+  await navigateTo(page, `/posts/${id}?lang=es`)
+  const reminder = page.getByTestId('review-pledge-card')
+  await expect(reminder).toHaveAccessibleName(/Revisar tarjeta/)
+  await page.getByTestId('language').click()
+  await expect(reminder).toHaveAccessibleName(/Review card/)
+  await reminder.click()
+  await expect(page).toHaveURL(`/account?petition=${id}`)
+  await page.getByTestId('replace-card').click()
+  await page.getByTestId('test-card').click()
+  await expect(page.getByText(/Your default card is expiring/)).toHaveCount(0)
+  await page.getByTestId('return-to-petition').click()
+  await expect(page).toHaveURL(`/posts/${id}`)
+  await expect(reminder).toHaveCount(0)
   const petition = page.getByRole('article', { name: title })
   await petition.getByRole('radio', { name: /Evergreen Trails/ }).check()
   await petition.getByTestId('pledge-amount').fill('5.00')

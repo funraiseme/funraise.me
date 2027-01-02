@@ -1,10 +1,12 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useState, useTransition, useId, type SubmitEvent } from 'react'
+import { useContext, useState, useTransition, useId, type SubmitEvent } from 'react'
 import { editPledge } from '../lib/api/client/pledges'
 import { formatUSD, parseCents } from '../app/money'
 import { PledgeTerms } from '../app/components/pledge-terms'
+import { PledgeFeedback, pledgeFailure } from './pledge-notice'
+import { PledgeSignIn } from './pledge-feedback'
 import { Button } from './ui/button'
 
 type Selection = {
@@ -23,7 +25,8 @@ export function EditPledge({ es, pledge }: { es: boolean; pledge: Selection }) {
   const router = useRouter()
   const [pending, start] = useTransition()
   const [open, setOpen] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const notify = useContext(PledgeFeedback)
+  const [failure, setFailure] = useState<'session' | 'unknown' | null>(null)
   const [review, setReview] = useState(false)
   const [destination, setDestination] = useState(charityId)
   const padded = pledgedCents.padStart(3, '0')
@@ -36,16 +39,33 @@ export function EditPledge({ es, pledge }: { es: boolean; pledge: Selection }) {
     event.preventDefault()
     if (pending || !usdCents || unchanged || !selected) return
     if (!review) {
-      setFailed(false)
+      setFailure(null)
       setReview(true)
       return
     }
     start(async () => {
       try {
         await editPledge(petitionId, { charityId, destinationId: destination, revision, usdCents })
-      } catch {
-        setFailed(true)
+        notify?.({
+          id: `${petitionId}:${charityId}`,
+          text: es
+            ? `Actualizaste tu compromiso a ${money(String(usdCents))} para ${selected.name}.`
+            : `You updated your pledge to ${money(String(usdCents))} for ${selected.name}.`,
+        })
+      } catch (err) {
         setReview(false)
+        const reason = pledgeFailure(err)
+        if (reason !== 'failed') {
+          setFailure(reason)
+          return
+        }
+        notify?.({
+          id: `${petitionId}:${charityId}`,
+          error: true,
+          text: es
+            ? `No se aplicaron los cambios para ${charityName}. Revisa el estado actual del compromiso.`
+            : `Changes to your pledge for ${charityName} weren’t applied. Check its current status.`,
+        })
       }
       start(() => router.refresh())
     })
@@ -137,7 +157,8 @@ export function EditPledge({ es, pledge }: { es: boolean; pledge: Selection }) {
                 disabled={!selected || unchanged || !usdCents}
                 label={es ? 'Revisar cambios' : 'Review changes'}
               />
-              {failed && (
+              {failure === 'session' && <PledgeSignIn es={es} />}
+              {failure === 'unknown' && (
                 <p role='alert'>
                   {es
                     ? 'No pudimos confirmar los cambios. Revisa el compromiso.'

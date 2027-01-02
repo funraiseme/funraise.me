@@ -72,6 +72,9 @@ approved amounts. Before using migration 0580 reservations, drain older APIs
 and import tools. A reserved transfer remains pending after a role change.
 Stop and reconcile with the bank if the change blocks payment recording.
 Never cancel or repeat a transfer to work around a blocked import.
+Only after the bank confirms no funds moved may one administrator
+[release an unpaid transfer](docs/RECONCILIATION.md#release-a-confirmed-unpaid-transfer).
+Migration 0600 stores private evidence against the immutable release event.
 Completed transfers and released holds keep their original audit records.
 
 ## Retention and offline release checks
@@ -142,7 +145,7 @@ and checks the two beneficiaries through the Next.js API rewrite.
 
 ## How the checks map to Vouchington
 
-The reference is Vouchington main at `be695a9d67e6bd20feba49147cdcc41025a36851`.
+The reference is Vouchington main at `27081f9ebab6566813faca3d1555f0cb647dbd6c`.
 Run `bun run standards` to check the [rule inventory](static-code-analysis/vouchington.yml).
 It tracks 137 shared rule IDs and explains the other 24. Run
 `bun run standards ../vouchington` with a reference checkout to detect changes
@@ -226,13 +229,13 @@ advisories on this link refer to an SVG icon and a translated text string.
 
 ## SQL advisory review
 
-The current scan leaves 95 SQL advisories visible. The UUID predicate, OFFSET and
+The current scan leaves 96 SQL advisories visible. The UUID predicate, OFFSET and
 SQL shape checks each flag the same eight procedural migration blocks for enum creation and
 a deferred foreign key, plus five concurrent index drops. The composite indexes
 created first cover the old prefix lookups. These blocks contain no transformed UUID predicates or
 OFFSET clauses or banned query shapes. Runtime pagination queries still fail
 closed on unresolved SQL. Eight lock sites have unresolved transaction membership.
-The lock checker also cannot fully recover 40 transaction helper calls. To review
+The lock checker also cannot fully recover 41 transaction helper calls. To review
 them, run `bunx --no-install no-mistakes check --format json` and group the
 `postgres-lock-written-rows-only` advisories containing `executed SQL cannot` by
 caller. A call can represent several statements. Check nested helpers as well.
@@ -245,9 +248,9 @@ caller. A call can represent several statements. Check nested helpers as well.
 |     9 | Petition lifecycle, card change, new pledge, edit, withdrawal and decline replacement                      | Take the parent lock before deciding eligibility. Shared and exclusive paths both use NOWAIT.                         |
 |     3 | Pledge insertion and withdrawal                                                                            | Keep the revision check, archival and replacement in one transaction. A failed edit must restore the original.        |
 |     1 | Duplicate petition lookup                                                                                  | Lock the topic before comparing the terms and sorted charity list.                                                    |
-|    14 | Disputes, grants, adjustment imports, refund holds and releases                                            | Check ordered charge and operator locks, recipient eligibility, reference conflicts and balance checks before commit. |
+|    15 | Disputes, grants, adjustment imports, refund holds and releases                                            | Check ordered charge and operator locks, recipient eligibility, reference conflicts and balance checks before commit. |
 
-Transfer reservations and adjustment imports acquire charge
+Transfer reservations, unpaid releases and adjustment imports acquire charge
 and operator locks in the same order. Manual imports, refund sweeps and refund
 approvals take a shared table lock on grant transfers before inserting adjustments.
 A reference may be new and may belong to another

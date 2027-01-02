@@ -7,6 +7,7 @@ import type { accountState } from '../lib/api/server/account'
 import { copy } from './copy'
 import { Landscape } from './landscape'
 import { PledgeForm } from './pledge-form'
+import { canPledge } from './pledge-eligibility'
 import { Follow, Report } from './social-actions'
 import { href, words, type Locale } from './words'
 
@@ -76,6 +77,23 @@ export function PostCard({ post, viewer, locale, detail = false }: Props) {
         {post.rating !== null && <b className='rating'>{post.rating} / 5</b>}
         {post.type === 'petition' ? (
           <>
+            {user?.cardReminder &&
+              !post.expired &&
+              !post.completed &&
+              post.charities.some(canPledge) && (
+                <p>
+                  {locale === 'es'
+                    ? 'Tu tarjeta predeterminada está por vencer o ya venció.'
+                    : 'Your default card is expiring or has expired.'}{' '}
+                  <Link
+                    data-pw='review-pledge-card'
+                    prefetch={false}
+                    href={href('/account', locale, { petition: post.id })}
+                  >
+                    {locale === 'es' ? 'Revisar tarjeta' : 'Review card'} →
+                  </Link>
+                </p>
+              )}
             <PledgeForm
               id={post.id}
               locale={locale}

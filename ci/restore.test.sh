@@ -28,6 +28,9 @@ postgres_tool() {
         return 0
       fi
       printf '%s\n' charges entries grant_transfers grants disputes refunds reviews decisions
+      if [[ $query == *'FROM grant_transfer_releases'* && $failure != missing_evidence ]]; then
+        echo grant_transfer_releases
+      fi
       if [[ $failure == mismatch && $* == *voucha-tmp-restore-* ]]; then echo changed
       elif [[ $failure != incomplete ]]; then echo deliveries; fi ;;
     pg_restore)
@@ -70,7 +73,7 @@ for url in postgres://localhost/production postgres://example.org/voucha-tmp-pre
 done
 PG_CONTAINER='' reject
 [[ ! -s $log ]]
-for failure in incomplete createdb; do
+for failure in incomplete missing_evidence createdb; do
   reject
   if grep -Eq '^(dropdb|pg_dump|bun)' "$log"; then exit 1; fi
 done

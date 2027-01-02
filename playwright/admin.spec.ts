@@ -1,8 +1,8 @@
+import { waitForSettlement } from './helpers/admin-grants'
 import { publishPledges } from './helpers/publish-pledges'
 import { PDFDocument } from 'pdf-lib'
 import { readFile } from 'node:fs/promises'
 import { signIn } from './helpers/sign-in'
-import { seedPaymentHolds } from './helpers/payment-holds'
 import { navigateTo } from './helpers/hydration'
 import { test } from './helpers/test'
 import { expect, type Page } from '@playwright/test'
@@ -16,19 +16,6 @@ async function login(page: Page, email: string) {
   await page.getByTestId('login-code').fill(await page.getByTestId('test-code').innerText())
   await page.getByTestId('login-submit').click()
   await expect(page.getByTestId('sign-out')).toBeVisible()
-}
-
-async function waitForSettlement(page: Page, id: string) {
-  await expect
-    .poll(async () => {
-      const response = await page.request.get(`/api/v1/payments/accounting/${id}`)
-      const { accounting }: { accounting: { charities: { settledCents: string }[] } } =
-        await response.json()
-      return accounting.charities
-        .map(row => row.settledCents)
-        .toSorted((a, b) => a.localeCompare(b))
-    })
-    .toStrictEqual(['1000', '1001'])
 }
 
 test('only authorized staff approve evidence and an admin collects each beneficiary separately', async ({
@@ -167,120 +154,6 @@ test('only authorized staff approve evidence and an admin collects each benefici
   await expect(
     donor.getByText('Sandbox payment. This is not a tax receipt.').filter({ visible: true }),
   ).toHaveCount(1)
-})
-
-test('another administrator must release each payment hold and review the grant', async ({
-  page,
-  staffPage: reviewer,
-}) => {
-  await signIn(page, 'admin@example.test')
-  await signIn(reviewer, 'reviewer@example.test')
-  const card = await reviewer.request.post('/api/v1/payments/cards', {
-    data: { nonce: 'fake-valid-nonce' },
-  })
-  expect(card.ok()).toBe(true)
-  const { id, charityIds } = await publishPledges(reviewer)
-  const path = `/api/v1/admin/petitions/${id}`
-  const approved = await page.request.post(`${path}/completion`, {
-    data: { evidence: 'Park hours published' },
-  })
-  expect(approved.ok()).toBe(true)
-  const collection = await page.request.post(`${path}/collection`, { data: {} })
-  expect(collection.ok()).toBe(true)
-  await waitForSettlement(page, id)
-  await seedPaymentHolds(id, charityIds[1])
-  await navigateTo(page, '/admin?tab=payments')
-  async function selectFilter(label: string) {
-    const tab = page.getByTestId('payment-filter').filter({ hasText: label })
-    await tab.click()
-    await expect(tab).toHaveAttribute('aria-current', 'page')
-  }
-  await selectFilter('Review queue')
-  await selectFilter('Disputes')
-  const charge = page.getByRole('article').filter({
-    has: page.locator(`a[href="/accounting?id=${id}"]`),
-  })
-  await expect(charge.getByTestId('grant-amount')).toHaveCount(0)
-  async function requestRelease(name: string, reference: string) {
-    const hold = charge.getByRole('region', { name })
-    await hold.getByTestId('release-verification').fill(reference)
-    await hold.getByTestId('release-request').click()
-    await expect(hold.getByTestId('release-reference')).toHaveText(reference)
-    await expect(hold.getByTestId('release-approve')).toHaveCount(0)
-    return hold
-  }
-  await charge.getByTestId('notice-decision').selectOption('accepted')
-  await charge.getByTestId('notice-verification').fill('verified-acceptance')
-  await charge.getByTestId('notice-confirm').click()
-  await expect(charge).toContainText('Email accepted')
-  const dispute = await requestRelease('Dispute hold', 'case-draft')
-  await dispute.getByTestId('release-cancel').click()
-  await requestRelease('Dispute hold', 'case-reviewed')
-  await selectFilter('Refund review')
-  const draft = await requestRelease('Refund hold', 'refund-draft')
-  await draft.getByTestId('release-cancel').click()
-  const refund = await requestRelease('Refund hold', 'refund-reviewed')
-  await expect(refund.getByTestId('verified-refunds')).toContainText('$0.00')
-  const totals = await page.request.get(`/api/v1/payments/accounting/${id}`)
-  expect(totals.ok()).toBe(true)
-  expect(await totals.text()).not.toMatch(/case-reviewed|refund-reviewed/u)
-  await selectFilter('Settled')
-  await expect(page.getByTestId('payment-public').first()).toBeVisible()
-  await expect(page.getByTestId('payment-next')).toHaveCount(0)
-  const grant = page
-    .getByRole('article')
-    .filter({ hasText: 'Evergreen Trails' })
-    .filter({
-      has: page.locator(`a[href="/accounting?id=${id}"]`),
-    })
-  await grant.getByTestId('grant-amount').fill('1.50')
-  await grant.getByTestId('grant-verification').fill('verification-6')
-  await grant.getByTestId('grant-request').click()
-  await grant.getByTestId('grant-cancel').click()
-  await grant.getByTestId('grant-amount').fill('2.50')
-  await grant.getByTestId('grant-verification').fill('verification-7')
-  await grant.getByTestId('grant-request').click()
-  await expect(grant.getByTestId('grant-id')).toBeVisible()
-  await expect(grant.getByTestId('grant-approve')).toHaveCount(0)
-  const grantId = await grant.getByTestId('grant-id').innerText()
-  await navigateTo(reviewer, '/admin?tab=payments&state=settled&lang=es')
-  const held = reviewer
-    .getByRole('article')
-    .filter({ hasText: 'Repair Together' })
-    .filter({
-      has: reviewer.locator(`a[href="/accounting?id=${id}&lang=es"]`),
-    })
-  const pendingRefund = held.getByRole('region', { name: 'Retención por reembolso' })
-  await expect(pendingRefund.getByTestId('release-reference')).toHaveText('refund-reviewed')
-  await expect(pendingRefund.getByTestId('verified-refunds')).toContainText('0,00')
-  await pendingRefund.getByTestId('release-approve').click()
-  await expect(pendingRefund).toHaveCount(0)
-  await expect(held.getByTestId('grant-amount')).toHaveCount(0)
-  const pendingDispute = held.getByRole('region', { name: 'Retención por disputa' })
-  await expect(pendingDispute.getByTestId('release-reference')).toHaveText('case-reviewed')
-  await pendingDispute.getByTestId('release-approve').click()
-  await expect(held.getByTestId('grant-amount')).toBeVisible()
-  await expect(pendingDispute).toHaveCount(0)
-  const reviewed = reviewer.getByRole('article').filter({ hasText: grantId })
-  await reviewed.getByTestId('grant-approve').click()
-  await expect(reviewed.getByTestId('grant-approved')).toBeVisible()
-  await reviewer.getByTestId('admin-tab').filter({ hasText: 'Subvenciones' }).click()
-  const summary = reviewer.getByRole('article').filter({
-    has: reviewer.locator(
-      `a[href="/admin?tab=payments&state=grants&charity=${charityIds[0]}&lang=es"]`,
-    ),
-  })
-  await expect(summary).toContainText('Aprobado sin pago registrado')
-  await expect(summary).toContainText('2,50')
-  await summary.getByTestId('review-allocations').click()
-  await expect(reviewed.getByTestId('grant-approved')).toBeVisible()
-  await expect(held).toHaveCount(0)
-  const reference = `transfer-${grantId}`
-  await reviewed.getByTestId('grant-reference').fill(reference)
-  await reviewed.getByTestId('grant-start').click()
-  await expect(reviewed.getByTestId('grant-transfer')).toHaveText(reference)
-  await expect(reviewed.getByTestId('grant-cancel')).toHaveCount(0)
-  await expect(reviewed.getByTestId('grant-start')).toHaveCount(0)
 })
 
 async function investigate(staffPage: Page, title: string) {

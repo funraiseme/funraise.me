@@ -1,4 +1,4 @@
-revision: be695a9d67e6bd20feba49147cdcc41025a36851
+revision: 27081f9ebab6566813faca3d1555f0cb647dbd6c
 advisory:
   [
     postgres-grouping-not-aggregation,
@@ -814,7 +814,7 @@ reviews:
       postgres-lock-written-rows-only:
         [dFgN9fKm2VKVKj5KjP7696eozTKfb_GKiQAcj8aMtd0, 0hQqEF-udevZoHdI1IlOjD6zf-UtpGfhQ3nNnbqtp14]
       query-reached-per-item:
-        [L7R4GVjTyTh8iarUjK7OkMi2JtU3SpkQerMaBOa08ko, RQYpYKMWn3f_ozuDq3h6_m7lJ7uAhimPAaHycsyOAkg]
+        [L7R4GVjTyTh8iarUjK7OkMi2JtU3SpkQerMaBOa08ko, L8KfE7C0ySSKFvdnW6apAcF2Kexn3j9NnTtGKgkDcoQ]
   - reason: The catalog contains petition and charity tables, a processor ledger and a private image key. Foreign-key and schema rules have their own reviewed exceptions.
     rules:
       postgres-array-columns:

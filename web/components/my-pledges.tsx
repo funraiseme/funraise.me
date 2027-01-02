@@ -1,5 +1,6 @@
 import { WithdrawnPledges } from './withdrawn-pledges'
-import { PledgeList, ReplaceDecline } from './replace-decline'
+import { PledgeList } from './pledge-feedback'
+import { ReplaceDecline } from './replace-decline'
 import { ReceiptDownload } from './receipt-download'
 import { HistoryFilters, PaymentHelp, PledgeState } from './payment-help'
 import { EditPledge } from './edit-pledge'

@@ -138,7 +138,6 @@ export async function Operations({
           )}
           {row.state === 'settled' && (
             <Grant
-              key={row.grant?.id ?? 'request'}
               es={es}
               chargeId={row.id}
               availableCents={row.availableCents}

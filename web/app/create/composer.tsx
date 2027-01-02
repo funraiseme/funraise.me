@@ -1,8 +1,7 @@
 'use client'
 
-import { postInput } from './post-input'
-import { PublishFeedback } from './publish-feedback'
-import { ApiError } from '@vouchington/api-client'
+import { postInput, publishFailure } from './post-input'
+import { PublishFeedback, type PublishError } from './publish-feedback'
 import { Beneficiaries } from './beneficiaries'
 import { Button } from '../../components/ui/button'
 import { DeadlineInput } from '../components/deadline'
@@ -27,7 +26,7 @@ export function Composer({ locale, initialType, subjects, charities, selected }:
   const [type, setType] = useState<PostType>(initialType)
   const [subject, setSubject] = useState(selected?.id ?? '')
   const [pending, startTransition] = useTransition()
-  const [error, setError] = useState('')
+  const [error, setError] = useState<PublishError>()
   const [match, setMatch] = useState('')
   const targets = useChoices(subjects, false)
   const verified = useChoices(charities, true)
@@ -41,25 +40,28 @@ export function Composer({ locale, initialType, subjects, charities, selected }:
     if (pending || blocked || !topic) return
     setMatch('')
     const input = postInput(new FormData(event.currentTarget), type, topic.id)
-    if (!input) {
-      setError('failed')
+    if (typeof input === 'string') {
+      setError(input)
       return
     }
-    setError('')
+    setError(undefined)
     startTransition(async () => {
       try {
         const { id, duplicate } = await publishPost(input)
         if (duplicate) setMatch(id)
         else startTransition(() => router.push(href(`/posts/${id}`, locale)))
       } catch (err) {
-        setError(err instanceof ApiError && err.status === 429 ? 'limited' : 'failed')
+        setError(publishFailure(err))
       }
     })
   }
   return (
     <form
       onSubmit={submit}
-      onChange={() => setMatch('')}
+      onChange={() => {
+        setMatch('')
+        if (error === 'charities' || error === 'deadline' || error === 'failed') setError(undefined)
+      }}
       className='panel'
     >
       <fieldset
@@ -168,8 +170,7 @@ export function Composer({ locale, initialType, subjects, charities, selected }:
         <PublishFeedback
           match={match}
           locale={locale}
-          limited={error === 'limited'}
-          failed={error === 'failed' || targets.failed || verified.failed}
+          error={error ?? (targets.failed || verified.failed ? 'failed' : undefined)}
         />
       </fieldset>
     </form>

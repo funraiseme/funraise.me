@@ -1,3 +1,4 @@
+import { GrantReleaseRecord } from './grant-release'
 import Link from 'next/link'
 import { auditLog } from '../../lib/api/server/admin'
 import { calendar } from '../dates'
@@ -33,6 +34,7 @@ const labels: Record<string, [string, string]> = {
   request_grant: ['Grant requested', 'Subvención solicitada'],
   approve_grant: ['Grant approved', 'Subvención aprobada'],
   start_grant_transfer: ['Grant transfer started', 'Transferencia de subvención iniciada'],
+  release_grant_transfer: ['Unpaid transfer released', 'Transferencia sin pago liberada'],
   cancel_grant: ['Grant cancelled', 'Subvención cancelada'],
   request_refund_release: ['Refund hold release requested', 'Liberación de reembolso solicitada'],
   approve_refund_release: ['Refund hold release approved', 'Liberación de reembolso aprobada'],
@@ -100,6 +102,12 @@ export async function Audit({
           <small>
             {es ? 'Registro o ajuste' : 'Record or setting'} · {item.subject}
           </small>
+          {item.decision === 'release_grant_transfer' && (
+            <GrantReleaseRecord
+              grantId={item.subject}
+              es={es}
+            />
+          )}
         </article>
       ))}
       <AdminMore

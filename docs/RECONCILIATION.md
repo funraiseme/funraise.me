@@ -183,6 +183,25 @@ The following example records a verified $2.50 allocation using placeholder IDs.
 ]
 ```
 
+### Release a confirmed unpaid transfer
+
+If the bank confirms **no money moved**, one administrator may open the reserved
+grant under **Payments** and choose **Release an unpaid transfer**. Match the
+bank's reference to the reservation. Enter the reason, attach the bank's
+confirmation as a readable PDF of up to 1 MiB with sensitive information
+redacted, and confirm the outcome. The administrator verifies what the document
+says. The app checks the file format and the current reservation.
+
+Leave pending or unclear outcomes reserved. A completed payout cannot be
+released. If a submission fails or the connection drops, check the audit log
+and the bank's records before taking further action.
+
+Release closes the original request without recording a payout. Its reference
+cannot be reused. A new grant requires the usual proposal and independent
+approval. In the private **Audit log**, locate the release by grant ID to see
+the operator and time, view the reason and download the original attachment.
+These records are append-only. The public ledger never includes the attachment.
+
 ## Import verified sandbox adjustments
 
 Use this CLI from a trusted operator checkout connected to the sandbox database. It records

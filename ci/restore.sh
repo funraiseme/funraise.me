@@ -17,6 +17,7 @@ WITH records AS (
   SELECT 'charges' AS kind, to_jsonb(t)::text AS payload FROM payment_charges t
   UNION ALL SELECT 'entries', to_jsonb(t)::text FROM payment_entries t
   UNION ALL SELECT 'grant_transfers', to_jsonb(t)::text FROM grant_transfers t
+  UNION ALL SELECT 'grant_transfer_releases', to_jsonb(t)::text FROM grant_transfer_releases t
   UNION ALL SELECT 'grants', to_jsonb(t)::text FROM grant_requests t
   UNION ALL SELECT 'disputes', to_jsonb(t)::text FROM dispute_releases t
   UNION ALL SELECT 'refunds', to_jsonb(t)::text FROM refund_releases t
@@ -82,7 +83,7 @@ rehearse() (
   fi
 
   before=$(payment_snapshot "$source_db")
-  if [[ $(wc -l <<< "$before") -ne 9 ]]; then
+  if [[ $(wc -l <<< "$before") -ne 10 ]]; then
     echo 'Run the complete preview browser suite before restoring. Missing payment fixtures.' >&2
     exit 1
   fi
@@ -115,7 +116,7 @@ SQL
     echo 'Restored payment data differs from the source' >&2
     exit 1
   fi
-  echo 'Restored and verified eight payment tables and the decision log'
+  echo 'Restored and verified nine payment tables and the decision log'
 )
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then rehearse; fi

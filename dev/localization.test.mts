@@ -1,3 +1,6 @@
+import { ApiError } from '@vouchington/api-client'
+import { publishFailure } from '../web/app/create/post-input.ts'
+import { pledgeFailure } from '../web/components/pledge-notice.ts'
 import { test, expect } from 'bun:test'
 import { labels } from '../web/app/accounting/labels.ts'
 import { grantLabels } from '../web/app/admin/grant-labels.ts'
@@ -27,4 +30,17 @@ test('Spanish amounts retain cents and links preserve the selected report', () =
   expect(formatUSD('es')('-1')).toContain('-0,01')
   expect(formatUSD('en')('123456')).toBe('$1,234.56')
   expect(href('/accounting', 'es', { month: '2026-01' })).toBe('/accounting?lang=es&month=2026-01')
+})
+
+test('a lost response leaves publication and pledge outcomes unconfirmed', () => {
+  const offline = new TypeError('Failed to fetch')
+  for (const error of [offline, new ApiError('Network failure', 500, offline)]) {
+    expect(publishFailure(error)).toBe('unconfirmed')
+    expect(pledgeFailure(error)).toBe('unknown')
+  }
+  const expired = new ApiError('Sign in', 401)
+  expect(publishFailure(expired)).toBe('session')
+  expect(pledgeFailure(expired)).toBe('session')
+  expect(pledgeFailure(new ApiError('Changed', 409))).toBe('failed')
+  expect(publishFailure(new ApiError('Too many posts', 429))).toBe('limited')
 })

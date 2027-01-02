@@ -43,7 +43,8 @@
         "grant_admin",
         "revoke_admin",
         "resolve_processor_issue",
-        "start_grant_transfer"
+        "start_grant_transfer",
+        "release_grant_transfer"
       ]
     },
     "charge_states": {
@@ -4351,6 +4352,167 @@
             "entry_id"
           ],
           "definition": "UNIQUE (entry_id)"
+        }
+      },
+      "varcharComparisonCompetitors": [],
+      "varcharComparisonOverloads": [],
+      "varcharOperators": {},
+      "visibleVarcharComparison": false
+    },
+    "grant_transfer_releases": {
+      "checkConstraints": {
+        "ck_grant_transfer_releases__evidence": {
+          "definition": "CHECK (((octet_length(evidence) >= 1) AND (octet_length(evidence) <= 1048576)))",
+          "validated": true
+        },
+        "ck_grant_transfer_releases__reason": {
+          "definition": "CHECK (((length(btrim(reason)) >= 1) AND (length(btrim(reason)) <= 500)))",
+          "validated": true
+        }
+      },
+      "columns": {
+        "event_id": {
+          "collation": null,
+          "comment": "Immutable release decision identifying the grant, administrator and time.",
+          "dataType": "uuid",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 1
+        },
+        "evidence": {
+          "collation": null,
+          "comment": "Original private bank PDF of up to one MiB. Available only to administrators.",
+          "dataType": "bytea",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 4
+        },
+        "reason": {
+          "collation": null,
+          "comment": "Administrator explanation of why the bank confirmed no funds moved.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 3
+        },
+        "reference": {
+          "collation": null,
+          "comment": "Original bank reference at release, retained independently of the reservation.",
+          "dataType": "text",
+          "defaultExpression": null,
+          "generated": null,
+          "generatedExpression": null,
+          "identity": null,
+          "nullable": false,
+          "ordinalPosition": 2
+        }
+      },
+      "comment": "Private bank confirmations of unpaid transfers. A release closes the grant without a payout.",
+      "foreignKeys": {
+        "fk_grant_transfer_releases__event_id": {
+          "columns": [
+            "event_id"
+          ],
+          "deferrable": false,
+          "definition": "FOREIGN KEY (event_id) REFERENCES admin_decision_events(id) ON DELETE RESTRICT",
+          "onDelete": "RESTRICT",
+          "onUpdate": "NO ACTION",
+          "referencedColumns": [
+            "id"
+          ],
+          "referencedTable": "admin_decision_events",
+          "validated": true
+        }
+      },
+      "hasDescendants": false,
+      "implicitVarcharToIntegerCast": false,
+      "indexes": {
+        "pk_grant_transfer_releases": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX pk_grant_transfer_releases ON public.grant_transfer_releases USING btree (event_id)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": null,
+              "column": "event_id",
+              "descending": false,
+              "expression": "event_id",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": true,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        },
+        "uq_grant_transfer_releases__reference": {
+          "accessMethod": "btree",
+          "constraintBacked": true,
+          "definition": "CREATE UNIQUE INDEX uq_grant_transfer_releases__reference ON public.grant_transfer_releases USING btree (reference)",
+          "immediate": true,
+          "includedColumns": [],
+          "keys": [
+            {
+              "collation": "pg_catalog.\"default\"",
+              "column": "reference",
+              "descending": false,
+              "expression": "reference",
+              "nullsFirst": false,
+              "opclass": "pg_catalog.text_ops",
+              "orderingSupported": true
+            }
+          ],
+          "live": true,
+          "predicate": null,
+          "primary": false,
+          "ready": true,
+          "unique": true,
+          "valid": true
+        }
+      },
+      "physicalPartition": null,
+      "primaryKey": {
+        "columns": [
+          "event_id"
+        ],
+        "definition": "PRIMARY KEY (event_id)"
+      },
+      "relationKind": "table",
+      "rowSecurity": {
+        "enabled": false,
+        "forced": false,
+        "policies": {},
+        "policyDetails": {}
+      },
+      "triggers": {
+        "trigger_grant_transfer_releases_reject_mutation": {
+          "definition": "CREATE TRIGGER trigger_grant_transfer_releases_reject_mutation BEFORE DELETE OR UPDATE ON public.grant_transfer_releases FOR EACH ROW EXECUTE FUNCTION fn_reject_mutation()"
+        },
+        "trigger_grant_transfer_releases_reject_truncate": {
+          "definition": "CREATE TRIGGER trigger_grant_transfer_releases_reject_truncate BEFORE TRUNCATE ON public.grant_transfer_releases FOR EACH STATEMENT EXECUTE FUNCTION fn_reject_mutation()"
+        }
+      },
+      "uniqueConstraints": {
+        "uq_grant_transfer_releases__reference": {
+          "columns": [
+            "reference"
+          ],
+          "definition": "UNIQUE (reference)"
         }
       },
       "varcharComparisonCompetitors": [],

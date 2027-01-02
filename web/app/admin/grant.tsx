@@ -1,5 +1,6 @@
 'use client'
 
+import { GrantRelease } from './grant-release'
 import { GrantActions } from './grant-actions'
 import { grantLabels } from './grant-labels'
 import { ApiError } from '@vouchington/api-client'
@@ -27,7 +28,7 @@ export function Grant({ chargeId, es, grant, own, held, availableCents }: Props)
   const insufficient = BigInt(availableCents) < BigInt(grant?.cents ?? '1')
   const eligible = !held && !insufficient && !grant?.stale
 
-  function save(change: () => Promise<unknown>) {
+  function save(change: () => Promise<unknown>, failure?: string) {
     if (busy) return
     setError('')
     start(async () => {
@@ -35,9 +36,10 @@ export function Grant({ chargeId, es, grant, own, held, availableCents }: Props)
         await change()
       } catch (err) {
         setError(
-          err instanceof ApiError && [403, 409, 422].includes(err.status)
-            ? labels.invalid
-            : labels.retry,
+          failure ??
+            (err instanceof ApiError && [403, 409, 422].includes(err.status)
+              ? labels.invalid
+              : labels.retry),
         )
       }
       start(() => router.refresh())
@@ -67,11 +69,13 @@ export function Grant({ chargeId, es, grant, own, held, availableCents }: Props)
 
   function decide(action: 'approve' | 'cancel' | 'start', reference?: string) {
     if (!grant) return
-    save(() =>
-      clientApi.post(
-        `/api/v1/admin/payments/${encodeURIComponent(chargeId)}/grants/${encodeURIComponent(grant.id)}`,
-        { action, reference },
-      ),
+    save(
+      () =>
+        clientApi.post(
+          `/api/v1/admin/payments/${encodeURIComponent(chargeId)}/grants/${encodeURIComponent(grant.id)}`,
+          { action, reference },
+        ),
+      action === 'start' ? labels.unconfirmed : undefined,
     )
   }
 
@@ -122,6 +126,7 @@ export function Grant({ chargeId, es, grant, own, held, availableCents }: Props)
             </p>
           )}
           <GrantActions
+            key={grant.id}
             grant={grant}
             locale={locale}
             eligible={eligible}
@@ -129,6 +134,15 @@ export function Grant({ chargeId, es, grant, own, held, availableCents }: Props)
             own={own}
             decide={decide}
           />
+          {grant.transferReference && (
+            <GrantRelease
+              key={`release-${grant.id}`}
+              es={es}
+              grantId={grant.id}
+              chargeId={chargeId}
+              reference={grant.transferReference}
+            />
+          )}
         </>
       ) : (
         eligible && (

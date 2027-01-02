@@ -3,7 +3,8 @@
 import { canPledge } from './pledge-eligibility'
 import { PledgeChoices } from './components/beneficiaries'
 import { Button } from '../components/ui/button'
-import { ApiError } from '@vouchington/api-client'
+import { pledgeFailure } from '../components/pledge-notice'
+import { PledgeSignIn } from '../components/pledge-feedback'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useId, useRef, useState, useTransition, type SubmitEvent } from 'react'
@@ -27,7 +28,9 @@ type Props = {
 export function PledgeForm({ id, locale, petition, preview, guest, needsCard }: Props) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
-  const [result, setResult] = useState<'invalid' | 'saved' | 'failed' | 'unknown' | null>(null)
+  const [result, setResult] = useState<
+    'invalid' | 'saved' | 'failed' | 'unknown' | 'session' | null
+  >(null)
   const amountInput = useRef<HTMLInputElement>(null)
   const errorId = useId()
   const reviewId = useId()
@@ -62,7 +65,9 @@ export function PledgeForm({ id, locale, petition, preview, guest, needsCard }: 
         setAmount('')
         setResult('saved')
       } catch (err) {
-        setResult(err instanceof ApiError && [409, 422].includes(err.status) ? 'failed' : 'unknown')
+        const failure = pledgeFailure(err)
+        setResult(failure)
+        if (failure !== 'failed') return
       }
       startTransition(() => router.refresh())
     })
@@ -165,8 +170,13 @@ export function PledgeForm({ id, locale, petition, preview, guest, needsCard }: 
         </>
       )}
       <output>{!pending && result === 'saved' && text.saved}</output>
-      {!pending && result === 'failed' && <p role='alert'>{text.failed}</p>}
-      {!pending && result === 'unknown' && <p role='alert'>{text.unknown}</p>}
+      {!pending && (
+        <>
+          {result === 'failed' && <p role='alert'>{text.failed}</p>}
+          {result === 'session' && <PledgeSignIn es={locale === 'es'} />}
+          {result === 'unknown' && <p role='alert'>{text.unknown}</p>}
+        </>
+      )}
     </form>
   )
 }
