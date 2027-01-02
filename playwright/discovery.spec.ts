@@ -41,6 +41,10 @@ test('only public pages expose localized discovery links and social metadata', a
   expect(xml).not.toContain('/admin')
   const robots = await page.request.get('/robots.txt')
   expect(await robots.text()).toContain('/sitemap.xml')
+  await navigateTo(page, '/?lang=es')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dona cuando haya un cambio.')
+  await expect(page).toHaveTitle('Peticiones · funraise.me')
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/es$/)
   await navigateTo(page, path)
   await expect(page).toHaveTitle('Ask Pine & Peak to offer free gear repairs · funraise.me')
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
